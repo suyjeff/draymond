@@ -54,8 +54,9 @@ def teams(y):
     return p[p.seconds > 0].groupby("player").team.agg(set)
 
 
-def target(T):
-    if T in settings.EXAM:
+def target(T, final=False):
+    """`final` unlocks the exam seasons. Only exam.py uses it."""
+    if T in settings.EXAM and not final:
         raise SystemExit("That season is for the final exam.")
     S = {y: Season(y) for y in range(settings.TUNE[0], T + 1)}
     past = [S[y] for y in S if y < T]

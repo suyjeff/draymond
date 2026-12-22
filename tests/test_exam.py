@@ -1,0 +1,50 @@
+"""The exam's own machinery, on made-up data and on seasons already used. Nothing here forecasts an exam season."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+import exam
+import settings
+
+
+def made_up(n, seed):
+    r = np.random.default_rng(seed)
+    poss = r.uniform(4000, 13000, n)
+    return pd.DataFrame({"poss": poss, "miss": r.normal(0, np.sqrt(5 + 55000 / poss))})
+
+
+def test_ranges_hold_on_new_players_at_every_playing_time():
+    parts = exam.spread_of(made_up(4000, 0))
+    assert 3.5 < parts[0] < 6.5 and 42000 < parts[1] < 68000
+    new = made_up(20000, 1)
+    inside = new.miss.abs() <= exam.ranges(new, parts)
+    assert abs(inside.mean() - .8) < .015
+    assert (abs(inside.groupby(pd.qcut(new.poss, 4), observed=True).mean() - .8) < .025).all()
+
+
+def test_verdict_follows_the_written_rule():
+    def t(out, reg, game, sure=.05):
+        return pd.DataFrame({"group": ["outliers", "all regulars", "game margin"], "gain": [out, reg, game], "give or take": sure})
+    assert exam.verdict(t(.1, .1, .1), .8) == {"beats the blend": True, "solid": True, "ranges hold": True}
+    assert exam.verdict(t(.04, 0, 0), .8)["beats the blend"] and not exam.verdict(t(.04, 0, 0), .8)["solid"]
+    for bad in (t(-.01, .1, .1), t(.1, -.01, .1), t(.1, .1, -.01)):
+        assert not exam.verdict(bad, .8)["beats the blend"] and not exam.verdict(bad, .8)["solid"]
+    assert not exam.verdict(t(.1, .1, .1), .74)["ranges hold"] and not exam.verdict(t(.1, .1, .1), .86)["ranges hold"]
+
+
+@pytest.mark.skipif(not (exam.OUT / "rehearsal.parquet").exists(), reason="needs python src/exam.py --rehearse")
+def test_rehearsal_matches_the_numbers_from_building():
+    """The exam's groups and its blend have to be the ones used all along. The blend may differ by a hair: stage 2 rates
+    past seasons with its newest box-score weights, the later stages with the weights known at the time."""
+    log = pd.read_parquet(exam.OUT / "rehearsal.parquet").query("step == 'exam'").set_index("group")
+    G, P = (pd.read_parquet(exam.OUT / f"{f}.parquet") for f in ("games", "players"))
+    G, P = (t[t.season.isin(settings.FORECAST[-3:])] for t in (G, P))
+    P, groups = exam.regulars(P)
+    assert abs(log.before["game margin"] - np.sqrt((G.blend ** 2).mean())) < .03
+    for g, keep in groups.items():
+        assert log.n[g] == keep.sum() and abs(log.before[g] - np.sqrt(np.average(P[keep].blend ** 2, weights=P[keep].poss))) < .03

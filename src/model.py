@@ -393,9 +393,10 @@ class History:
                 X += [(part[s.o, 0] * off).sum(1), -(part[s.d, 1] * dfn).sum(1)]
         return np.c_[tuple(X)]
 
-    def backtest(self, opt, targets):
-        """Forecast each target season. What carries over is learned from the seasons before it."""
-        if set(targets) & set(settings.EXAM):
+    def backtest(self, opt, targets, final=False):
+        """Forecast each target season. What carries over is learned from the seasons before it. `final` unlocks the
+        exam seasons. Only exam.py uses it."""
+        if set(targets) & set(settings.EXAM) and not final:
             raise SystemExit("That season is for the final exam.")
         first = self.years[0] + 1
         parts, out = {}, {}

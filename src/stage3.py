@@ -36,8 +36,8 @@ def choose(runs, tried, T):
     return min(tried, key=lambda o: sum(runs[o][t]["error"] for t in range(FIRST, T)))
 
 
-def summary(H, runs, pick):
-    G, P = zip(*[H.summarize(T, runs[pick[T]][T]["miss"]) for T in settings.FORECAST])
+def summary(H, runs, pick, targets=settings.FORECAST):
+    G, P = zip(*[H.summarize(T, runs[pick[T]][T]["miss"]) for T in targets])
     return pd.concat(G), pd.concat(P)
 
 

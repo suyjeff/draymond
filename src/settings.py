@@ -27,3 +27,13 @@ STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers", "att
 # matches tracked gravity on players left out of the fit, never by forecast error, and it was fixed before its first run
 # here. That run used shot labels that changed meaning over the years, so it was fixed and run once more. The rule is the same, but these seasons had been looked at before, so a pass would count for less.
 TRACKED = 2026                  # the season with tracked gravity to learn from. Not an exam season
+
+# Stage 5, the final exam, written down before any exam season was forecast. The model is frozen: all three exam seasons
+# use the settings stage 3 chose for 2023-24, from earlier seasons only. Weights, aging and carry-over are still learned
+# from every season before the one being forecast, as they would be in real use. It is run once, and passes if:
+#   1. outliers' miss is smaller than the stage 2 blend's, and neither regulars nor game margins are worse
+#      (solid if the outliers' gain is also larger than its margin of error)
+#   2. between 75% and 85% of regulars land inside their 80% range
+# Everything else it prints is for information: single seasons, groups, each defensive idea taken out, and `split`, the
+# lead noticed after stage 4. None of it can change the model or the verdict.
+IN_RANGE = (.75, .85)
