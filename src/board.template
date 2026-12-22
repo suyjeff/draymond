@@ -33,11 +33,24 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 .track u{position:absolute;top:2px;height:30px;border-left:1px dashed var(--dim)}.track s{position:absolute;top:15px;height:3px;background:var(--soft)}
 .m0{background:var(--bg);border:2px solid var(--dim)}.m1{background:var(--anchor)}.m2{background:var(--box)}.m3{background:var(--star)}
 .key.dk i{border-radius:50%}details{margin-top:16px;font-size:15px}summary{cursor:pointer}table{border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:5px 14px 5px 0;border-bottom:1px solid var(--line);font-weight:400}th:first-child,td:first-child{text-align:left}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 48px;margin-top:22px;align-items:start}.duo table{width:100%;margin:0;font-size:15px}.duo td,.duo th{padding-right:0;white-space:nowrap}.duo caption{text-align:left;font-weight:600;font-size:17px;padding-bottom:4px}
 @media(max-width:760px){.dots>div{grid-template-columns:minmax(0,1fr);gap:10px}.scroll{overflow-x:auto}}
 </style></head><body>
 <header><h1>{{title}}</h1><p>{{sub}}</p>
-<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li class="now" style="--p:100%"><b>2. Baselines</b>Done: plain RAPM, a box-score rating and a blend</li><li class="now" style="--p:100%"><b>3. Forecast</b>Done: fading, age, shooting luck, defense</li><li class="now" style="--p:100%"><b>4. Outliers</b>Done: four ideas tested, none kept</li><li><b>5. Final exam</b>Next: 2023-24 to 2025-26</li></ol></header>
-<section><h2>Every game, checked against the official box score</h2>
+<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li class="now" style="--p:100%"><b>2. Baselines</b>Done: plain RAPM, a box-score rating and a blend</li><li class="now" style="--p:100%"><b>3. Forecast</b>Done: fading, age, shooting luck, defense</li><li class="now" style="--p:100%"><b>4. Outliers</b>Done: four ideas tested, none kept</li><li class="now" style="--p:100%"><b>5. Final exam</b>Taken: beat the blend, but the ranges ran a little narrow</li></ol></header>
+<section><h2>Final exam: does it hold up on seasons it never saw?</h2>
+<p>Yes, it beat the standard blend. I froze the model, then forecast 2023-24 to 2025-26 once. Each dot shows how much smaller its typical miss was than the blend’s, in points per 100 possessions. The bar is the margin of error.</p>
+<div class="dots">
+{{exam}}
+</div>
+<details><summary>Show the numbers</summary><div class="scroll">{{exam_table}}</div></details>
+<p style="margin-top:36px">The other half of the exam was a narrow fail. Every forecast comes with a range that should hold 80% of the time, and I’d said 75% to 85% would pass. It held for {{held}}% of {{regulars}} regulars.</p>
+<p class="note">The rules were written down beforehand, and the outcome doesn’t change the model. The margin of error on {{held}}% is about 3 points, so this could be a near miss by chance. But typical misses in all three seasons were larger than the average while building, for the blend too.</p></section>
+<section style="padding-top:0"><h2>What did it say about Curry and Green?</h2>
+<p>I looked them up only after the exam. Neither gets special treatment. The numbers are points per 100 possessions compared with an average player, forecast before each season.</p>
+<div class="duo">{{duo}}</div>
+<p class="note">Rank is his place among the roughly 260 players with regular minutes. Result is how much better or worse his team did with him on the floor than all ten players’ forecasts said, so his teammates’ surprises count too. Seasons with fewer than about 1,000 minutes are left out.</p></section>
+<section style="padding-top:0"><h2>Every game, checked against the official box score</h2>
 <p>Each square is one game. I rebuild who was on the floor for every possession, then compare the score, every player’s minutes and every player’s plus-minus with the league’s own numbers.</p>
 <div class="key"><span><i style="background:var(--star)"></i><b>{{k0}}</b> match on everything</span><span><i style="background:var(--soft)"></i><b>{{k1}}</b> match except plus-minus</span><span><i style="background:var(--anchor)"></i><b>{{k2}}</b> off on score or minutes</span></div>
 <div id="grid">
@@ -52,7 +65,7 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 {{dots}}
 </div>
 <details><summary>Show the numbers</summary><div class="scroll">{{table}}</div></details>
-<p class="note">Luck is part of every miss, so only the differences mean something. Regulars played about 1,000 minutes in both seasons. The groups that beat or trailed their box score are the most extreme tenth on each side the year before. Forecasts cover 2015-16 to 2022-23. The last three seasons stay untouched for the final exam.</p></section>
+<p class="note">Luck is part of every miss, so only the differences mean something. Regulars played about 1,000 minutes in both seasons. The groups that beat or trailed their box score are the most extreme tenth on each side the year before. Forecasts cover 2015-16 to 2022-23. The last three seasons were kept aside for the final exam.</p></section>
 <section style="padding-top:0"><h2>What did each improvement add?</h2>
 <p>Starting from the blend, I added one idea at a time. Each dot shows how much the typical miss on regulars shrank, in points per 100 possessions, and the bar is the margin of error. Together they took it from {{fell}}.</p>
 <div class="dots">
@@ -60,8 +73,8 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 </div>
 <details><summary>Show the numbers</summary><div class="scroll">{{added_table}}</div></details>
 <p class="note">The dashed line is no change. The bar reaches one margin of error each way, so a gain is only solid when the dot sits about two of those from the line. The age curve, opponents’ shots and the total get there. The rule was set beforehand: an idea stays if it lowers the miss on game margins and doesn’t raise it for regulars. Each season’s settings came only from earlier seasons, so an idea can go unused in some of them. League matchup data starts in 2017-18.</p>
-<p class="note">The two defensive ideas are the least settled. The first failed its first run and passed after a scaling fix, and I added the second after seeing that result.</p></section>
-<section style="padding-top:0"><h2>Does it beat the standard blend on outliers?</h2>
+<p class="note">The two defensive ideas are the least settled. The first failed its first run and passed after a scaling fix, and I added the second after seeing that result. On the final exam, the second (who he guards) clearly helped and the first made no difference.</p></section>
+<section style="padding-top:0"><h2>While building: did it beat the standard blend on outliers?</h2>
 <p>Yes, and on everyone else too. Each dot shows how much smaller this model’s typical miss is than the blend’s, in points per 100 possessions.</p>
 <div class="dots">
 {{won}}

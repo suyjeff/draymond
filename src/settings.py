@@ -25,7 +25,8 @@ STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers", "att
 
 # "attention" is a second try at gravity, designed after the first one failed. Its design was picked only by how well it
 # matches tracked gravity on players left out of the fit, never by forecast error, and it was fixed before its first run
-# here. That run used shot labels that changed meaning over the years, so it was fixed and run once more. The rule is the same, but these seasons had been looked at before, so a pass would count for less.
+# here. That run used shot labels that changed meaning over the years, so it was fixed and run once more. The rule is
+# the same, but these seasons had been looked at before, so a pass would count for less.
 TRACKED = 2026                  # the season with tracked gravity to learn from. Not an exam season
 
 # Stage 5, the final exam, written down before any exam season was forecast. The model is frozen: all three exam seasons

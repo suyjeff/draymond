@@ -9,7 +9,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import exam
+import players
 import settings
+from model import History, Options
 
 
 def made_up(n, seed):
@@ -48,3 +50,13 @@ def test_rehearsal_matches_the_numbers_from_building():
     assert abs(log.before["game margin"] - np.sqrt((G.blend ** 2).mean())) < .03
     for g, keep in groups.items():
         assert log.n[g] == keep.sum() and abs(log.before[g] - np.sqrt(np.average(P[keep].blend ** 2, weights=P[keep].poss))) < .03
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "built" / "2015" / "plays.parquet").exists(), reason="needs the seasons built")
+def test_players_forecasts_add_up_to_the_possession_forecast():
+    H, opt = History(range(2012, 2016)), Options(.2, .8, True)
+    run, s = H.backtest(opt, [2015])[2015], H.season[2015]
+    off, dfn = players.shares(H, 2015, opt, run["coef"])
+    want = s.pts - run["miss"]
+    got = H.season[2014].pts.mean() + run["coef"][0] * s.home + off[s.o].sum(1) - dfn[s.d].sum(1)
+    assert np.allclose(got, want)

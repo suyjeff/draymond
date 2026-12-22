@@ -86,7 +86,7 @@ def show(log, P, parts, frozen):
     print("frozen settings:", frozen)
     for step, t in log.groupby("step", sort=False):
         print(f"\n{step}\n" + t.drop(columns="step").round(3).to_string(index=False))
-    print(f"\n80% ranges: usually {P.half.median():.1f} points per 100 each way ({np.sqrt(parts[0]):.1f} of one standard deviation is not luck)")
+    print(f"\n80% ranges: usually {P.half.median():.1f} points per 100 each way")
     print("landed inside:", {g: f"{P[P[g]].inside.mean():.0%} of {P[g].sum()}" for g in groups}, {int(T): f"{t.inside.mean():.0%}" for T, t in P.groupby("season")})
     print("\nverdict:", verdict(log[log.step == "exam"], P.inside.mean()))
 
@@ -99,4 +99,5 @@ if __name__ == "__main__":
     log, P, parts, frozen = sit(settings.FORECAST[-3:] if rehearsal else settings.EXAM)
     log.to_parquet(OUT / f"{name}.parquet")
     P.to_parquet(OUT / f"{name}_players.parquet")
+    pd.DataFrame({"variance": parts}).to_parquet(OUT / f"{name}_ranges.parquet")
     show(log, P, parts, frozen)

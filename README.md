@@ -57,7 +57,7 @@ What we found:
 - Our single-season RAPM correlates 0.89 to 0.91 with the one [published by Simon Zou and Raj Vir](https://basketball-analytics.gitlab.io/rapm-data/) for 2012-13 to 2018-19.
 - The blend forecasts the next season better than either ingredient. For all regulars its typical miss is 3.74, against 3.91 for RAPM and 3.97 for the box score. Its lead on whole-game margins over RAPM (0.07 ± 0.05 points) is not yet certain.
 
-All settings are in `src/settings.py`. The 2023-24 to 2025-26 seasons are kept aside for the final exam, and `forecast.py` refuses to forecast them.
+All settings are in `src/settings.py`. The 2023-24 to 2025-26 seasons were kept aside for the final exam. `forecast.py` still refuses to forecast them; only `exam.py` can.
 
 ## Stage 3: forecast
 
@@ -88,7 +88,7 @@ How far to trust it:
 
 - All five passed, but the rule allows any gain, however small. Fading, shooting luck and matchups could each be luck on their own.
 - Defensive evidence failed its first run. That run pulled half-season numbers as hard as full-season ones. It passed after that was fixed, and only two of the eight seasons chose to use it.
-- Matchups weren't in the plan. They were added after the first defensive result, so 2015-16 to 2022-23 is no longer a clean test for them. The final exam is.
+- Matchups weren't in the plan. They were added after the first defensive result, so 2015-16 to 2022-23 is no longer a clean test for them. The final exam was, and they passed it (stage 5).
 
 ## Stage 4: outliers
 
@@ -135,6 +135,41 @@ Play-by-play never says where the defenders stand. The NBA's own [tracked gravit
 - **Would real tracked gravity help?** Maybe. In a one-off check on 2026-27, a player one standard deviation up in tracked gravity was worth 1.0 ± 0.4 points per 100 more than his box score said, using box-score weights from 2012-13 to 2022-23. The part of it that his box score and shot types can't guess was worth 0.5 ± 0.5, too noisy to call.
 - **Two runs, not one.** The first run told self-made shots apart by the league's shot labels, and gave outliers -0.003 ± 0.014. Those labels got far more common over the years, so the clue now uses assisted and unassisted makes. The second run is the one in the table.
 - A player's own tracked number is never used to guess his past seasons.
+
+## Stage 5: final exam
+
+```bash
+.venv/bin/python src/fetch.py 2023 2024 2025       # matchups for the exam seasons, if they are missing
+.venv/bin/python src/exam.py --rehearse            # the same steps on 2020-21 to 2022-23, to test the code
+.venv/bin/python src/exam.py                       # the real one. It refuses to run twice
+.venv/bin/python src/players.py Curry Green        # every season's forecast for anyone, by last name
+```
+
+The model was frozen in commit `5def608`, rules included, then forecast 2023-24 to 2025-26 once. **It passed the main test and narrowly failed the other.**
+
+**1. Beat the stage 2 blend on outliers and be no worse overall: passed.** Every gain below is larger than its margin of error, except for the two kinds of outliers taken separately.
+
+| Group | Blend's miss | This model's miss | Gain |
+|---|---|---|---|
+| Game margin (points) | 14.70 | 14.56 | 0.137 ± 0.062 |
+| All regulars | 4.34 | 4.10 | 0.240 ± 0.097 |
+| Outliers, both kinds | 4.22 | 4.07 | 0.145 ± 0.130 |
+| Beat their box score | 3.80 | 3.66 | 0.140 ± 0.196 |
+| Trailed their box score | 4.63 | 4.48 | 0.151 ± 0.168 |
+| Stayed with their team | 4.48 | 4.25 | 0.225 ± 0.101 |
+| Changed teams | 4.09 | 3.75 | 0.340 ± 0.171 |
+
+The outlier gain is only just past its margin of error, and nearly all of it comes from 2025-26. By season: -0.04, 0.02, 0.42.
+
+**2. Between 75% and 85% of regulars land inside their 80% range: failed, at 74%** (431 of 586, give or take 3 points). By season: 77%, 72%, 71%. The ranges were sized on 2015-16 to 2022-23, where they held 81% of the time for seasons left out of the fit. Misses grew in the exam seasons, for the blend too. How much single possessions vary hardly changed, so luck on single possessions doesn't explain it. We don't know what does.
+
+What else the exam showed. None of it changes the model:
+
+- **Who he guards helps.** Taking matchups out makes the miss on regulars 0.095 ± 0.034 larger and on outliers 0.133 ± 0.049 larger.
+- **What opponents do with him on the floor doesn't.** Without it, 0.006 ± 0.022 larger. It could be dropped.
+- **The lead from stage 4 was nothing.** Letting the part the box score misses carry over at its own rate gained 0.003 ± 0.029.
+
+Ranges cover the result with a player on the floor, not his own value, which nobody can observe.
 
 ## Known gaps
 

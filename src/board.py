@@ -118,6 +118,26 @@ def bar():
     return "\n".join(won), "\n".join(lost)
 
 
+def final():
+    """Stage 5: the exam's result for each group, how often the ranges held, and the two players looked up at the end."""
+    folder = ROOT / "data" / "forecast"
+    t = pd.read_parquet(folder / "exam.parquet").query("step == 'exam'").set_index("group")
+    P = pd.read_parquet(folder / "exam_players.parquet")
+    names = {"all regulars": GROUPS["all regulars"], "outliers": "Outliers, both kinds", **GROUPS}
+    dots = [gain_row(name, f"{t.before[g]:.2f} to {t.after[g]:.2f}", t.gain[g], t["give or take"][g], (-.08, .56)) for g, name in names.items()]
+    rows = [f"<tr><td>{name}</td><td>{t.n[g]:,}</td><td>{t.before[g]:.2f}</td><td>{t.after[g]:.2f}</td><td>{t.gain[g]:.3f} ± {t['give or take'][g]:.3f}</td></tr>"
+            for g, name in {"game margin": "Game margin", **names}.items()]
+    table = f"<table><tr><th>Group</th><th>Count</th><th>Blend’s miss</th><th>This model’s miss</th><th>Gain</th></tr>{''.join(rows)}</table>"
+    f = pd.read_parquet(folder / "forecasts.parquet").rename(columns={"def": "dfn"})
+    signed = lambda v: f"{v:+.1f}".replace("-", "−")
+    duo = ""
+    for name in ("Stephen Curry", "Draymond Green"):
+        cells = "".join(f"<tr><td>{v.season}-{(v.season + 1) % 100:02d}</td><td>{signed(v.off)}</td><td>{signed(v.dfn)}</td><td>{signed(v.total)}</td><td>{v.rank}</td><td>{signed(v.miss)}</td></tr>"
+                        for v in f[f.name == name].itertuples())
+        duo += f"<table><caption>{name}</caption><tr><th>Season</th><th>Offense</th><th>Defense</th><th>Total</th><th>Rank</th><th>Result</th></tr>{cells}</table>"
+    return {"exam": "\n".join(dots), "exam_table": table, "held": f"{P.inside.mean() * 100:.0f}", "regulars": f"{len(P)}", "duo": duo}
+
+
 if __name__ == "__main__":
     with ProcessPoolExecutor(5) as ex:
         data = list(ex.map(season, SEASONS))
@@ -130,7 +150,7 @@ if __name__ == "__main__":
     added, added_table, fell = improvements()
     won, lost = bar()
     boxed, guessed = gravity.score()
-    fill = {"boxed": f"{boxed * 100:.0f}", "guessed": f"{guessed * 100:.0f}", "won": won, "lost": lost, "added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
+    fill = {**final(), "boxed": f"{boxed * 100:.0f}", "guessed": f"{guessed * 100:.0f}", "won": won, "lost": lost, "added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
             "pct": f"{done / total * 100:.0f}", "stage1": f"{done} of {total} seasons" if done < total else "Done",
             **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "out": f"{sum(d['out'] for d in data) / poss:.1%}", "grid": pattern + "\n" + "\n".join(map(row, data))}
     page = (ROOT / "src" / "board.template").read_text()
