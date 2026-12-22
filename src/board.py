@@ -74,28 +74,46 @@ def forecasts():
 
 ADDED = {"fading": ("Older seasons, faded", "box_fade"), "age": ("Age curve", "age"), "luck": ("Shooting luck", "luck_def"),
          "defense": ("Opponents’ shots on the floor", "defense"), "matchups": ("Who he guards", "matchups")}
-REACH = (-.03, .26)                                                          # points per 100, left to right
+IDEAS = {"outliers": ("Outlier rule", "outliers"), "movers": ("Separate carry-over for movers", "moved"), "gravity": ("Gravity stand-in", "outliers")}
+
+
+def gain_row(name, small, g, e, reach):
+    """One line of a gain chart: a dot, its margin of error, and a dashed line at no change. reach: the axis, left to right."""
+    at = lambda v: (v - reach[0]) / (reach[1] - reach[0]) * 100
+    assert reach[0] <= g - e and g + e <= reach[1], f"{name} runs off the chart"
+    return (f'<div><span>{name}<small>{small}</small></span><div class="track" role="img" aria-label="{name}: miss smaller by {g:.3f}, give or take {e:.3f}">'
+            f'<u style="left:{at(0):.1f}%"></u><s style="left:{at(g - e):.1f}%;width:{at(g + e) - at(g - e):.1f}%"></s>'
+            f'<i class="m3" style="left:{at(g):.1f}%"></i><b style="left:{at(g):.1f}%">{f"{g:.2f}".replace("-0.00", "0.00").replace("-", "−")}</b></div></div>')
 
 
 def improvements():
     """Stage 3: how much each addition shrank the miss for regulars, one after the other, and then all of them."""
     log = pd.read_parquet(ROOT / "data" / "forecast" / "stage3.parquet")
     picked = pd.read_parquet(ROOT / "data" / "forecast" / "stage3_options.parquet").query("season in @settings.FORECAST")
-    at = lambda v: (v - REACH[0]) / (REACH[1] - REACH[0]) * 100
     t = log.set_index(["step", "group"])
     out, rows = [], []
     for step, (name, col) in {**ADDED, "total": ("All together", None)}.items():
         g, e = t.loc[(step, "all regulars"), ["gain", "give or take"]]
         assert t.loc[(step, "all regulars"), "keep"], f"{step} was dropped, so the board has to say so"
         used = f"Used in {int((picked[col] > 0).sum())} of {len(picked)} seasons" if col else "Against the stage 2 blend"
-        low, high = max(at(g - e), 0), min(at(g + e), 100)
-        out.append(f'<div><span>{name}<small>{used}</small></span><div class="track" role="img" aria-label="{name}: miss smaller by {g:.3f}, give or take {e:.3f}">'
-                   f'<u style="left:{at(0):.1f}%"></u><s style="left:{low:.1f}%;width:{high - low:.1f}%"></s><i class="m3" style="left:{at(g):.1f}%"></i><b style="left:{at(g):.1f}%">{g:.2f}</b></div></div>')
+        out.append(gain_row(name, used, g, e, (-.03, .26)))
         cells = "".join(f"<td>{t.loc[(step, k), 'gain']:.3f} ± {t.loc[(step, k), 'give or take']:.3f}</td>" for k in ("game margin", *GROUPS))
         rows.append(f"<tr><td>{name}</td>{cells}</tr>")
     head = "".join(f"<th>{h}</th>" for h in ("Added", "Game margin", *GROUPS.values()))
     total = t.loc[("total", "all regulars")]
     return "\n".join(out), f"<table><tr>{head}</tr>{''.join(rows)}</table>", f"{total.before:.2f} to {total.after:.2f}"
+
+
+def bar():
+    """Stage 4: the finished model against the blend for each group, and the ideas that didn't make it."""
+    t = pd.read_parquet(ROOT / "data" / "forecast" / "stage4.parquet").set_index(["step", "group"])
+    reach, sure = (-.05, .42), ["gain", "give or take"]
+    won = [gain_row(name, f"{t.loc[('total', g), 'before']:.2f} to {t.loc[('total', g), 'after']:.2f}", *t.loc[("total", g), sure], reach) for g, name in GROUPS.items()]
+    lost = []
+    for step, (name, g) in IDEAS.items():
+        assert not t.loc[(step, g), "keep"], f"{step} was kept, so the board has to say so"
+        lost.append(gain_row(name, f"Judged on {'players who moved' if g == 'moved' else 'outliers'}", *t.loc[(step, g), sure], reach))
+    return "\n".join(won), "\n".join(lost)
 
 
 if __name__ == "__main__":
@@ -108,7 +126,8 @@ if __name__ == "__main__":
                '<rect width="5.5" height="5.5" style="fill:var(--star)"/></pattern></svg>')
     dots, table = forecasts()
     added, added_table, fell = improvements()
-    fill = {"added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
+    won, lost = bar()
+    fill = {"won": won, "lost": lost, "added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
             "pct": f"{done / total * 100:.0f}", "stage1": f"{done} of {total} seasons" if done < total else "Done",
             **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "out": f"{sum(d['out'] for d in data) / poss:.1%}", "grid": pattern + "\n" + "\n".join(map(row, data))}
     page = (ROOT / "src" / "board.template").read_text()

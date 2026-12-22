@@ -11,17 +11,30 @@ defense  Adds what opponents do when a player is on the floor (shots at the rim,
          offensive rebounds) to the evidence behind his box-score rating.
 matchups Adds who he guards: how much those men usually score, and how many points he saves against that. The league
          has published matchups since 2017-18, so earlier seasons count as average.
+outliers `tail` loosens the pull toward a player's box score as evidence against it builds up. One formula for everyone:
+         with no evidence nothing changes, a big gap backed by many possessions is pulled less, a small one more.
+         Smaller numbers loosen faster, 0 turns it off. `split` lets the part the box score misses carry over to next
+         season at its own rate.
+gravity  Adds what teammates do with him on the floor, his own shots left out: do they get better shots than they usually
+         do, and make more of them than they usually do? A stand-in for the tracked kind.
+movers   `movers` learns how much less (or more) carries over the more of last season a player spent on another team.
 
 Where the ideas come from. The details and settings here are our own, chosen by backtest.
   fading, age  Neil Paine's projections weight the last three seasons, newest most, and adjust each for age:
                https://neilpaine.substack.com/p/simple-estimated-raptor-projections
   luck         Kevin Dewandeler moves threes and free throws halfway to the shooter's career average before RAPM:
                https://kevindewandeler.substack.com/p/introducing-rapm-eu
+  gravity      Vates Sports' AUGUR looks for gravity in play-by-play the same way, through teammates' expected points with
+               a player on the floor: https://vates-sports.com/insights/gravity/
+  outliers     A textbook tool: a Student-t prior in place of the usual bell curve, fit by expectation-maximization.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from threading import Lock
 import numpy as np
 import pandas as pd
+from scipy import sparse
 from scipy.linalg import solve
+from scipy.linalg.lapack import dpotrf, dpotri, dpotrs
 
 import settings
 from fetch import RAW
@@ -39,6 +52,10 @@ class Options:
     luck_off: float = 0.0
     defense: float = 0.0                  # penalty for the on-court defensive evidence; 0 leaves it out
     matchups: bool = False
+    gravity: float = 0.0                  # penalty for the gravity evidence; 0 leaves it out
+    tail: float = 0.0
+    split: bool = False
+    movers: bool = False
 
 
 def shot_table(y):
@@ -94,7 +111,8 @@ class History:
         self.players = np.unique(np.concatenate([s.players for s in self.season.values()]))
         self.n = len(self.players)
         self.born = self._births()
-        self.stat, self.kept, before = {}, {}, None
+        self.floor = {y: self._teams(y) for y in self.years}
+        self.stat, self.kept, self.locks, self.gate, before = {}, {}, {}, Lock(), None
         for y in self.years:
             shots = shot_table(y)
             self.stat[y] = self._season(self.season[y], shots, before)
@@ -102,15 +120,40 @@ class History:
             before = now if before is None else {k: before[k].add(now[k], fill_value=0) for k in now}
 
     def _keep(self, key, make):
-        """Reuse a result that many options share."""
-        if key not in self.kept:
-            self.kept[key] = make()
+        """Reuse a result that many options share. If two threads want the same one, the second waits for the first."""
+        with self.gate:
+            lock = self.locks.setdefault(key, Lock())
+        with lock:
+            if key not in self.kept:
+                self.kept[key] = make()
         return self.kept[key]
 
     def _births(self):
         t = pd.concat([pd.read_csv(RAW / str(y) / "roster.csv", usecols=["player_id", "birth_date"]) for y in self.years])
         t = t.drop_duplicates("player_id").set_index("player_id").birth_date
         return pd.to_datetime(t, format="%b %d, %Y").reindex(self.players).to_numpy()
+
+    def _teams(self, y):
+        """The two teams in each usable possession, and the share of the season each player spent with each team."""
+        folder = ROOT / "data" / "built" / str(y)
+        pos = pd.read_parquet(folder / "possessions.parquet", columns=["off", "def", "tech", "garbage", "heave"])
+        pos = pos[~pos.tech & ~pos.garbage & ~pos.heave]
+        t = pd.read_parquet(folder / "players.parquet").query("seconds > 0 and player in @self.players")
+        t = t.pivot_table(index="player", columns="team", values="seconds", aggfunc="sum", fill_value=0)
+        share = t.div(t.sum(1), axis=0)
+        return {"off": pos.off.to_numpy(), "def": pos["def"].to_numpy(), "share": share}
+
+    def away(self, T):
+        """For season T, how much of his latest earlier season each player spent away from the team he is on now.
+        One row per possession, five players: first for the offense, then for the defense."""
+        teams = np.unique(np.r_[self.floor[T]["off"], self.floor[T]["def"]])
+        gone = np.ones((self.n, len(teams)))
+        for y in self.years:                                             # later seasons overwrite earlier ones
+            if y < T:
+                share = self.floor[y]["share"].reindex(columns=teams, fill_value=0)
+                gone[np.searchsorted(self.players, share.index)] = 1 - share.to_numpy()
+        s, i = self.season[T], self.stat[T]["where"]
+        return [gone[i[five], np.searchsorted(teams, self.floor[T][side])[:, None]] for five, side in ((s.o, "off"), (s.d, "def"))]
 
     def age(self, y):
         """Age on February 1, the middle of the season. Unknown birthdates count as 27."""
@@ -131,6 +174,30 @@ class History:
             luck += shift.groupby(t.possession).sum().reindex(rows, fill_value=0).to_numpy() * 100
         return luck
 
+    def _pull(self, s, shots, rows):
+        """Sums for the gravity stand-in. One row per shot: his four teammates and the five defenders against two gaps,
+        how good the shot was and how often it went in, each compared with what the shooter usually does.
+        As in _luck, `shots` must be the only shots of this season used."""
+        t = shots[shots.kind.isin(["R", "3", "M"])]
+        worth = t.groupby("kind").worth.mean()                          # points a shot of each kind brings in
+        t = t.assign(quality=t.kind.map(worth).astype(float))
+        by = t.groupby("player").quality.agg(["sum", "count"])
+        usual = padded(by["sum"], by["count"], settings.SHOT_PAD["3"])
+        rate = t.groupby(["player", "kind"]).worth.agg(["sum", "count"])
+        league = rate.index.get_level_values("kind").map(worth).to_numpy(float)
+        rate = (rate["sum"] + settings.SHOT_PAD["3"] * league) / (rate["count"] + settings.SHOT_PAD["3"])
+        gap = np.c_[t.quality - t.player.map(usual), t.worth - rate.reindex(pd.MultiIndex.from_frame(t[["player", "kind"]])).to_numpy()] * 100
+        row = pd.Series(np.arange(len(rows)), index=rows).reindex(t.possession)
+        me = pd.Index(s.players).get_indexer(t.player)
+        ok = row.notna().to_numpy() & (me >= 0)
+        row, me, gap = row[ok].to_numpy(int), me[ok], gap[ok]
+        n, m = len(row), len(s.players)
+        five, mates = s.o[row], s.o[row] != me[:, None]
+        at = np.repeat(np.arange(n), 5)
+        X = sparse.csr_matrix((np.r_[mates.ravel().astype(float), -np.ones(5 * n)], (np.r_[at, at], np.r_[five.ravel(), s.d[row].ravel() + m])), shape=(n, 2 * m))
+        total = np.asarray(X.sum(0)).ravel()
+        return {"A": (X.T @ X).toarray() - np.outer(total, total) / n, "c": X.T @ gap - np.outer(total, gap.mean(0))}
+
     def _season(self, s, shots, before):
         where = np.searchsorted(self.players, s.players)
         pos = pd.read_parquet(ROOT / "data" / "built" / str(s.y) / "possessions.parquet", columns=["game", "tech", "garbage", "heave"])
@@ -143,12 +210,13 @@ class History:
         out = {"where": where}
         for h in (0, 1, None):
             r = slice(None) if h is None else s.half == h
-            luck = self._luck(shots if h is None else shots[shot_half == h], before, rows)
+            mine = shots if h is None else shots[shot_half == h]
+            luck = self._luck(mine, before, rows)
             X, Y = s.design(r), np.c_[s.pts, luck, allowed][r]
             Z, L = X[:, :2].toarray(), X[:, 2:]
             inv = np.linalg.inv(Z.T @ Z)
             LZ = L.T @ Z                                                 # take out the season's scoring average and home edge
-            out[h] = {"A": (L.T @ L).toarray() - LZ @ inv @ LZ.T, "c": L.T @ Y - LZ @ inv @ (Z.T @ Y)}
+            out[h] = {"A": (L.T @ L).toarray() - LZ @ inv @ LZ.T, "c": L.T @ Y - LZ @ inv @ (Z.T @ Y), "pull": self._pull(s, mine, rows)}
         table = matchup_table(s.y, order)
         for h, part in ((0, [0]), (1, [1]), (None, [0, 1])):
             out[h]["guarding"] = np.zeros((len(where), 2)) if table is None else guarding(table[table.half.isin(part)], s.players)
@@ -173,6 +241,15 @@ class History:
             return solve(A, p["c"][:, 2:], assume_a="pos")[len(self.stat[t]["where"]):]
         return self._keep(("on court", t, half, penalty), make)
 
+    def gravity(self, t, half, penalty):
+        """What teammates gain with each player on the floor, per 100 shots: better shots, and better shooting."""
+        def make():
+            p = self.stat[t][half]["pull"]
+            A = p["A"].copy()
+            A[np.diag_indices_from(A)] += penalty if half is None else penalty / 2
+            return solve(A, p["c"], assume_a="pos")[:len(self.stat[t]["where"])]
+        return self._keep(("gravity", t, half, penalty), make)
+
     def evidence(self, t, half, opt):
         """The table of facts about each player that the box-score rating is built from."""
         halves = (0, 1) if half is None else (half,)
@@ -180,11 +257,13 @@ class History:
         F = tot / (poss + settings.BOX_PAD)[:, None] * 100
         if opt.defense:
             F = np.c_[F, self.on_court(t, half, opt.defense)]
+        if opt.gravity:
+            F = np.c_[F, self.gravity(t, half, opt.gravity)]
         return np.c_[F, self.stat[t][half]["guarding"]] if opt.matchups else F
 
     def weights(self, asof, opt):
         """What each fact is worth, learned from every season up to `asof`: half the games explain the other half."""
-        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups), lambda: self._weights(asof, opt))
+        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity), lambda: self._weights(asof, opt))
 
     def _weights(self, asof, opt):
         A, c = 0, 0
@@ -205,6 +284,14 @@ class History:
 
     def rate(self, asof, opt):
         """Ratings at the end of season `asof`: offense, defense, and which players we know anything about."""
+        box, edge, known = self.parts(asof, opt)
+        return box[:, 0] + edge[:, 0], box[:, 1] + edge[:, 1], known
+
+    def parts(self, asof, opt):
+        """The same ratings in two parts: what the box score and other evidence say, and what they miss."""
+        return self._keep(("parts", asof, replace(opt, age=False, split=False, movers=False)), lambda: self._parts(asof, opt))
+
+    def _parts(self, asof, opt):
         n, W = self.n, self.weights(asof, opt)
         A, c = np.zeros((2 * n, 2 * n)), np.zeros((2 * n, 2))
         tot, poss, extra, seen = 0, np.zeros(n), 0, np.zeros(n)
@@ -229,26 +316,64 @@ class History:
                 C[st["where"]] = E[:, k:] * b[:, None]
                 extra = extra + fade * C
             seen[st["where"]] += max(edge, fade)
-        A[np.diag_indices_from(A)] += np.r_[np.full(n, settings.BLEND[0]), np.full(n, settings.BLEND[1])]
-        u, i = np.zeros((2 * n, 2)), np.flatnonzero(np.r_[seen, seen] > 0)      # anyone unseen has no evidence and stays at 0
-        u[i] = solve(A[np.ix_(i, i)], c[i], assume_a="pos")
+        pull = np.r_[np.full(n, settings.BLEND[0]), np.full(n, settings.BLEND[1])].astype(float)
+        i = np.flatnonzero(np.r_[seen, seen] > 0)                               # anyone unseen has no evidence and stays at 0
+        side = (i >= n).astype(int)                                             # offense and defense have their own target
+        A, c, pull, u = A[np.ix_(i, i)], c[i], pull[i], np.zeros((2 * n, 2))
+        u[i] = self._loosen(A, c, pull, side, self.season[asof].pts.var(), opt.tail) if opt.tail else solve(A + np.diag(pull), c, assume_a="pos")
         now = np.c_[tot / (poss + settings.BOX_PAD)[:, None] * 100, extra / np.maximum(poss, 1)[:, None]]
-        return now @ W[0] + u[:n, 0], now @ W[1] + u[n:, 1], seen > 0
+        return np.c_[now @ W[0], now @ W[1]], np.c_[u[:n, 0], u[n:, 1]], seen > 0
+
+    @staticmethod
+    def _loosen(A, c, pull, side, noise, tail, close=.01, most=60):
+        """Re-solve with each player's pull set by how far he sits from his box score and how sure we are of it, until
+        no rating moves by `close`. Big gaps settle slowly, so every third solve jumps ahead along the way they are
+        heading (SQUAREM, a standard way to speed up expectation-maximization)."""
+        at = np.arange(len(pull))
+
+        def fit(now):
+            L = A.copy(order="F")                                               # a fresh copy, overwritten below
+            L[np.diag_indices_from(L)] += now
+            L, bad = dpotrf(L, lower=1, overwrite_a=1)
+            assert not bad
+            u = dpotrs(L, c, lower=1)[0]
+            unsure = noise * np.diag(dpotri(L, lower=1, overwrite_c=1)[0])
+            size = u[at, side] ** 2 + unsure                                    # squared gap, plus what we don't know about it
+            return u, pull * (tail + 1) / (tail + size * pull / noise)
+
+        now = pull
+        for _ in range(most):
+            _, one = fit(now)
+            _, two = fit(one)
+            step, bend = np.log(one / now), np.log(two / one) - np.log(one / now)
+            ahead = max(1.0, np.sqrt((step ** 2).sum() / max((bend ** 2).sum(), 1e-30)))
+            jump = np.clip(np.exp(np.log(now) + 2 * ahead * step + ahead ** 2 * bend), pull * 1e-3, pull * (tail + 1) / tail)
+            u, now = fit(jump)
+            check, _ = fit(now)
+            if np.abs(check - u)[at, side].max() < close / 10:                  # a tiny step here means little is left to go
+                return check
+        raise RuntimeError("the outlier rule did not settle")
 
     # ---- forecasting the next season ----
 
     def features(self, T, opt):
         """One row per possession of season T, using only what was known before it."""
         s, i = self.season[T], self.stat[T]["where"]
-        o, d, known = self.rate(T - 1, opt)
-        new = ~known[i]
-        cols = [np.where(new, 0, o[i]), np.where(new, 0, d[i]), new.astype(float)]
+        box, edge, known = self.parts(T - 1, opt)
+        box, edge, new = np.where(known[:, None], box, 0)[i], np.where(known[:, None], edge, 0)[i], ~known[i]
+        cols = [box[:, 0] + edge[:, 0], box[:, 1] + edge[:, 1], new.astype(float)]
         if opt.age:
             a = self.age(T)[i]
             cols += [np.where(new, 0, np.maximum(27 - a, 0)), np.where(new, 0, np.maximum(a - 27, 0))]
         a, b = lineup_sums(s, np.c_[tuple(cols)])
-        X = np.c_[s.home, a[:, 0], -b[:, 1], a[:, 2:], -b[:, 2:]]
-        return X
+        X = [s.home, a[:, 0], -b[:, 1], a[:, 2:], -b[:, 2:]]
+        if opt.split:
+            X += [edge[s.o, 0].sum(1), -edge[s.d, 1].sum(1)]
+        if opt.movers:
+            off, dfn = self._keep(("away", T), lambda: self.away(T))
+            for part in ((box, edge) if opt.split else (box + edge,)):
+                X += [(part[s.o, 0] * off).sum(1), -(part[s.d, 1] * dfn).sum(1)]
+        return np.c_[tuple(X)]
 
     def backtest(self, opt, targets):
         """Forecast each target season. What carries over is learned from the seasons before it."""

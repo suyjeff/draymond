@@ -62,7 +62,7 @@ All settings are in `src/settings.py`. The 2023-24 to 2025-26 seasons are kept a
 ## Stage 3: forecast
 
 ```bash
-.venv/bin/python src/stage3.py          # add each improvement in turn, keep it only if it helps (about 90 seconds; run forecast.py first)
+.venv/bin/python src/stage3.py          # add each improvement in turn, keep it only if it helps (run forecast.py first)
 ```
 
 `src/model.py` starts from the blend and adds five things, each with its own switch:
@@ -89,6 +89,35 @@ How far to trust it:
 - All five passed, but the rule allows any gain, however small. Fading, shooting luck and matchups could each be luck on their own.
 - Defensive evidence failed its first run. That run pulled half-season numbers as hard as full-season ones. It passed after that was fixed, and only two of the eight seasons chose to use it.
 - Matchups weren't in the plan. They were added after the first defensive result, so 2015-16 to 2022-23 is no longer a clean test for them. The final exam is.
+
+## Stage 4: outliers
+
+```bash
+.venv/bin/python src/stage4.py          # three ideas for outliers and movers, then the finished model against the blend (about 3 minutes)
+```
+
+The bar was: beat the stage 2 blend on outliers and be no worse overall. The model clears it, with the stage 3 improvements alone.
+
+| Group | Blend's miss | This model's miss | Gain |
+|---|---|---|---|
+| Outliers (most extreme tenth on each side) | 3.87 | 3.65 | 0.226 ± 0.083 |
+| Beat their box score | 3.98 | 3.70 | 0.280 ± 0.116 |
+| Trailed their box score | 3.75 | 3.59 | 0.164 ± 0.110 |
+| Changed teams | 3.94 | 3.78 | 0.155 ± 0.107 |
+| All regulars | 3.74 | 3.57 | 0.172 ± 0.070 |
+
+Three ideas were tested on top and dropped. The rule, set beforehand and stricter than in stage 3: the group an idea is meant for has to gain more than the margin of error, and neither regulars nor game margins may get worse.
+
+| Idea | Judged on | Gain |
+|---|---|---|
+| Outlier rule: the pull toward a player's box score loosens as evidence against it builds up (a Student-t prior) | Outliers | 0.008 ± 0.010 |
+| Movers: a separate carry-over for time spent on another team | Changed teams | 0.001 ± 0.017 |
+| Gravity stand-in: do teammates get and make better shots with him on the floor? | Outliers | -0.007 ± 0.016 |
+
+- All three are still in `src/model.py`, switched off. On made-up data the outlier rule and the gravity stand-in find the right answer, and the movers measure matches real moves.
+- The gravity idea follows [AUGUR by Vates Sports](https://vates-sports.com/insights/gravity/). Its better-shots half repeats well between halves of a season (0.8 correlation). As a rough outside check, a [published top eight for 2015-16](https://hardscreenherald.substack.com/p/an-incomplete-theory-of-gravity) averages the 89th percentile on it. Public tracked gravity covers only 2025-26 on, which is an exam season, so that comparison waits for stage 5.
+- One lead, not used: letting the part the box score misses carry over at its own rate gained 0.021 ± 0.016 on outliers and 0.024 ± 0.013 on regulars when forced on in every season. It was noticed after the results were in, so adding it now would be peeking.
+- Players who beat their box score still beat this model's forecast by 0.29 ± 0.28 more than regulars do. That could be noise.
 
 ## Known gaps
 

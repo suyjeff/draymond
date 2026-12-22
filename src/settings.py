@@ -16,3 +16,9 @@ OUTLIERS = 0.10                 # the most extreme tenth on each side, as on the
 # on game margins and does not raise the miss for regulars. Its settings for a season come from earlier seasons only.
 
 SHOT_PAD = {"3": 300, "F": 25}   # attempts at the league rate added to a shooter's record: best guess of his next season on TUNE
+
+# Stage 4, written down before any result was seen. Each improvement has a group it is meant to help: outliers (the
+# "beat" and "trailed box score" groups together) or players who moved. It stays only if, over FORECAST, that group's
+# miss falls by more than its margin of error, and neither regulars nor game margins get worse. Settings for a season
+# still come from earlier seasons only. The finished model has to beat the stage 2 blend on outliers and be no worse overall.
+STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers"}

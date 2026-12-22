@@ -1,10 +1,10 @@
-"""Try each improvement in turn and keep it only if next season's miss shrinks. Usage: python src/stage3.py [fading age luck defense matchups]
+"""Try each improvement in turn and keep it only if next season's miss shrinks. Usage: python src/stage3.py
 
 For every target season, a setting is chosen by how well it forecast the seasons before that one, never the season itself.
 The rule for keeping an improvement is in settings.py. At the end, each kept improvement is taken out again on its own,
 to see whether it still helps next to the others. That check only informs; it doesn't change what is kept.
 """
-import itertools, sys, time
+import itertools, time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 import numpy as np
@@ -46,6 +46,7 @@ def compare(old, new, base):
     G = with_teams(old[0].merge(new[0], on=["season", "game"], suffixes=("_old", "_new")), old[1])[0]
     P = base.merge(old[1], on=["season", "player"]).merge(new[1], on=["season", "player"], suffixes=("_old", "_new"))
     P, groups = regulars(P)
+    groups["outliers"] = groups["beat box score"] | groups["trailed box score"]
     out = []
     for name, t, teams, w in [("game margin", G, ["home", "away"], None)] + [(k, P[v], ["team"], P[v].poss) for k, v in groups.items()]:
         rms = [np.sqrt(np.average(t[c] ** 2, weights=w)) for c in ("miss_old", "miss_new")]
@@ -59,52 +60,67 @@ def passes(table):
     return bool(t["game margin"] > 0 and t["all regulars"] >= 0)
 
 
-if __name__ == "__main__":
-    steps, full = sys.argv[1:] or list(STEPS), not sys.argv[1:]
-    assert set(steps) <= set(STEPS), f"choose from {list(STEPS)}"
-    clock = time.time()
-    H = History(range(settings.TUNE[0], settings.FORECAST[-1] + 1))
-    base = pd.read_parquet(ROOT / "data" / "forecast" / "players.parquet")
-    print(f"prepared {len(H.years)} seasons in {time.time() - clock:.0f}s", flush=True)
-    runs = {}
+class Climb:
+    """Add improvements one at a time to a starting point, keeping those that pass."""
 
-    def run(options):
-        todo = [o for o in dict.fromkeys(options) if o not in runs]
+    def __init__(self, H, start):
+        self.H, self.pick, self.runs, self.log, self.kept = H, start, {}, [], []
+        self.base = pd.read_parquet(ROOT / "data" / "forecast" / "players.parquet")
+        self.clock = time.time()
+        self.run((o, T) for T, o in start.items())
+        self.start = self.now = summary(H, self.runs, start)
+
+    def run(self, wanted):
+        """wanted: (options, season) pairs. Options are only backtested as far as the last season they are wanted for."""
+        last = {}
+        for o, T in wanted:
+            last[o] = max(last.get(o, FIRST), min(T, TARGETS[-1]))
+        todo = {o: T for o, T in last.items() if o not in self.runs or max(self.runs[o]) < T}
         with ThreadPoolExecutor(5) as ex:
-            runs.update(zip(todo, ex.map(lambda o: H.backtest(o, TARGETS), todo)))
+            self.runs.update(zip(todo, ex.map(lambda o: self.H.backtest(o, range(FIRST, todo[o] + 1)), todo)))
 
-    pick = {T: Options() for T in [*settings.FORECAST, NEXT]}    # start from the stage 2 blend
-    run([Options()])
-    start = now = summary(H, runs, pick)
-    log, kept = [], []
-    for name in steps:
-        grid = STEPS[name]
-        tried = {T: [pick[T]] + variants(pick[T], grid) if name != "age" else variants(pick[T], grid) for T in pick}
-        run([o for v in tried.values() for o in v])
+    def say(self, title, table, step, keep=True):
+        print(f"\n{title}   ({time.time() - self.clock:.0f}s)\n" + table.round(3).to_string(index=False), flush=True)
+        self.log.append(table.assign(step=step, keep=keep))
+
+    def step(self, name, grid, passes, forced=False):
+        """`forced` tries only the new options, for a yes-or-no idea judged by the rule alone."""
+        tried = {T: ([] if forced else [o]) + variants(o, grid) for T, o in self.pick.items()}
+        self.run((o, T) for T, v in tried.items() for o in v)
         # a season's candidates are judged on earlier seasons with that same candidate
-        new_pick = {T: choose(runs, tried[T], T) for T in pick}
-        new = summary(H, runs, new_pick)
-        table = compare(now, new, base)
+        pick = {T: choose(self.runs, tried[T], T) for T in self.pick}
+        new = summary(self.H, self.runs, pick)
+        table = compare(self.now, new, self.base)
         keep = passes(table)
-        print(f"\n{name.upper()}: {'keep' if keep else 'drop'}   ({time.time() - clock:.0f}s)\n" + table.round(3).to_string(index=False))
-        print("   chosen:", {T: {k: asdict(o)[k] for k in grid} for T, o in new_pick.items()}, flush=True)
-        log.append(table.assign(step=name, keep=keep))
+        self.say(f"{name.upper()}: {'keep' if keep else 'drop'}", table, name, keep)
+        print("   chosen:", {T: tuple(asdict(o)[k] for k in grid) for T, o in pick.items()}, tuple(grid), flush=True)
         if keep:
-            pick, now = new_pick, new
-            kept.append(name)
-    table = compare(start, now, base)
-    print("\nALL TOGETHER, against the stage 2 blend\n" + table.round(3).to_string(index=False), flush=True)
-    log.append(table.assign(step="total", keep=True))
-    off = {name: {k: getattr(Options(), k) for k in STEPS[name]} for name in kept}
-    without = {name: {T: replace(o, **off[name]) for T, o in pick.items()} for name in kept}
-    run([p[T] for p in without.values() for T in settings.FORECAST])
-    for name in kept:
-        table = compare(summary(H, runs, without[name]), now, base)
-        print(f"\nwhat {name} adds next to the others   ({time.time() - clock:.0f}s)\n" + table.head(2).round(3).to_string(index=False), flush=True)
-        log.append(table.assign(step=f"without {name}", keep=True))
-    print("\nfinal options per season\n" + pd.DataFrame([{"season": T, **asdict(o)} for T, o in pick.items()]).to_string(index=False))
-    if not full:
-        raise SystemExit("Only some steps ran, so the saved results were left alone.")
-    out = ROOT / "data" / "forecast"
-    pd.concat(log).to_parquet(out / "stage3.parquet")
-    pd.DataFrame([{"season": T, **asdict(o)} for T, o in pick.items()]).to_parquet(out / "stage3_options.parquet")
+            self.pick, self.now = pick, new
+            self.kept.append((name, grid))
+
+    def without(self):
+        """Take each kept improvement out again on its own."""
+        less = {name: {T: replace(o, **{k: getattr(Options(), k) for k in grid}) for T, o in self.pick.items()} for name, grid in self.kept}
+        self.run((p[T], T) for p in less.values() for T in settings.FORECAST)
+        for name, p in less.items():
+            self.say(f"what {name} adds next to the others", compare(summary(self.H, self.runs, p), self.now, self.base), f"without {name}")
+
+    def save(self, name):
+        options = pd.DataFrame([{"season": T, **asdict(o)} for T, o in self.pick.items()])
+        print("\nfinal options per season\n" + options.to_string(index=False))
+        out = ROOT / "data" / "forecast"
+        pd.concat(self.log).to_parquet(out / f"{name}.parquet")
+        options.to_parquet(out / f"{name}_options.parquet")
+
+
+def seasons():
+    return History(range(settings.TUNE[0], settings.FORECAST[-1] + 1))
+
+
+if __name__ == "__main__":
+    climb = Climb(seasons(), {T: Options() for T in [*settings.FORECAST, NEXT]})     # start from the stage 2 blend
+    for name, grid in STEPS.items():
+        climb.step(name, grid, passes, forced=name == "age")
+    climb.say("ALL TOGETHER, against the stage 2 blend", compare(climb.start, climb.now, climb.base), "total")
+    climb.without()
+    climb.save("stage3")
