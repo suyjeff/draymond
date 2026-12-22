@@ -11,3 +11,8 @@ BLEND = (8000, 4000)            # pull toward the box rating: offense, defense
 
 REGULAR = 4000                  # possessions, offense plus defense: about 1,000 minutes. Our choice, not tuned
 OUTLIERS = 0.10                 # the most extreme tenth on each side, as on the plan page
+
+# Stage 3, written down before any result was seen: an improvement stays only if, over FORECAST, it lowers the miss
+# on game margins and does not raise the miss for regulars. Its settings for a season come from earlier seasons only.
+
+SHOT_PAD = {"3": 300, "F": 25}   # attempts at the league rate added to a shooter's record: best guess of his next season on TUNE

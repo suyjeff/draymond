@@ -30,12 +30,13 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 .dots{margin-top:22px;display:grid;gap:4px}.dots>div{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
 .dots span{line-height:1.3}.dots small{display:block;font-size:14px;color:var(--dim)}.track{position:relative;height:34px;margin:0 22px}.track::before{content:"";position:absolute;inset:16px 0 auto;border-top:1px solid var(--line)}
 .track i,.dk i{width:14px;height:14px;border-radius:50%}.track i{position:absolute;top:9.5px;margin-left:-7px;box-shadow:0 0 0 2px var(--bg)}.track b{position:absolute;top:-8px;transform:translateX(-50%);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.track u{position:absolute;top:2px;height:30px;border-left:1px dashed var(--dim)}.track s{position:absolute;top:15px;height:3px;background:var(--soft)}
 .m0{background:var(--bg);border:2px solid var(--dim)}.m1{background:var(--anchor)}.m2{background:var(--box)}.m3{background:var(--star)}
 .key.dk i{border-radius:50%}details{margin-top:16px;font-size:15px}summary{cursor:pointer}table{border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:5px 14px 5px 0;border-bottom:1px solid var(--line);font-weight:400}th:first-child,td:first-child{text-align:left}
 @media(max-width:760px){.dots>div{grid-template-columns:minmax(0,1fr);gap:10px}.scroll{overflow-x:auto}}
 </style></head><body>
 <header><h1>{{title}}</h1><p>{{sub}}</p>
-<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li class="now" style="--p:100%"><b>2. Baselines</b>Done: plain RAPM, a box-score rating and a blend</li><li><b>3. Forecast</b>Next: fading, age, shooting luck, defense</li><li><b>4. Outliers</b>Stayers and movers, then gravity</li><li><b>5. Final exam</b>Seasons kept aside</li></ol></header>
+<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li class="now" style="--p:100%"><b>2. Baselines</b>Done: plain RAPM, a box-score rating and a blend</li><li class="now" style="--p:100%"><b>3. Forecast</b>Done: fading, age, shooting luck, defense</li><li><b>4. Outliers</b>Next: outlier rule, stayers and movers, gravity</li><li><b>5. Final exam</b>Seasons kept aside</li></ol></header>
 <section><h2>Every game, checked against the official box score</h2>
 <p>Each square is one game. I rebuild who was on the floor for every possession, then compare the score, every player’s minutes and every player’s plus-minus with the league’s own numbers.</p>
 <div class="key"><span><i style="background:var(--star)"></i><b>{{k0}}</b> match on everything</span><span><i style="background:var(--soft)"></i><b>{{k1}}</b> match except plus-minus</span><span><i style="background:var(--anchor)"></i><b>{{k2}}</b> off on score or minutes</span></div>
@@ -43,7 +44,7 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 {{grid}}
 </div>
 <p class="note">Minutes count as matching within 3 seconds, because the two sources round differently. When plus-minus is off, the usual cause I found is a substitution logged in the middle of free throws.</p>
-<p class="note">{{out}} of all possessions are marked as garbage time or end-of-quarter heaves, and the model will skip them. The definitions are Cleaning the Glass’s, picked before any rating was computed.</p></section>
+<p class="note">{{out}} of all possessions are marked as garbage time or end-of-quarter heaves, and the model skips them. The definitions are Cleaning the Glass’s, picked before any rating was computed.</p></section>
 <section style="padding-top:0"><h2>How far off is each rating a year later?</h2>
 <p>I rated players on one season, then forecast the next one, eight times over. Each dot is the typical miss on the scoring margin while a player was on the floor, in points per 100 possessions. Further left is better.</p>
 <div class="key dk"><span><i class="m3"></i>Blend</span><span><i class="m1"></i>RAPM alone</span><span><i class="m2"></i>Box score alone</span><span><i class="m0"></i>Rating everyone average</span></div>
@@ -52,7 +53,15 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 </div>
 <details><summary>Show the numbers</summary><div class="scroll">{{table}}</div></details>
 <p class="note">Luck is part of every miss, so only the differences mean something. Regulars played about 1,000 minutes in both seasons. The groups that beat or trailed their box score are the most extreme tenth on each side the year before. Forecasts cover 2015-16 to 2022-23. The last three seasons stay untouched for the final exam.</p></section>
+<section style="padding-top:0"><h2>What did each improvement add?</h2>
+<p>Starting from the blend, I added one idea at a time. Each dot shows how much the typical miss on regulars shrank, in points per 100 possessions, and the bar is the margin of error. Together they took it from {{fell}}.</p>
+<div class="dots">
+{{added}}
+</div>
+<details><summary>Show the numbers</summary><div class="scroll">{{added_table}}</div></details>
+<p class="note">The dashed line is no change. The bar reaches one margin of error each way, so a gain is only solid when the dot sits about two of those from the line. The age curve, opponents’ shots and the total get there. The rule was set beforehand: an idea stays if it lowers the miss on game margins and doesn’t raise it for regulars. Each season’s settings came only from earlier seasons, so an idea can go unused in some of them. League matchup data starts in 2017-18.</p>
+<p class="note">The two defensive ideas are the least settled. The first failed its first run and passed after a scaling fix, and I added the second after seeing that result.</p></section>
 <section style="padding-top:0"><h2>What one row looks like</h2>
 <p>The model never sees highlights. This is Curry’s 38-footer to beat Oklahoma City in overtime, February 27, 2016, the way it goes in: five on offense, five on defense, points scored.</p>
-<div class="poss"><div><small>Offense</small>Stephen Curry<br>Draymond Green<br>Klay Thompson<br>Andre Iguodala<br>Harrison Barnes</div><div><small>Defense</small>Russell Westbrook<br>Serge Ibaka<br>Andre Roberson<br>Dion Waiters<br>Kyle Singler</div><div><small>Points</small><b class="big">3</b><small>The luck adjustment will later pull this toward what the shot was worth on average</small></div></div></section>
+<div class="poss"><div><small>Offense</small>Stephen Curry<br>Draymond Green<br>Klay Thompson<br>Andre Iguodala<br>Harrison Barnes</div><div><small>Defense</small>Russell Westbrook<br>Serge Ibaka<br>Andre Roberson<br>Dion Waiters<br>Kyle Singler</div><div><small>Points</small><b class="big">3</b><small>The luck adjustment pulls this toward what he usually makes: halfway on offense, all the way on defense</small></div></div></section>
 </body></html>

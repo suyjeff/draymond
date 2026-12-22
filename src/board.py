@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import settings
 from check import SLACK, check
 from forecast import gains, report
 
@@ -71,6 +72,32 @@ def forecasts():
     return "\n".join(dots), f"<table><tr>{head}</tr>{''.join(rows)}</table>"
 
 
+ADDED = {"fading": ("Older seasons, faded", "box_fade"), "age": ("Age curve", "age"), "luck": ("Shooting luck", "luck_def"),
+         "defense": ("Opponents’ shots on the floor", "defense"), "matchups": ("Who he guards", "matchups")}
+REACH = (-.03, .26)                                                          # points per 100, left to right
+
+
+def improvements():
+    """Stage 3: how much each addition shrank the miss for regulars, one after the other, and then all of them."""
+    log = pd.read_parquet(ROOT / "data" / "forecast" / "stage3.parquet")
+    picked = pd.read_parquet(ROOT / "data" / "forecast" / "stage3_options.parquet").query("season in @settings.FORECAST")
+    at = lambda v: (v - REACH[0]) / (REACH[1] - REACH[0]) * 100
+    t = log.set_index(["step", "group"])
+    out, rows = [], []
+    for step, (name, col) in {**ADDED, "total": ("All together", None)}.items():
+        g, e = t.loc[(step, "all regulars"), ["gain", "give or take"]]
+        assert t.loc[(step, "all regulars"), "keep"], f"{step} was dropped, so the board has to say so"
+        used = f"Used in {int((picked[col] > 0).sum())} of {len(picked)} seasons" if col else "Against the stage 2 blend"
+        low, high = max(at(g - e), 0), min(at(g + e), 100)
+        out.append(f'<div><span>{name}<small>{used}</small></span><div class="track" role="img" aria-label="{name}: miss smaller by {g:.3f}, give or take {e:.3f}">'
+                   f'<u style="left:{at(0):.1f}%"></u><s style="left:{low:.1f}%;width:{high - low:.1f}%"></s><i class="m3" style="left:{at(g):.1f}%"></i><b style="left:{at(g):.1f}%">{g:.2f}</b></div></div>')
+        cells = "".join(f"<td>{t.loc[(step, k), 'gain']:.3f} ± {t.loc[(step, k), 'give or take']:.3f}</td>" for k in ("game margin", *GROUPS))
+        rows.append(f"<tr><td>{name}</td>{cells}</tr>")
+    head = "".join(f"<th>{h}</th>" for h in ("Added", "Game margin", *GROUPS.values()))
+    total = t.loc[("total", "all regulars")]
+    return "\n".join(out), f"<table><tr>{head}</tr>{''.join(rows)}</table>", f"{total.before:.2f} to {total.after:.2f}"
+
+
 if __name__ == "__main__":
     with ProcessPoolExecutor(5) as ex:
         data = list(ex.map(season, SEASONS))
@@ -80,7 +107,8 @@ if __name__ == "__main__":
     pattern = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="a" width="7" height="7" patternUnits="userSpaceOnUse">'
                '<rect width="5.5" height="5.5" style="fill:var(--star)"/></pattern></svg>')
     dots, table = forecasts()
-    fill = {"dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
+    added, added_table, fell = improvements()
+    fill = {"added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
             "pct": f"{done / total * 100:.0f}", "stage1": f"{done} of {total} seasons" if done < total else "Done",
             **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "out": f"{sum(d['out'] for d in data) / poss:.1%}", "grid": pattern + "\n" + "\n".join(map(row, data))}
     page = (ROOT / "src" / "board.template").read_text()

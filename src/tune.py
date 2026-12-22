@@ -7,6 +7,7 @@ import itertools
 import numpy as np
 
 import settings
+from model import padded, shot_table
 from ratings import Season, box, box_weights, ridge
 
 LAMS = [1000, 2000, 4000, 8000, 16000, 32000]
@@ -35,7 +36,24 @@ def fit(piece, lam, m, prior=None):
     return p + np.linalg.solve(A, c - piece[0] @ p)
 
 
+def shooting(kind, pads=(0, 10, 25, 50, 100, 150, 200, 300, 400, 600, 1000)):
+    """How much to pad a shooter's record: how far off each choice is on his next season's shots."""
+    by = {y: shot_table(y).query("kind == @kind").groupby("player").good.agg(["sum", "count"]) for y in settings.TUNE}
+    out = {}
+    for pad in pads:
+        miss = n = 0
+        for y in settings.TUNE[:-1]:
+            t = by[y + 1].join(padded(by[y]["sum"], by[y]["count"], pad).rename("p"), how="inner")
+            miss += (t["sum"] * (1 - t.p) ** 2 + (t["count"] - t["sum"]) * t.p ** 2).sum()
+            n += t["count"].sum()
+        out[pad] = miss / n
+    return out
+
+
 if __name__ == "__main__":
+    for kind in "3F":
+        t = shooting(kind)
+        print("shooting record padding,", {"3": "threes", "F": "free throws"}[kind], min(t, key=t.get), flush=True)
     S = [Season(y) for y in settings.TUNE]
     P = {(s.y, h): pieces(s, h) for s in S for h in (0, 1)}
     cases = [(s, h) for s in S for h in (0, 1)]

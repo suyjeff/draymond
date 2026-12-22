@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from check import check
 from flags import mark
 from live import ball_back, free_throw
-from rebuild import game
+from rebuild import game, shot_kind
 
 H, A = 1610612744, 1610612760  # two teams
 HP, AP = [1, 2, 3, 4, 5, 6], [11, 12, 13, 14, 15, 16]
@@ -25,7 +25,9 @@ def play(events, seconds):
     rows = [{"person_id": p, "team_id": t, "side": s, "seconds": seconds.get(p, 720)}
             for ps, t, s in ((HP, H, "home"), (AP, A, "away")) for p in ps]
     warm = [ev(4, p, 720) for p in HP[:5] + AP[:5]]  # everyone touches the ball once, so starters are known
-    return game(9, warm + events + [ev(13, 0, 0)], pd.DataFrame(rows))
+    poss, plays, ply, g = game(9, warm + events + [ev(13, 0, 0)], pd.DataFrame(rows))
+    play.plays = plays
+    return poss, ply, g
 
 
 BENCH = {6: 0, 16: 0}
@@ -58,6 +60,16 @@ def test_free_throws_belong_to_the_lineup_at_the_foul():
 def test_wiped_out_basket_does_not_count():
     _, _, g = play([ev(1, 1, 700, counted=False)], BENCH)
     assert g[3] == 0
+
+
+def test_shots_are_tied_to_their_possession():
+    play([ev(2, 1, 700, text="MISS A 26' 3PT Jump Shot"), ev(4, 2, 698), ev(1, 2, 695, text="B 2' Layup"), ev(5, 11, 680)], BENCH)
+    assert play.plays == [(9, 0, "3", 1, False), (9, 0, "O", 2, True), (9, 0, "R", 2, True), (9, 1, "T", 11, True)]
+
+
+def test_shot_kinds():
+    texts = ["A 26' 3PT Jump Shot", "A  Dunk (2 PTS)", "MISS A 9' Driving Layup", "A 3' Hook Shot", "A 14' Jump Shot", "MISS A Jump Shot"]
+    assert [shot_kind(t) for t in texts] == ["3", "R", "R", "R", "M", "M"]
 
 
 def test_free_throw_that_returns_the_ball_is_one_possession():
@@ -107,4 +119,7 @@ def test_season_matches_the_official_record(y):
     assert g.score_ok.mean() > .999
     assert (m.dsec.abs() <= 3).mean() > .999
     assert (m.dpm == 0).mean() > .97
+    plays = pd.read_parquet(ROOT / "data" / "built" / str(y) / "plays.parquet")
+    worth = plays.kind.map({"3": 3, "R": 2, "M": 2, "F": 1}).fillna(0) * plays.good
+    assert (worth.groupby(plays.possession).sum().reindex(pos.index[~pos.tech], fill_value=0) == pos.pts[~pos.tech]).all()   # the shots explain every point
     assert (pos[[f"{s}{i}" for s in "od" for i in range(1, 6)]].nunique(axis=1) == 10).all()

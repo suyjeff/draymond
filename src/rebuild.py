@@ -1,11 +1,12 @@
 """Rebuild possessions with the ten players on the floor. Usage: python src/rebuild.py 2015
 
-Reads data/raw/<season>/ and writes three tables to data/built/<season>/:
+Reads data/raw/<season>/ and writes four tables to data/built/<season>/:
   possessions  one row per possession: offense, defense, their five players, points
+  plays        one row per shot, free throw, turnover and offensive rebound, with the possession it belongs to
   players      one row per player per game: rebuilt seconds and plus-minus
   games        one row per game: rebuilt score, and how many quarter starters had to be inferred
 """
-import itertools, sys
+import itertools, re, sys
 from collections import defaultdict
 from pathlib import Path
 import pandas as pd
@@ -23,6 +24,18 @@ BENCH_FOULS = {11, 12, 13, 16, 18, 19, 25, 30}   # technicals and similar: can b
 
 
 PM_AT_FOUL = True   # official plus-minus credits free throws to the lineup at the foul
+
+
+AT_RIM = re.compile(r"\b(layup|dunk|tip)\b", re.I)
+FEET = re.compile(r"(\d+)' ")
+
+
+def shot_kind(text):
+    """3 for a three, R for a shot at the rim (a layup, dunk or tip, or 4 feet and in), M for any other two. Our own split."""
+    if "3PT" in text:
+        return "3"
+    feet = FEET.search(text)
+    return "R" if AT_RIM.search(text) or (feet and int(feet.group(1)) <= 4) else "M"
 
 
 def clock(s):
@@ -172,7 +185,7 @@ def game(gid, ev, bx, opening=None):
     by_period = {p: list(g) for p, g in itertools.groupby(ev, key=lambda v: v.PERIOD)}
     by_period = {p: g for p, g in by_period.items() if any(v.EVENTMSGTYPE not in (START, END) for v in g)}  # drop phantom overtimes
     five, inferred = (carry(by_period, roster, opening), 0) if opening else solve_starters(by_period, roster, box)
-    secs, pm, score, poss, bad = defaultdict(int), defaultdict(int), defaultdict(int), [], 0
+    secs, pm, score, poss, plays, bad = defaultdict(int), defaultdict(int), defaultdict(int), [], [], 0
 
     for per, events in by_period.items():
         on = {t: list(five[per, t]) for t in (home, away)}
@@ -185,6 +198,7 @@ def game(gid, ev, bx, opening=None):
         def close(off, lineup, sec):
             nonlocal cur, opened
             pts = cur["pts"] if cur and cur["off"] == off else 0
+            plays.extend((gid, len(poss), *x) for x in (cur["plays"] if cur and cur["off"] == off else []))
             poss.append((gid, per, opened, sec, off, other[off], pts, *sorted(lineup[off]), *sorted(lineup[other[off]])))
             cur, opened = None, sec
 
@@ -193,7 +207,7 @@ def game(gid, ev, bx, opening=None):
             if cur and cur["off"] != off:   # the ball changed hands without a logged reason
                 close(cur["off"], lineup, sec)
             if cur is None:
-                cur = {"off": off, "pts": 0}
+                cur = {"off": off, "pts": 0, "plays": []}
 
         for i, v in enumerate(events):
             t, a, sec = v.EVENTMSGTYPE, v.EVENTMSGACTIONTYPE, v.sec
@@ -231,6 +245,7 @@ def game(gid, ev, bx, opening=None):
             if t == MAKE:
                 touch(team, on, sec)
                 cur["pts"] += pts
+                cur["plays"].append((shot_kind(v.text), p1, pts > 0))
                 and1 = any(w.EVENTMSGTYPE == FT and w.EVENTMSGACTIONTYPE == 10 and w.sec == sec and roster.get(int(w.PLAYER1_ID)) == team
                            for w in events[i + 1:i + 12])
                 if not and1:
@@ -238,6 +253,7 @@ def game(gid, ev, bx, opening=None):
                 miss = None
             elif t == MISS:
                 touch(team, on, sec)
+                cur["plays"].append((shot_kind(v.text), p1, False))
                 miss = team
             elif t == FT:
                 line = foul[1] if foul and foul[0] == sec else on
@@ -248,6 +264,7 @@ def game(gid, ev, bx, opening=None):
                     continue
                 touch(team, line, sec)
                 cur["pts"] += pts
+                cur["plays"].append(("F", p1, pts > 0))
                 if a in LAST_FT:
                     if pts:
                         close(team, line, sec); miss = None
@@ -260,9 +277,12 @@ def game(gid, ev, bx, opening=None):
                     if team != miss:
                         if cur:
                             close(miss, on, sec)
+                    elif cur:
+                        cur["plays"].append(("O", p1, True))
                     miss = None
             elif t == TOV:
                 touch(team, on, sec)
+                cur["plays"].append(("T", p1, True))
                 close(team, on, sec); miss = None
         if cur:
             close(cur["off"], on, 0)
@@ -271,24 +291,26 @@ def game(gid, ev, bx, opening=None):
     ply = [(gid, p, t, secs[p], pm[p]) for p, t in roster.items()]
     first = {p for t in (home, away) for p in five[1, t]}
     ply = [(*x, x[1] in first) for x in ply]
-    return poss, ply, (gid, home, away, score[home], score[away], len(by_period), inferred, bad)
+    return poss, plays, ply, (gid, home, away, score[home], score[away], len(by_period), inferred, bad)
 
 
 def main(y):
     e, b, between = load(y)
     boxes = {g: x for g, x in b.groupby("game_id")}
-    P, Q, G, skipped = [], [], [], []
+    P, L, Q, G, skipped = [], [], [], [], []
     for gid, ev in itertools.groupby(e.itertuples(index=False), key=lambda v: v.GAME_ID):
         ev = list(ev)
         if gid not in boxes:
             skipped.append(gid); continue
         bx = boxes[gid]
         opening = {int(t): x.person_id.astype(int).tolist() for t, x in bx[bx.position.notna()].groupby("team_id")} if between else None
-        p, q, g = game(gid, ev, bx, opening)
+        p, l, q, g = game(gid, ev, bx, opening)
+        L += [(len(P) + n, kind, who, good) for _, n, kind, who, good in l]
         P += p; Q += q; G.append(g)
     out = ROOT / "data" / "built" / str(y); out.mkdir(parents=True, exist_ok=True)
     pos = pd.DataFrame(P, columns=["game", "period", "start", "end", "off", "def", "pts"] + [f"o{i}" for i in range(1, 6)] + [f"d{i}" for i in range(1, 6)])
     pos["tech"] = pos.pts.eq(-1); pos.loc[pos.tech, "pts"] = 1
+    pd.DataFrame(L, columns=["possession", "kind", "player", "good"]).to_parquet(out / "plays.parquet")   # possession: row number in that table
     ply = pd.DataFrame(Q, columns=["game", "player", "team", "seconds", "pm", "started"])
     pos = mark(pos, set(zip(ply.game[ply.started], ply.player[ply.started])))
     pos.to_parquet(out / "possessions.parquet")

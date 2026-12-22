@@ -59,11 +59,45 @@ What we found:
 
 All settings are in `src/settings.py`. The 2023-24 to 2025-26 seasons are kept aside for the final exam, and `forecast.py` refuses to forecast them.
 
+## Stage 3: forecast
+
+```bash
+.venv/bin/python src/stage3.py          # add each improvement in turn, keep it only if it helps (about 90 seconds; run forecast.py first)
+```
+
+`src/model.py` starts from the blend and adds five things, each with its own switch:
+
+- **Fading:** older seasons count, less each year. Weighting past seasons and adjusting for age follows [Neil Paine's projections](https://neilpaine.substack.com/p/simple-estimated-raptor-projections). The fade rates and the age curve are our own.
+- **Age:** how much players gain or lose each year, learned from earlier seasons.
+- **Shooting luck:** threes and free throws move toward what the shooter usually makes, halfway on offense and all the way on defense. The idea follows [Kevin Dewandeler's RAPM-EU](https://kevindewandeler.substack.com/p/introducing-rapm-eu).
+- **Defensive evidence:** opponents' rim shots, threes, free throws, turnovers and offensive rebounds with him on the floor.
+- **Matchups:** how much the men he guards usually score, and points saved against that. The league's data starts in 2017-18.
+
+The rule, set beforehand: an improvement stays if it lowers next season's miss on game margins and doesn't raise it for regulars, over 2015-16 to 2022-23. Settings for each season are chosen from earlier seasons only.
+
+| Added | Regulars' miss shrinks by | Game margin miss shrinks by |
+|---|---|---|
+| Fading | 0.052 ± 0.061 | 0.038 ± 0.037 |
+| Age | 0.059 ± 0.030 | 0.005 ± 0.018 |
+| Shooting luck | 0.018 ± 0.032 | 0.016 ± 0.018 |
+| Defensive evidence | 0.029 ± 0.011 | 0.009 ± 0.006 |
+| Matchups | 0.014 ± 0.009 | 0.010 ± 0.007 |
+| All together | 0.172 ± 0.070 | 0.077 ± 0.041 |
+
+How far to trust it:
+
+- All five passed, but the rule allows any gain, however small. Fading, shooting luck and matchups could each be luck on their own.
+- Defensive evidence failed its first run. That run pulled half-season numbers as hard as full-season ones. It passed after that was fixed, and only two of the eight seasons chose to use it.
+- Matchups weren't in the plan. They were added after the first defensive result, so 2015-16 to 2022-23 is no longer a clean test for them. The final exam is.
+
 ## Known gaps
+
+- 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19 and 2021-22.
+- Players with no birthdate on file (under 1% of minutes in the seasons forecast so far) count as 27.
 
 - 2019-20 is missing three games that have box scores but no log.
 - About 20 games are off on score or minutes, and roughly 1 in 13 has a plus-minus that is off, usually by 1 to 3 points.
 
-Data: [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) for play-by-play, [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) for box scores.
+Data: [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) for play-by-play and matchups, [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) for box scores and rosters.
 
 <!-- Unofficially: Dirty Regression Accounting for Yelling, Moving screens, Officials, Nut shots and Defense. -->

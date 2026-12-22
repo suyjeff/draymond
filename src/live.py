@@ -30,7 +30,7 @@ def ball_back(e, after):
 
 
 def load_events(y):
-    cols = ["gameId", "actionNumber", "clock", "period", "teamId", "personId", "actionType", "subType", "descriptor", "shotResult", "description"]
+    cols = ["gameId", "actionNumber", "clock", "period", "teamId", "personId", "actionType", "subType", "descriptor", "shotResult", "shotDistance"]
     e = pd.read_csv(ROOT / "data" / "raw" / str(y) / "cdnnba" / "cdnnba.csv", usecols=cols, low_memory=False)
     e = e.drop_duplicates(["gameId", "actionNumber"]).reset_index(drop=True)
     t = e.clock.str.extract(r"PT(\d+)M([\d.]+)S").astype(float)
@@ -57,7 +57,8 @@ def load_events(y):
     r = pd.DataFrame({
         "GAME_ID": e.gameId, "EVENTNUM": e.actionNumber, "EVENTMSGTYPE": e.kind.astype(int), "EVENTMSGACTIONTYPE": act, "PERIOD": e.period,
         "PLAYER1_ID": e.personId.where(e.personId != 0, team).astype(int), "PLAYER1_TEAM_ID": team, "PLAYER2_ID": e.other.astype(int), "PLAYER3_ID": 0,
-        "sec": e.sec, "counted": True, "text": e.actionType.map({"3pt": "3PT "}).fillna("") + e.shotResult.eq("Missed").map({True: "MISS ", False: ""}),
+        "sec": e.sec, "counted": True, "text": e.actionType.map({"3pt": "3PT "}).fillna("") + e.shotResult.eq("Missed").map({True: "MISS ", False: ""})
+                + e.shotDistance.map(lambda f: f"{f:.0f}' " if f == f else "") + e.subType.where(e.actionType.isin(["2pt", "3pt"]), "").fillna(""),
     })
     r = ball_back(r, e.descriptor.eq("away-from-play"))
     r["row"] = range(len(r))

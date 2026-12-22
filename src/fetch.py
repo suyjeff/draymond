@@ -8,6 +8,7 @@ from pathlib import Path
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 PBP = "https://github.com/shufinskiy/nba_data/raw/main/datasets/{name}_{y}.tar.xz"
 BOX = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_boxscores/player_boxscores_{y1}.csv"
+ROSTER = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_rosters/rosters_{y1}.csv"  # birthdates
 
 
 def get(url, dest):
@@ -46,7 +47,8 @@ if __name__ == "__main__":
     years = [int(a) for a in sys.argv[1:] if a.isdigit()]
     extra = ["pbpstats"] if "--cross" in sys.argv else []
     with ThreadPoolExecutor(4) as ex:
-        jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] + extra if y < 2025 else ["cdnnba"])]
+        jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] + extra if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
         jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
+        jobs += [ex.submit(get, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
         for j in jobs:
             print(j.result())
