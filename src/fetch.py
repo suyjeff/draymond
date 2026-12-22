@@ -1,0 +1,52 @@
+"""Download raw data. Usage: python src/fetch.py 2015 2016 ...   (2015 means 2015-16)
+
+Add --cross to also fetch the independent possession file used as a cross-check."""
+import sys, tarfile, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
+PBP = "https://github.com/shufinskiy/nba_data/raw/main/datasets/{name}_{y}.tar.xz"
+BOX = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_boxscores/player_boxscores_{y1}.csv"
+
+
+def get(url, dest):
+    if dest.exists():
+        return f"have {dest.name}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "research-script"})
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+                while chunk := r.read(1 << 20):
+                    f.write(chunk)
+            break
+        except OSError:
+            if attempt == 3:
+                raise
+            time.sleep(3 * (attempt + 1))
+    tmp.rename(dest)
+    return f"got {dest.name} {dest.stat().st_size / 1e6:.1f} MB"
+
+
+def pbp(name, y):
+    d = RAW / str(y) / name
+    msg = get(PBP.format(name=name, y=y), d / "archive.tar.xz")
+    out = d / f"{name}.csv"
+    if not out.exists():
+        with tarfile.open(d / "archive.tar.xz") as t:
+            m = [x for x in t.getmembers() if x.isfile() and x.name.endswith(".csv")]
+            assert len(m) == 1, [x.name for x in m]
+            out.write_bytes(t.extractfile(m[0]).read())  # only the bytes, never the archive's own paths
+    return msg
+
+
+if __name__ == "__main__":
+    years = [int(a) for a in sys.argv[1:] if a.isdigit()]
+    names = ["nbastats"] + (["pbpstats"] if "--cross" in sys.argv else [])
+    with ThreadPoolExecutor(4) as ex:
+        jobs = [ex.submit(pbp, n, y) for y in years for n in names]
+        jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
+        for j in jobs:
+            print(j.result())

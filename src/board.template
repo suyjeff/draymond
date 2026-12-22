@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NBA model build board</title>
+<meta name="claude:search" content="A progress board for building an NBA player impact model. Five build stages, then a grid with one small square per game showing whether its rebuilt lineups match the official box score, season by season, and one real possession shown as a row of the model's table. Basketball-court maple, blue and orange.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1510);--ink:light-dark(#1d1712,#f6ecdd);--dim:light-dark(#5e5348,#bfae98);--floor:light-dark(#f0cf9a,#2b2017);--line:light-dark(#d9cdbd,#4a3b2d);--star:light-dark(#1f47c4,#6484f2);--soft:light-dark(#a9b9ee,#33448a);--anchor:light-dark(#b93a08,#e8672a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+section,header{padding:clamp(32px,4.5vw,60px) max(5vw,16px)}section>*,header>*{max-width:1160px;margin-inline:auto}
+header{background:var(--floor)}
+h1,h2,b.big{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}
+section>h2,header>h1{display:block}p{margin:12px 0}section>p,header>p{padding-right:max(0px,calc(min(100%,1160px) - 68ch))}
+.note{font-size:14px;color:var(--dim)}
+ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.st li{border-top:6px solid var(--line);padding-top:10px;font-size:15px;line-height:1.4;color:var(--dim)}header .st li{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+.st b{display:block;font-size:17px;color:var(--ink)}header .st .now{border-image:linear-gradient(90deg,var(--star) var(--p),color-mix(in srgb,var(--ink) 22%,transparent) var(--p)) 1}.st .now{color:var(--ink)}
+@media(max-width:760px){ol.st{grid-template-columns:minmax(0,1fr)}.st li{padding-top:7px}}
+.key{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:18px;font-size:16px}.key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px}.key b{font-weight:600;font-variant-numeric:tabular-nums}
+#grid{margin-top:22px;display:grid;gap:14px}#grid div{display:grid;grid-template-columns:72px minmax(0,1fr) 150px;gap:16px;align-items:center}
+#grid span{font-weight:600;font-variant-numeric:tabular-nums}#grid em{font-style:normal;font-size:15px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}#grid svg{display:block;width:100%;height:auto}.a{fill:url(#a)}.b{fill:var(--soft)}.c{fill:var(--anchor)}.slim{display:none!important}
+@media(max-width:760px){.wide{display:none!important}#grid .slim{display:block!important}#grid div{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}#grid svg,#grid .none{grid-column:1/-1;grid-row:2}}
+.none{border:1.5px dashed var(--line);border-radius:6px;padding:10px 14px;font-size:15px;color:var(--dim)}
+.poss{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 150px;gap:0;margin-top:24px;border-radius:8px;overflow:hidden}
+.poss div{padding:18px 20px;color:#fff;font-weight:500;line-height:1.6}.poss div:nth-child(1){background:#1f47c4}.poss div:nth-child(2){background:#b93a08}.poss div:nth-child(3){background:var(--floor);color:var(--ink);text-align:center}
+.poss small{display:block;font-size:14px;font-weight:400}.poss .big{display:block;font-size:72px}
+@media(max-width:760px){.poss{grid-template-columns:repeat(2,minmax(0,1fr))}.poss div:nth-child(3){grid-column:1/-1}}
+</style></head><body>
+<header><h1>{{title}}</h1><p>{{sub}}</p>
+<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li><b>2. Baselines</b>Next: plain RAPM, a box-score rating and a blend</li><li><b>3. Forecast</b>Fading, age, shooting luck, defense</li><li><b>4. Outliers</b>Stayers and movers, then gravity</li><li><b>5. Final exam</b>Seasons kept aside</li></ol></header>
+<section><h2>Every game, checked against the official box score</h2>
+<p>Each square is one game. I rebuild who was on the floor for every possession, then compare the score, every player’s minutes and every player’s plus-minus with the league’s own numbers.</p>
+<div class="key"><span><i style="background:var(--star)"></i><b>{{k0}}</b> match on everything</span><span><i style="background:var(--soft)"></i><b>{{k1}}</b> match except plus-minus</span><span><i style="background:var(--anchor)"></i><b>{{k2}}</b> off on score or minutes</span></div>
+<div id="grid">
+{{grid}}
+</div>
+<p class="note">Minutes count as matching within 3 seconds, because the two sources round differently. When plus-minus is off, the usual cause I found is a substitution logged in the middle of free throws.</p></section>
+<section style="padding-top:0"><h2>What one row looks like</h2>
+<p>The model never sees highlights. This is Curry’s 38-footer to beat Oklahoma City in overtime, February 27, 2016, the way it goes in: five on offense, five on defense, points scored.</p>
+<div class="poss"><div><small>Offense</small>Stephen Curry<br>Draymond Green<br>Klay Thompson<br>Andre Iguodala<br>Harrison Barnes</div><div><small>Defense</small>Russell Westbrook<br>Serge Ibaka<br>Andre Roberson<br>Dion Waiters<br>Kyle Singler</div><div><small>Points</small><b class="big">3</b><small>The luck adjustment will later pull this toward what the shot was worth on average</small></div></div></section>
+</body></html>
