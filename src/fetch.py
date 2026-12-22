@@ -44,9 +44,9 @@ def pbp(name, y):
 
 if __name__ == "__main__":
     years = [int(a) for a in sys.argv[1:] if a.isdigit()]
-    names = ["nbastats"] + (["pbpstats"] if "--cross" in sys.argv else [])
+    extra = ["pbpstats"] if "--cross" in sys.argv else []
     with ThreadPoolExecutor(4) as ex:
-        jobs = [ex.submit(pbp, n, y) for y in years for n in names]
+        jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] + extra if y < 2025 else ["cdnnba"])]
         jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
         for j in jobs:
             print(j.result())

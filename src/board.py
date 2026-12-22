@@ -13,12 +13,13 @@ SEASONS = range(2012, 2026)  # 2012-13 through 2025-26
 
 def season(y):
     if not (ROOT / "data" / "built" / str(y) / "games.parquet").exists():
-        return {"y": y, "g": "", "poss": 0}
+        return {"y": y, "g": "", "poss": 0, "out": 0}
     g, _, pos = check(y)
     # 0 = everything exact, 1 = only plus-minus is off, 2 = score or minutes are off
     broken = ~g.score_ok | ~g.poss_ok | (g.max_dsec > SLACK)
     code = (g.max_dpm > 0).astype(int).where(~broken, 2)
-    return {"y": y, "g": "".join(map(str, code.sort_index())), "poss": int((~pos.tech).sum())}
+    return {"y": y, "g": "".join(map(str, code.sort_index())), "poss": int((~pos.tech).sum()),
+            "out": int((~pos.tech & (pos.garbage | pos.heave)).sum())}
 
 
 def squares(codes, cols, cls, label):
@@ -53,7 +54,7 @@ if __name__ == "__main__":
                '<rect width="5.5" height="5.5" style="fill:var(--star)"/></pattern></svg>')
     fill = {"title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
             "pct": f"{done / total * 100:.0f}", "stage1": f"{done} of {total} seasons" if done < total else "Done",
-            **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "grid": pattern + "\n" + "\n".join(map(row, data))}
+            **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "out": f"{sum(d['out'] for d in data) / poss:.1%}", "grid": pattern + "\n" + "\n".join(map(row, data))}
     page = (ROOT / "src" / "board.template").read_text()
     for k, v in fill.items():
         assert "{{" + k + "}}" in page, k

@@ -8,6 +8,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from check import check
+from flags import mark
+from live import ball_back, free_throw
 from rebuild import game
 
 H, A = 1610612744, 1610612760  # two teams
@@ -48,7 +50,7 @@ def test_free_throws_belong_to_the_lineup_at_the_foul():
     events = [ev(6, 11, 600, 2), ev(3, 1, 600, 11, "Free Throw 1 of 2"), ev(8, 2, 600, p2=6),
               ev(3, 1, 600, 12, "Free Throw 2 of 2")]
     poss, ply, _ = play(events, {2: 120, 6: 600, 16: 0})
-    pm = {p: d for _, p, _, _, d in ply}
+    pm = {x[1]: x[4] for x in ply}
     assert pm[2] == 2 and pm[6] == 0
     assert 2 in poss[0][7:12] and 6 not in poss[0][7:12]
 
@@ -56,6 +58,43 @@ def test_free_throws_belong_to_the_lineup_at_the_foul():
 def test_wiped_out_basket_does_not_count():
     _, _, g = play([ev(1, 1, 700, counted=False)], BENCH)
     assert g[3] == 0
+
+
+def test_free_throw_that_returns_the_ball_is_one_possession():
+    poss, _, _ = play([ev(6, 11, 600, 6), ev(3, 1, 600, 18, "Free Throw 1 of 1"), ev(1, 2, 590)], BENCH)
+    assert [p[6] for p in poss] == [3]
+
+
+def test_ball_does_not_come_back_when_the_basket_counted():
+    cols = ["GAME_ID", "PERIOD", "sec", "PLAYER1_TEAM_ID", "EVENTMSGTYPE", "EVENTMSGACTIONTYPE"]
+    e = pd.DataFrame([(1, 1, 600, H, 3, 10), (1, 1, 500, H, 1, 1), (1, 1, 500, H, 3, 10)], columns=cols)
+    assert ball_back(e, pd.Series([True, False, True])).EVENTMSGACTIONTYPE.tolist() == [18, 1, 10]
+
+
+def test_live_feed_free_throw_types():
+    assert [free_throw("1 of 1", None), free_throw("1 of 2", None), free_throw("2 of 2", None)] == [10, 11, 12]
+    assert [free_throw("1 of 1", "technical"), free_throw("2 of 2", "flagrant")] == [16, 18]
+
+
+def rows(*spec):
+    """(period, start, points) for the home team, five starters against five reserves unless told otherwise."""
+    cols = ["game", "period", "start", "off", "pts"] + [f"{s}{i}" for s in "od" for i in range(1, 6)]
+    return pd.DataFrame([(9, p, s, H, x, *range(1, 11)) for p, s, x in spec], columns=cols)
+
+
+def test_garbage_time_needs_a_big_lead_and_few_starters():
+    game_ = rows((1, 700, 30), (4, 700, 0), (4, 100, 0))
+    assert mark(game_, set()).garbage.tolist() == [False, True, True]
+    assert not mark(game_, {(9, 1), (9, 2), (9, 6)}).garbage.any()      # three starters still out there
+
+
+def test_a_comeback_cancels_garbage_time():
+    game_ = rows((1, 700, 30), (4, 700, -25), (4, 300, 10), (4, 100, 0))
+    assert mark(game_, set()).garbage.tolist() == [False, False, False, True]
+
+
+def test_heaves_only_count_in_the_first_three_quarters():
+    assert mark(rows((3, 4, 0), (3, 5, 0), (4, 2, 0)), set()).heave.tolist() == [True, False, False]
 
 
 BUILT = sorted(int(p.name) for p in (ROOT / "data" / "built").glob("*") if p.is_dir())

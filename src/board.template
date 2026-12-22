@@ -36,7 +36,8 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 <div id="grid">
 {{grid}}
 </div>
-<p class="note">Minutes count as matching within 3 seconds, because the two sources round differently. When plus-minus is off, the usual cause I found is a substitution logged in the middle of free throws.</p></section>
+<p class="note">Minutes count as matching within 3 seconds, because the two sources round differently. When plus-minus is off, the usual cause I found is a substitution logged in the middle of free throws.</p>
+<p class="note">{{out}} of all possessions are marked as garbage time or end-of-quarter heaves, and the model will skip them. The definitions are Cleaning the Glass’s, picked before any rating was computed.</p></section>
 <section style="padding-top:0"><h2>What one row looks like</h2>
 <p>The model never sees highlights. This is Curry’s 38-footer to beat Oklahoma City in overtime, February 27, 2016, the way it goes in: five on offense, five on defense, points scored.</p>
 <div class="poss"><div><small>Offense</small>Stephen Curry<br>Draymond Green<br>Klay Thompson<br>Andre Iguodala<br>Harrison Barnes</div><div><small>Defense</small>Russell Westbrook<br>Serge Ibaka<br>Andre Roberson<br>Dion Waiters<br>Kyle Singler</div><div><small>Points</small><b class="big">3</b><small>The luck adjustment will later pull this toward what the shot was worth on average</small></div></div></section>

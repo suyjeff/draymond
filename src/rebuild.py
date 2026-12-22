@@ -10,11 +10,15 @@ from collections import defaultdict
 from pathlib import Path
 import pandas as pd
 
+import live
+from flags import mark
+
 ROOT = Path(__file__).resolve().parents[1]
 MAKE, MISS, FT, REB, TOV, FOUL, SUB, EJECT, START, END = 1, 2, 3, 4, 5, 6, 8, 11, 12, 13
 LAST_FT = {10, 12, 15}            # the free throw that ends a normal trip
 TECH_FT = {16, 17, 21, 22}        # technicals: points with no possession
 KEEP_BALL_FT = {18, 19, 20, 25, 26, 27, 28, 29}  # flagrant and clear path: offense keeps the ball
+BALL_BACK_FOULS = {6, 31}          # away from play, transition take: one free throw, then the ball back
 BENCH_FOULS = {11, 12, 13, 16, 18, 19, 25, 30}   # technicals and similar: can be called on the bench
 
 
@@ -31,7 +35,13 @@ def length(period):
 
 
 def load(y):
+    """Events and box scores. Uses the live feed when that is the season's only log."""
     raw = ROOT / "data" / "raw" / str(y)
+    b = pd.read_csv(raw / "box.csv", low_memory=False)
+    b = b[b.season_type_id == 2].copy()
+    b["seconds"] = b.minutes.fillna("0:00").astype(str).map(lambda s: clock(s) if ":" in s else 0)
+    if not (raw / "nbastats").exists():
+        return live.load_events(y), b, True
     cols = ["GAME_ID", "EVENTNUM", "EVENTMSGTYPE", "EVENTMSGACTIONTYPE", "PERIOD", "PCTIMESTRING", "HOMEDESCRIPTION",
             "VISITORDESCRIPTION", "SCORE", "PLAYER1_ID", "PLAYER1_TEAM_ID", "PERSON1TYPE", "PLAYER2_ID", "PLAYER2_TEAM_ID",
             "PERSON2TYPE", "PLAYER3_ID", "PLAYER3_TEAM_ID", "PERSON3TYPE"]
@@ -43,10 +53,8 @@ def load(y):
     e = e.sort_values(["GAME_ID", "PERIOD", "sec", "row"], ascending=[True, True, False, True])
     e["text"] = e.HOMEDESCRIPTION.fillna("") + " " + e.VISITORDESCRIPTION.fillna("")
     e = e.fillna({"PLAYER1_TEAM_ID": 0, "PLAYER2_TEAM_ID": 0, "PLAYER3_TEAM_ID": 0})
-    b = pd.read_csv(raw / "box.csv", low_memory=False)
-    b = b[b.season_type_id == 2].copy()
-    b["seconds"] = b.minutes.fillna("0:00").astype(str).map(lambda s: clock(s) if ":" in s else 0)
-    return e, b
+    foul = e.EVENTMSGACTIONTYPE.where(e.EVENTMSGTYPE == FOUL).groupby([e.GAME_ID, e.PERIOD, e.sec]).ffill()
+    return live.ball_back(e, foul.isin(BALL_BACK_FOULS)), b, False
 
 
 def starters(events, roster):
@@ -143,14 +151,27 @@ def solve_starters(by_period, roster, box):
     return found, inferred
 
 
-def game(gid, ev, bx):
+def carry(by_period, roster, opening):
+    """Quarter starters when the log includes the changes made between quarters."""
+    on, found = {t: list(f) for t, f in opening.items()}, {}
+    for per, ev in by_period.items():
+        for t in on:
+            found[per, t] = list(on[t])
+        for v in ev:
+            if v.EVENTMSGTYPE == SUB:
+                t = roster[int(v.PLAYER1_ID)]
+                on[t] = [p for p in on[t] if p != int(v.PLAYER1_ID)] + [int(v.PLAYER2_ID)]
+    return found
+
+
+def game(gid, ev, bx, opening=None):
     roster = dict(zip(bx.person_id.astype(int), bx.team_id.astype(int)))
     box = dict(zip(bx.person_id.astype(int), bx.seconds))
     home = int(bx[bx.side == "home"].team_id.iloc[0]); away = int(bx[bx.side == "away"].team_id.iloc[0])
     other = {home: away, away: home}
     by_period = {p: list(g) for p, g in itertools.groupby(ev, key=lambda v: v.PERIOD)}
     by_period = {p: g for p, g in by_period.items() if any(v.EVENTMSGTYPE not in (START, END) for v in g)}  # drop phantom overtimes
-    five, inferred = solve_starters(by_period, roster, box)
+    five, inferred = (carry(by_period, roster, opening), 0) if opening else solve_starters(by_period, roster, box)
     secs, pm, score, poss, bad = defaultdict(int), defaultdict(int), defaultdict(int), [], 0
 
     for per, events in by_period.items():
@@ -248,24 +269,30 @@ def game(gid, ev, bx):
         for p, s in since.items():
             secs[p] += s
     ply = [(gid, p, t, secs[p], pm[p]) for p, t in roster.items()]
+    first = {p for t in (home, away) for p in five[1, t]}
+    ply = [(*x, x[1] in first) for x in ply]
     return poss, ply, (gid, home, away, score[home], score[away], len(by_period), inferred, bad)
 
 
 def main(y):
-    e, b = load(y)
+    e, b, between = load(y)
     boxes = {g: x for g, x in b.groupby("game_id")}
     P, Q, G, skipped = [], [], [], []
     for gid, ev in itertools.groupby(e.itertuples(index=False), key=lambda v: v.GAME_ID):
         ev = list(ev)
         if gid not in boxes:
             skipped.append(gid); continue
-        p, q, g = game(gid, ev, boxes[gid])
+        bx = boxes[gid]
+        opening = {int(t): x.person_id.astype(int).tolist() for t, x in bx[bx.position.notna()].groupby("team_id")} if between else None
+        p, q, g = game(gid, ev, bx, opening)
         P += p; Q += q; G.append(g)
     out = ROOT / "data" / "built" / str(y); out.mkdir(parents=True, exist_ok=True)
     pos = pd.DataFrame(P, columns=["game", "period", "start", "end", "off", "def", "pts"] + [f"o{i}" for i in range(1, 6)] + [f"d{i}" for i in range(1, 6)])
     pos["tech"] = pos.pts.eq(-1); pos.loc[pos.tech, "pts"] = 1
+    ply = pd.DataFrame(Q, columns=["game", "player", "team", "seconds", "pm", "started"])
+    pos = mark(pos, set(zip(ply.game[ply.started], ply.player[ply.started])))
     pos.to_parquet(out / "possessions.parquet")
-    pd.DataFrame(Q, columns=["game", "player", "team", "seconds", "pm"]).to_parquet(out / "players.parquet")
+    ply.to_parquet(out / "players.parquet")
     pd.DataFrame(G, columns=["game", "home", "away", "home_pts", "away_pts", "periods", "inferred", "bad_subs"]).to_parquet(out / "games.parquet")
     print(f"{y}: {len(G)} games, {(~pos.tech).sum()} possessions, {len(skipped)} games with no box score, {len(set(boxes) - {g[0] for g in G})} box scores with no log")
 
