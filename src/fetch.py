@@ -1,13 +1,19 @@
 """Download raw data. Usage: python src/fetch.py 2015 2016 ...   (2015 means 2015-16)
 
-Add --cross to also fetch the independent possession file used as a cross-check."""
+Add --cross to also fetch the independent possession file used as a cross-check.
+Add --shots for shot locations. `python src/fetch.py --tracked` gets the season that has tracked gravity: its shots,
+box scores and possessions, as they stand today."""
 import sys, tarfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import settings
+
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 PBP = "https://github.com/shufinskiy/nba_data/raw/main/datasets/{name}_{y}.tar.xz"
 BOX = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_boxscores/player_boxscores_{y1}.csv"
+SHOTS = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_shots/shots_{y1}.parquet"    # where and how each shot was taken
+POSS = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_possessions/nba_possessions_{y1}.parquet"
 ROSTER = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_rosters/rosters_{y1}.csv"  # birthdates
 
 
@@ -47,8 +53,13 @@ if __name__ == "__main__":
     years = [int(a) for a in sys.argv[1:] if a.isdigit()]
     extra = ["pbpstats"] if "--cross" in sys.argv else []
     with ThreadPoolExecutor(4) as ex:
+        if "--tracked" in sys.argv:
+            y = settings.TRACKED
+            for j in [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for u, f in ((SHOTS, "shots.parquet"), (POSS, "possessions.parquet"), (BOX, "box.csv"))]:
+                print(j.result())
         jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] + extra if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
         jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
         jobs += [ex.submit(get, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
+        jobs += [ex.submit(get, SHOTS.format(y1=y + 1), RAW / str(y) / "shots.parquet") for y in years if "--shots" in sys.argv]
         for j in jobs:
             print(j.result())

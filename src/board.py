@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import gravity
 import settings
 from check import SLACK, check
 from forecast import gains, report
@@ -74,7 +75,8 @@ def forecasts():
 
 ADDED = {"fading": ("Older seasons, faded", "box_fade"), "age": ("Age curve", "age"), "luck": ("Shooting luck", "luck_def"),
          "defense": ("Opponents’ shots on the floor", "defense"), "matchups": ("Who he guards", "matchups")}
-IDEAS = {"outliers": ("Outlier rule", "outliers"), "movers": ("Separate carry-over for movers", "moved"), "gravity": ("Gravity stand-in", "outliers")}
+IDEAS = {"outliers": ("Outlier rule", "outliers"), "movers": ("Separate carry-over for movers", "moved"), "gravity": ("Gravity from teammates’ shots", "outliers"),
+         "attention": ("Gravity guessed from tracking", "outliers")}
 
 
 def gain_row(name, small, g, e, reach):
@@ -127,7 +129,8 @@ if __name__ == "__main__":
     dots, table = forecasts()
     added, added_table, fell = improvements()
     won, lost = bar()
-    fill = {"won": won, "lost": lost, "added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
+    boxed, guessed = gravity.score()
+    fill = {"boxed": f"{boxed * 100:.0f}", "guessed": f"{guessed * 100:.0f}", "won": won, "lost": lost, "added": added, "added_table": added_table, "fell": fell, "dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
             "pct": f"{done / total * 100:.0f}", "stage1": f"{done} of {total} seasons" if done < total else "Done",
             **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "out": f"{sum(d['out'] for d in data) / poss:.1%}", "grid": pattern + "\n" + "\n".join(map(row, data))}
     page = (ROOT / "src" / "board.template").read_text()

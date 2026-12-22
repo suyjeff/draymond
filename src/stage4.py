@@ -16,6 +16,7 @@ STEPS = {
     "outliers": dict(tail=[0, 2, 4, 8], split=[False, True]),
     "movers": dict(movers=[True]),
     "gravity": dict(gravity=[1000, 4000, 16000]),
+    "attention": dict(attention=[True]),
 }
 
 

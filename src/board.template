@@ -36,7 +36,7 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 @media(max-width:760px){.dots>div{grid-template-columns:minmax(0,1fr);gap:10px}.scroll{overflow-x:auto}}
 </style></head><body>
 <header><h1>{{title}}</h1><p>{{sub}}</p>
-<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li class="now" style="--p:100%"><b>2. Baselines</b>Done: plain RAPM, a box-score rating and a blend</li><li class="now" style="--p:100%"><b>3. Forecast</b>Done: fading, age, shooting luck, defense</li><li class="now" style="--p:100%"><b>4. Outliers</b>Done: three ideas tested, none kept</li><li><b>5. Final exam</b>Next: 2023-24 to 2025-26</li></ol></header>
+<ol class="st"><li class="now" style="--p:{{pct}}%"><b>1. Possessions</b>{{stage1}}</li><li class="now" style="--p:100%"><b>2. Baselines</b>Done: plain RAPM, a box-score rating and a blend</li><li class="now" style="--p:100%"><b>3. Forecast</b>Done: fading, age, shooting luck, defense</li><li class="now" style="--p:100%"><b>4. Outliers</b>Done: four ideas tested, none kept</li><li><b>5. Final exam</b>Next: 2023-24 to 2025-26</li></ol></header>
 <section><h2>Every game, checked against the official box score</h2>
 <p>Each square is one game. I rebuild who was on the floor for every possession, then compare the score, every player’s minutes and every player’s plus-minus with the league’s own numbers.</p>
 <div class="key"><span><i style="background:var(--star)"></i><b>{{k0}}</b> match on everything</span><span><i style="background:var(--soft)"></i><b>{{k1}}</b> match except plus-minus</span><span><i style="background:var(--anchor)"></i><b>{{k2}}</b> off on score or minutes</span></div>
@@ -66,11 +66,12 @@ ol.st{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-co
 <div class="dots">
 {{won}}
 </div>
-<p style="margin-top:36px">All of that comes from the improvements above. I also tried three ideas made for outliers and movers, and none earned a place.</p>
+<p style="margin-top:36px">All of that comes from the improvements above. I also tried four ideas made for outliers and movers, and none earned a place.</p>
 <div class="dots">
 {{lost}}
 </div>
-<p class="note">To stay, an idea had to help its own group by more than the margin of error without making regulars or game margins worse. I set that rule before seeing any result. The outlier rule and the gravity stand-in both find the right answer on made-up data, so they work as built. They just don’t improve these forecasts.</p></section>
+<p class="note">To stay, an idea had to help its own group by more than the margin of error without making regulars or game margins worse. I set that rule before seeing any result.</p>
+<p class="note">The second gravity idea learns from the NBA’s tracked gravity for 2026-27 which players pull defenders, then guesses it for earlier seasons. It guesses {{guessed}}% of the differences between players, but the box score alone gets {{boxed}}%, so it adds little the model didn’t know. This was a second look at the same seasons, and I ran it twice: the first run used shot labels that changed meaning over the years.</p></section>
 <section style="padding-top:0"><h2>What one row looks like</h2>
 <p>The model never sees highlights. This is Curry’s 38-footer to beat Oklahoma City in overtime, February 27, 2016, the way it goes in: five on offense, five on defense, points scored.</p>
 <div class="poss"><div><small>Offense</small>Stephen Curry<br>Draymond Green<br>Klay Thompson<br>Andre Iguodala<br>Harrison Barnes</div><div><small>Defense</small>Russell Westbrook<br>Serge Ibaka<br>Andre Roberson<br>Dion Waiters<br>Kyle Singler</div><div><small>Points</small><b class="big">3</b><small>The luck adjustment pulls this toward what he usually makes: halfway on offense, all the way on defense</small></div></div></section>

@@ -17,6 +17,7 @@ outliers `tail` loosens the pull toward a player's box score as evidence against
          season at its own rate.
 gravity  Adds what teammates do with him on the floor, his own shots left out: do they get better shots than they usually
          do, and make more of them than they usually do? A stand-in for the tracked kind.
+attention A second stand-in for gravity: a guess of the tracked number from how he plays. See gravity.py.
 movers   `movers` learns how much less (or more) carries over the more of last season a player spent on another team.
 
 Where the ideas come from. The details and settings here are our own, chosen by backtest.
@@ -36,6 +37,7 @@ from scipy import sparse
 from scipy.linalg import solve
 from scipy.linalg.lapack import dpotrf, dpotri, dpotrs
 
+import gravity
 import settings
 from fetch import RAW
 from ratings import ROOT, STATS, Season, lineup_sums
@@ -53,6 +55,7 @@ class Options:
     defense: float = 0.0                  # penalty for the on-court defensive evidence; 0 leaves it out
     matchups: bool = False
     gravity: float = 0.0                  # penalty for the gravity evidence; 0 leaves it out
+    attention: bool = False
     tail: float = 0.0
     split: bool = False
     movers: bool = False
@@ -112,9 +115,9 @@ class History:
         self.n = len(self.players)
         self.born = self._births()
         self.floor = {y: self._teams(y) for y in self.years}
-        self.stat, self.kept, self.locks, self.gate, before = {}, {}, {}, Lock(), None
+        self.stat, self.kept, self.locks, self.gate, self.before, before = {}, {}, {}, Lock(), {}, None
         for y in self.years:
-            shots = shot_table(y)
+            shots, self.before[y] = shot_table(y), before
             self.stat[y] = self._season(self.season[y], shots, before)
             now = shooting(shots)
             before = now if before is None else {k: before[k].add(now[k], fill_value=0) for k in now}
@@ -250,6 +253,19 @@ class History:
             return solve(A, p["c"], assume_a="pos")[:len(self.stat[t]["where"])]
         return self._keep(("gravity", t, half, penalty), make)
 
+    def attention(self, t, half):
+        """A guess of the tracked gravity each player would have had, from his play in season t (or half of it)."""
+        def make():
+            s, st = self.season[t], self.stat[t]
+            order = {g: i for i, g in enumerate(np.unique(s.game))}
+            shots = self._keep(("looks", t), lambda: gravity.looks(t, order))
+            halves = (0, 1) if half is None else (half,)
+            facts = gravity.facts(sum(st["box"][h] for h in halves), sum(st["poss"][h] for h in halves), s.players,
+                                  shots[shots.half.isin(halves)], None if self.before[t] is None else self.before[t]["3"])
+            guess = self._keep("guess", lambda: gravity.Guess(*gravity.answers()))
+            return guess(facts, s.players)[:, None]
+        return self._keep(("attention", t, half), make)
+
     def evidence(self, t, half, opt):
         """The table of facts about each player that the box-score rating is built from."""
         halves = (0, 1) if half is None else (half,)
@@ -259,11 +275,13 @@ class History:
             F = np.c_[F, self.on_court(t, half, opt.defense)]
         if opt.gravity:
             F = np.c_[F, self.gravity(t, half, opt.gravity)]
+        if opt.attention:
+            F = np.c_[F, self.attention(t, half)]
         return np.c_[F, self.stat[t][half]["guarding"]] if opt.matchups else F
 
     def weights(self, asof, opt):
         """What each fact is worth, learned from every season up to `asof`: half the games explain the other half."""
-        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity), lambda: self._weights(asof, opt))
+        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity, opt.attention), lambda: self._weights(asof, opt))
 
     def _weights(self, asof, opt):
         A, c = 0, 0

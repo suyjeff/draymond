@@ -22,6 +22,16 @@ STATS = {"fg2m": "2s made", "fg2x": "2s missed", "fg3m": "3s made", "fg3x": "3s 
          "orb": "offensive rebounds", "drb": "defensive rebounds", "ast": "assists", "stl": "steals", "blk": "blocks", "tov": "turnovers", "pf": "fouls"}
 
 
+def box_lines(b):
+    """The box-score columns we use, from the league's player box scores."""
+    return pd.DataFrame({
+        "fg2m": b.field_goals_made - b.three_pointers_made, "fg3m": b.three_pointers_made, "ftm": b.free_throws_made,
+        "fg2x": b.field_goals_attempted - b.three_pointers_attempted - (b.field_goals_made - b.three_pointers_made),
+        "fg3x": b.three_pointers_attempted - b.three_pointers_made, "ftx": b.free_throws_attempted - b.free_throws_made,
+        "orb": b.rebounds_offensive, "drb": b.rebounds_defensive, "ast": b.assists, "stl": b.steals, "blk": b.blocks, "tov": b.turnovers, "pf": b.fouls_personal,
+    })[list(STATS)].fillna(0)
+
+
 class Season:
     """One season's usable possessions, plus each player's box-score totals split into two halves."""
 
@@ -46,12 +56,7 @@ class Season:
     def _box(self, y, root, order):
         b = pd.read_csv(root / "data" / "raw" / str(y) / "box.csv", low_memory=False)
         b = b[(b.season_type_id == 2) & b.game_id.isin(order)]
-        s = pd.DataFrame({
-            "fg2m": b.field_goals_made - b.three_pointers_made, "fg3m": b.three_pointers_made, "ftm": b.free_throws_made,
-            "fg2x": b.field_goals_attempted - b.three_pointers_attempted - (b.field_goals_made - b.three_pointers_made),
-            "fg3x": b.three_pointers_attempted - b.three_pointers_made, "ftx": b.free_throws_attempted - b.free_throws_made,
-            "orb": b.rebounds_offensive, "drb": b.rebounds_defensive, "ast": b.assists, "stl": b.steals, "blk": b.blocks, "tov": b.turnovers, "pf": b.fouls_personal,
-        })[list(STATS)].fillna(0)
+        s = box_lines(b)
         # The box score covers whole games, garbage time included, so its possessions have to as well.
         full = pd.read_parquet(root / "data" / "built" / str(y) / "possessions.parquet", columns=["game", "tech"] + OFF + DEF)
         full = full[~full.tech]

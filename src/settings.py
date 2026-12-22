@@ -21,4 +21,9 @@ SHOT_PAD = {"3": 300, "F": 25}   # attempts at the league rate added to a shoote
 # "beat" and "trailed box score" groups together) or players who moved. It stays only if, over FORECAST, that group's
 # miss falls by more than its margin of error, and neither regulars nor game margins get worse. Settings for a season
 # still come from earlier seasons only. The finished model has to beat the stage 2 blend on outliers and be no worse overall.
-STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers"}
+STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers", "attention": "outliers"}
+
+# "attention" is a second try at gravity, designed after the first one failed. Its design was picked only by how well it
+# matches tracked gravity on players left out of the fit, never by forecast error, and it was fixed before its first run
+# here. That run used shot labels that changed meaning over the years, so it was fixed and run once more. The rule is the same, but these seasons had been looked at before, so a pass would count for less.
+TRACKED = 2026                  # the season with tracked gravity to learn from. Not an exam season

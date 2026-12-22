@@ -10,14 +10,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+import gravity
 import settings
 from model import History, Options, guarding, padded, shot_table
-from ratings import blend, box_weights
+from ratings import STATS, Season, blend, box_weights
 from stage3 import FIRST, choose, passes
 import stage4
 
 real = pytest.mark.skipif(not (ROOT / "data" / "built" / "2018" / "plays.parquet").exists(), reason="needs the seasons built")
-ALL_ON = Options(.4, .8, True, 1, .5, 8000, True)
+ALL_ON = Options(.4, .8, True, 1, .5, 8000, True, attention=True)
 
 
 @pytest.fixture(scope="module")
@@ -187,3 +188,59 @@ def test_stage_4_rule_is_stricter():
     t = lambda gain, sure, reg=0.0, game=0.0: pd.DataFrame({"group": ["outliers", "all regulars", "game margin"], "gain": [gain, reg, game], "give or take": [sure, 0, 0]})
     ok = stage4.passes("outliers")
     assert ok(t(.03, .02)) and not ok(t(.02, .03)) and not ok(t(.03, .02, reg=-.001)) and not ok(t(.03, .02, game=-.001))
+
+
+# ---- the guess of tracked gravity ----
+
+def test_shot_types_are_read_correctly():
+    t = pd.DataFrame([("Jump Shot", 25, 3, "Made", "A 25' 3PT Jump Shot (3 PTS) (B 1 AST)"), ("Jump Shot", 29, 3, "Made", "A 29' 3PT Jump Shot (6 PTS)"),
+                      ("Pullup Jump shot", 26, 3, "Missed", "MISS A 26' 3PT Pullup Jump Shot"), ("Driving Layup Shot", 2, 2, "Made", "A 2' Driving Layup (8 PTS)"),
+                      ("Cutting Dunk Shot", 1, 2, "Made", "A 1' Cutting Dunk (10 PTS) (B 2 AST)"), ("Jump Shot", 15, 2, "Missed", "MISS A 15' Jump Shot")],
+                     columns=["sub_type", "shot_distance", "shot_value", "shot_result", "description"])
+    got = gravity.shot_types(t)[gravity.SHOTS].to_numpy(int)
+    assert got.tolist() == [[1, 0, 0, 0, 0, 0], [0, 1, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 1, 1, 0], [0, 0, 0, 0, 1, 1], [0, 0, 0, 0, 0, 0]]
+
+
+@real
+@pytest.mark.parametrize("y", [2012, 2018, 2022])
+def test_shot_locations_agree_with_the_box_scores(y):
+    s = Season(y)
+    shots = gravity.looks(y, {g: i for i, g in enumerate(np.unique(s.game))})
+    for h in (0, 1):
+        mine = shots[shots.half == h].groupby("player").three.agg(["count", "sum"]).reindex(s.players, fill_value=0).to_numpy()
+        k = {name: i for i, name in enumerate(STATS)}
+        box = np.c_[s.box[h][:, [k["fg2m"], k["fg2x"], k["fg3m"], k["fg3x"]]].sum(1), s.box[h][:, [k["fg3m"], k["fg3x"]]].sum(1)]
+        assert np.abs(mine - box).sum() / box.sum() < .002
+
+
+@real
+def test_assists_are_recorded_the_same_way_every_season():
+    share = []
+    for y in (2012, 2015, 2018, 2022):
+        t = gravity.looks(y)
+        share.append(t["assisted threes"].sum() / t[t.three].good.sum())
+    assert max(share) - min(share) < .06
+
+
+def test_guess_learns_a_curve_and_never_uses_a_players_own_answer():
+    rng = np.random.default_rng(0)
+    F = rng.normal(size=(300, 6))
+    truth = F[:, 0] + .8 * F[:, 1] * F[:, 2]
+    seen = truth[:250] + rng.normal(0, .3, 250)
+    g = gravity.Guess(F[:250], np.arange(250), seen)
+    assert np.corrcoef(g(F[250:], np.arange(250, 300)), truth[250:])[0, 1] > .85
+    without = gravity.Guess(np.delete(F[:250], 7, 0), np.delete(np.arange(250), 7), np.delete(seen, 7))
+    a, b = g(F[[7]], np.array([7])), without(F[[7]], np.array([999]))
+    assert abs(a[0] - b[0]) < .01                                    # the averages differ by a hair, nothing else does
+    seen[7] += 50
+    assert abs(gravity.Guess(F[:250], np.arange(250), seen)(F[[7]], np.array([7]))[0] - a[0]) < .3
+
+
+@real
+def test_attention_is_a_new_column_and_off_by_default(short):
+    H = short
+    off, on = H.evidence(2013, None, Options()), H.evidence(2013, None, Options(attention=True))
+    assert on.shape[1] == off.shape[1] + 1 and np.isfinite(on).all() and np.array_equal(on[:, :-1], off)
+    big = H.season[2013].poss > 6000
+    halves = [H.attention(2013, h)[big, 0] for h in (0, 1)]
+    assert np.corrcoef(*halves)[0, 1] > .8                           # a real trait should repeat

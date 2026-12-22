@@ -93,7 +93,7 @@ How far to trust it:
 ## Stage 4: outliers
 
 ```bash
-.venv/bin/python src/stage4.py          # three ideas for outliers and movers, then the finished model against the blend (about 3 minutes)
+.venv/bin/python src/stage4.py          # four ideas for outliers and movers, then the finished model against the blend (about 3 minutes)
 ```
 
 The bar was: beat the stage 2 blend on outliers and be no worse overall. The model clears it, with the stage 3 improvements alone.
@@ -106,18 +106,35 @@ The bar was: beat the stage 2 blend on outliers and be no worse overall. The mod
 | Changed teams | 3.94 | 3.78 | 0.155 ± 0.107 |
 | All regulars | 3.74 | 3.57 | 0.172 ± 0.070 |
 
-Three ideas were tested on top and dropped. The rule, set beforehand and stricter than in stage 3: the group an idea is meant for has to gain more than the margin of error, and neither regulars nor game margins may get worse.
+Four ideas were tested on top and dropped. The rule, set beforehand and stricter than in stage 3: the group an idea is meant for has to gain more than the margin of error, and neither regulars nor game margins may get worse.
 
 | Idea | Judged on | Gain |
 |---|---|---|
 | Outlier rule: the pull toward a player's box score loosens as evidence against it builds up (a Student-t prior) | Outliers | 0.008 ± 0.010 |
 | Movers: a separate carry-over for time spent on another team | Changed teams | 0.001 ± 0.017 |
-| Gravity stand-in: do teammates get and make better shots with him on the floor? | Outliers | -0.007 ± 0.016 |
+| Gravity from teammates: do they get and make better shots with him on the floor? | Outliers | -0.007 ± 0.016 |
+| Gravity guessed from tracking: how hard would he pull defenders, judging by how he plays? | Outliers | -0.007 ± 0.017 |
 
-- All three are still in `src/model.py`, switched off. On made-up data the outlier rule and the gravity stand-in find the right answer, and the movers measure matches real moves.
-- The gravity idea follows [AUGUR by Vates Sports](https://vates-sports.com/insights/gravity/). Its better-shots half repeats well between halves of a season (0.8 correlation). As a rough outside check, a [published top eight for 2015-16](https://hardscreenherald.substack.com/p/an-incomplete-theory-of-gravity) averages the 89th percentile on it. Public tracked gravity covers only 2025-26 on, which is an exam season, so that comparison waits for stage 5.
+- All four are still in `src/model.py`, switched off. On made-up data the outlier rule and the first gravity idea find the right answer, and the movers measure matches real moves.
+- The gravity idea follows [AUGUR by Vates Sports](https://vates-sports.com/insights/gravity/). Its better-shots half repeats well between halves of a season (0.8 correlation). As a rough outside check, a [published top eight for 2015-16](https://hardscreenherald.substack.com/p/an-incomplete-theory-of-gravity) averages the 89th percentile on it.
+- The second gravity idea is covered below.
 - One lead, not used: letting the part the box score misses carry over at its own rate gained 0.021 ± 0.016 on outliers and 0.024 ± 0.013 on regulars when forced on in every season. It was noticed after the results were in, so adding it now would be peeking.
 - Players who beat their box score still beat this model's forecast by 0.29 ± 0.28 more than regulars do. That could be noise.
+
+### Gravity, second try
+
+```bash
+.venv/bin/python src/fetch.py --tracked && .venv/bin/python src/fetch.py {2012..2022} --shots
+.venv/bin/python src/gravity.py         # how much of tracked gravity can we guess?
+```
+
+Play-by-play never says where the defenders stand. The NBA's own [tracked gravity](https://www.nba.com/inside-the-game/player/gravity) does, but only since 2025-26. So `src/gravity.py` learns from the 272 players listed for 2026-27 (saved in `reference/tracked_gravity.csv`, read on 2026-12-22) which kinds of players pull defenders, and guesses it for earlier seasons. 2026-27 is not an exam season.
+
+- **The guess is decent, but the box score already knows most of it.** For players left out of the fit it explains 78% of the differences in tracked gravity. The box score alone explains 76%.
+- **What teammates do says less.** The better-shots half of the first idea has a 0.61 correlation with tracked gravity, and the better-shooting half 0.14. Added to the other clues, neither they nor the league's matchup files improved the guess, so they were left out. Matchup time is shared out to about one defender per player, which hides double teams.
+- **Would real tracked gravity help?** Maybe. In a one-off check on 2026-27, a player one standard deviation up in tracked gravity was worth 1.0 ± 0.4 points per 100 more than his box score said, using box-score weights from 2012-13 to 2022-23. The part of it that his box score and shot types can't guess was worth 0.5 ± 0.5, too noisy to call.
+- **Two runs, not one.** The first run told self-made shots apart by the league's shot labels, and gave outliers -0.003 ± 0.014. Those labels got far more common over the years, so the clue now uses assisted and unassisted makes. The second run is the one in the table.
+- A player's own tracked number is never used to guess his past seasons.
 
 ## Known gaps
 
