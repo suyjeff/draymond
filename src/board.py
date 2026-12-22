@@ -5,7 +5,10 @@ Reads every built season, writes reports/board/index.html. Rerun it after any re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import pandas as pd
+
 from check import SLACK, check
+from forecast import gains, report
 
 ROOT = Path(__file__).resolve().parents[1]
 SEASONS = range(2012, 2026)  # 2012-13 through 2025-26
@@ -44,6 +47,30 @@ def row(d):
             f"<em>{g.count('0'):,} of {len(g):,} exact</em></div>")
 
 
+GROUPS = {"all regulars": "All regulars", "stayed": "Stayed with their team", "moved": "Changed teams",
+          "beat box score": "Beat their box score", "trailed box score": "Trailed their box score"}
+ORDER = [("average", "m0"), ("box", "m2"), ("rapm", "m1"), ("blend", "m3")]   # the blend is drawn last, on top
+SCALE = (3.5, 5.7)                                                           # points per 100, left to right
+
+
+def forecasts():
+    """Stage 2: the typical miss of each baseline, as dots and as a table."""
+    G, P = (pd.read_parquet(ROOT / "data" / "forecast" / f"{n}.parquet") for n in ("games", "players"))
+    miss, sure = report(G, P)[0].set_index("group"), gains(G, P).set_index("group")
+    dots, rows = [], []
+    for g, name in GROUPS.items():
+        m = miss.loc[g]
+        at = lambda v: (v - SCALE[0]) / (SCALE[1] - SCALE[0]) * 100
+        assert all(0 <= at(m[c]) <= 100 for c, _ in ORDER)
+        marks = "".join(f'<i class="{k}" style="left:{at(m[c]):.1f}%"></i>' for c, k in ORDER)
+        label = f"{name}: blend {m.blend:.2f}, RAPM {m.rapm:.2f}, box score {m.box:.2f}, average {m.average:.2f}"
+        dots.append(f'<div><span>{name}<small>{int(m.n):,} player-seasons</small></span><div class="track" role="img" aria-label="{label}">{marks}<b style="left:{at(m.blend):.1f}%">{m.blend:.2f}</b></div></div>')
+        cells = "".join(f"<td>{m[c]:.2f}</td>" for c in ("blend", "rapm", "box", "average"))
+        rows.append(f"<tr><td>{name}</td>{cells}" + "".join(f"<td>{sure.loc[g, c].replace('+/-', '±')}</td>" for c in sure.columns) + "</tr>")
+    head = "".join(f"<th>{h}</th>" for h in ("Group", "Blend", "RAPM", "Box score", "Average", "Blend’s lead over RAPM", "Blend’s lead over box score"))
+    return "\n".join(dots), f"<table><tr>{head}</tr>{''.join(rows)}</table>"
+
+
 if __name__ == "__main__":
     with ProcessPoolExecutor(5) as ex:
         data = list(ex.map(season, SEASONS))
@@ -52,7 +79,8 @@ if __name__ == "__main__":
     done, total = sum(bool(d["g"]) for d in data), len(data)
     pattern = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="a" width="7" height="7" patternUnits="userSpaceOnUse">'
                '<rect width="5.5" height="5.5" style="fill:var(--star)"/></pattern></svg>')
-    fill = {"title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
+    dots, table = forecasts()
+    fill = {"dots": dots, "table": table, "title": f"{done} of {total} seasons rebuilt", "sub": f"That’s {len(games):,} games and {poss:,} possessions, each with its ten players.",
             "pct": f"{done / total * 100:.0f}", "stage1": f"{done} of {total} seasons" if done < total else "Done",
             **{f"k{c}": f"{games.count(c):,}" for c in "012"}, "out": f"{sum(d['out'] for d in data) / poss:.1%}", "grid": pattern + "\n" + "\n".join(map(row, data))}
     page = (ROOT / "src" / "board.template").read_text()

@@ -1,0 +1,13 @@
+"""Every number we chose, in one place. Seasons are named by the year they start."""
+
+TUNE = range(2012, 2015)        # settings are picked here
+FORECAST = range(2015, 2023)    # next-season forecasts are compared here while we build
+EXAM = range(2023, 2026)        # not forecast or looked at until stage 5
+
+# Picked by tune.py: rate players on half of a season, score the ratings on the other half.
+RAPM = (2000, 2000)             # pull toward average: offense, defense
+BOX_PAD = 300                   # possessions of average play added to every box-score line
+BLEND = (8000, 4000)            # pull toward the box rating: offense, defense
+
+REGULAR = 4000                  # possessions, offense plus defense: about 1,000 minutes. Our choice, not tuned
+OUTLIERS = 0.10                 # the most extreme tenth on each side, as on the plan page

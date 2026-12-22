@@ -37,6 +37,28 @@ Seasons are named by the year they start. `data/` is not in git; rerun the comma
 - `garbage`: fourth quarter, a lead of 25 (first three minutes), 20 (next three) or 10 (last six), two or fewer starters on the floor, and it stays that way to the end.
 - `heave`: starts with 4 seconds or less left in one of the first three quarters.
 
+## Stage 2: baselines
+
+```bash
+.venv/bin/python src/tune.py            # pick settings on 2012-13 to 2014-15
+.venv/bin/python src/published.py       # compare our RAPM with a published one
+.venv/bin/python src/forecast.py        # next-season error for each rating
+```
+
+Three ratings, in points per 100 possessions (`src/ratings.py`):
+
+- **RAPM:** ridge regression on who was on the floor, as described by [Squared Statistics](https://squared2020.com/2017/09/18/deep-dive-on-regularized-adjusted-plus-minus-i-introductory-example/).
+- **Box score:** weights on per-100 box-score stats. The idea follows [Basketball-Reference's BPM 2.0](https://www.basketball-reference.com/about/bpm2.html), without its position, role and team adjustments. The weights are our own, learned by explaining half of each season's scoring with the other half's box scores.
+- **Blend:** RAPM pulled toward the box-score rating instead of toward average.
+
+What we found:
+
+- In a made-up league with known answers, RAPM's 80% ranges hold about 80% of the time.
+- Our single-season RAPM correlates 0.89 to 0.91 with the one [published by Simon Zou and Raj Vir](https://basketball-analytics.gitlab.io/rapm-data/) for 2012-13 to 2018-19.
+- The blend forecasts the next season better than either ingredient. For all regulars its typical miss is 3.74, against 3.91 for RAPM and 3.97 for the box score. Its lead on whole-game margins over RAPM (0.07 ± 0.05 points) is not yet certain.
+
+All settings are in `src/settings.py`. The 2023-24 to 2025-26 seasons are kept aside for the final exam, and `forecast.py` refuses to forecast them.
+
 ## Known gaps
 
 - 2019-20 is missing three games that have box scores but no log.
