@@ -201,3 +201,29 @@ UPDATE = {"results": dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(4000, 8
 USUAL = 5                       # a player's usual minutes start from last season's average, counted as this many games. Our choice, not tuned
 BENCH = 12                      # expected minutes. Our choice, not tuned
 DEBUT = 10.0                    # minutes expected of someone we have never seen play. Our choice, not tuned
+
+# Stage 12, rest and big leads (context.py), written down before either version was run. Two things now land on players that
+# aren't their doing. Both are taken out the way the home edge is: as a number of their own, fitted each season next to
+# everyone's ratings.
+#   lead  how far ahead the team with the ball is, up to MOST points either way. Teams ease off when ahead
+#   rest  1 if only the defense played yesterday, -1 if only the offense did. This is known before a game, so the forecast
+#         also gets it, with its worth learned from the seasons before
+# Measured beforehand, with that season's ratings taken out: 0.24 ± 0.01 points per 100 less for each point ahead, and
+# 1.2 ± 0.1 more against a team that played yesterday. On made-up seasons without a lead effect, that way of measuring finds
+# about 0.01.
+# Everything else stays as it is. Each is tried alone, then both together. Gains are against the model without either.
+#   - lead is judged on close-score possessions of the next season, at most CLOSE points either way, just under half of all.
+#     There nobody eases off, so neither version is favored. On all possessions the old ratings are: a good team's players
+#     look a little worse in them for easing off, and next season they ease off again. How much of a rating carries over is
+#     learned on close possessions as well, in both versions. It stays if regulars gain more than BAR margins of error over
+#     FORECAST, and on ordinary games (all possessions) neither games nor regulars get worse by more than BAR.
+#   - rest is judged on all possessions, like everything before. It stays if game margins gain more than BAR margins of error
+#     over FORECAST.
+#   - For both: none of game margins, regulars and outliers may be worse by more than one margin of error, over FORECAST or on
+#     the exam seasons, by the step's own judge.
+#   - If both stay, they are used together only if the two together aren't worse than either alone, by its own judge.
+# Known beforehand, so not a fresh test: an outside audit tried the lead with one fixed size for all seasons, on all
+# possessions only: games -0.014 ± 0.010, regulars -0.023 ± 0.019 over FORECAST. And after the odds were in, rest was seen to be
+# worth 0.0007 ± 0.0004 of Brier score. Nobody has looked at close possessions.
+MOST = 30
+CLOSE = 5
