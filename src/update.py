@@ -34,6 +34,7 @@ class How:
     team: float = 0.0             # 0 leaves whole teams out
     luck: bool = False
     recent: float = 1.0
+    unsure: float = 0.0           # how much looser the pull is on a player never seen before; 0 pulls everyone alike
 
 
 def weeks(games, y, folder=None):
@@ -81,9 +82,10 @@ class Run:
     """One season, week by week. Needs, per possession: who was on the floor, both teams, points minus what was forecast,
     and shooting luck. Per player and week: box-score totals and possessions."""
 
-    def __init__(self, s, week, off, dfn, miss, luck, box, poss, ahead, worths):
+    def __init__(self, s, week, off, dfn, miss, luck, box, poss, ahead, worths, before=None):
         self.s, self.week, self.miss, self.box, self.poss, self.ahead, self.worths = s, week, miss, box, poss, ahead, worths
         self.n, m = len(miss), len(s.players)
+        self.before = before                                              # possessions in earlier seasons, for `unsure`
         self.m, self.last = m, int(week.max())
         teams = np.unique(np.r_[off, dfn])
         k, at = len(teams), np.arange(self.n)
@@ -111,6 +113,8 @@ class Run:
         p = 2 * m + (2 * k if how.team else 0)
         offense = np.r_[np.ones(m), np.zeros(m), np.ones(k), np.zeros(k)][:p] > 0
         pull = np.r_[np.full(m, how.pull_off), np.full(m, how.pull_def), np.full(p - 2 * m, how.team)]
+        if how.unsure:
+            pull[:2 * m] /= 1 + how.unsure * np.tile(settings.UNSEEN / (settings.UNSEEN + self.before), 2)
         A, C, x, y, n, tot, poss = 0, 0, 0, 0, 0, 0, 0
         for w in range(1, self.last + 2):                                 # the last one is after every game we have
             a, c, sx, sy, sn = self.sums[w - 1]
@@ -175,7 +179,7 @@ def past(H, runs, T):
     box, poss = by_week(lines, full, week, s.players)
     ahead, worths = expected(H, T, r["options"], r["coef"])
     return Run(s, week.reindex(s.game).to_numpy(), keep.off.to_numpy(), keep["def"].to_numpy(), r["miss"] - r["miss"].mean(),
-               lucky(lines, tries, *records(T)), box, poss, ahead[st["where"]], worths)
+               lucky(lines, tries, *records(T)), box, poss, ahead[st["where"]], worths, H.seen_before(T)[st["where"]])
 
 
 def by_week(lines, full, week, players):

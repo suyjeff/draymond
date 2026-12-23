@@ -39,7 +39,7 @@ def how():
     if not SAVED.exists():
         raise SystemExit("Run src/update.py, then src/today.py --freeze.")
     r = pd.read_csv(SAVED).iloc[0]
-    h = update.How(**{f.name: type(f.default)(r[f.name]) for f in fields(update.How)})
+    h = update.How(**{f.name: type(f.default)(r[f.name]) for f in fields(update.How) if f.name in r})      # a setting added since stays off
     if h.settle or h.luck:
         raise SystemExit("These settings need box scores or shooting luck, which live() doesn't read.")
     return h

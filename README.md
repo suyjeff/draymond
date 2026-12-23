@@ -167,7 +167,7 @@ The outlier gain is only just past its margin of error, and nearly all of it com
 What else the exam showed. None of it changes the model:
 
 - **Who he guards helps.** Taking matchups out makes the miss on regulars 0.095 ± 0.034 larger and on outliers 0.133 ± 0.049 larger.
-- **What opponents do with him on the floor doesn't.** Without it, 0.006 ± 0.022 larger. It could be dropped.
+- **What opponents do with him on the floor doesn't.** Without it, 0.006 ± 0.022 larger. Over more seasons it does help (stage 14), so it stays.
 - **The lead from stage 4 was nothing.** Letting the part the box score misses carry over at its own rate gained 0.003 ± 0.029.
 
 Ranges cover the result with a player on the floor, not his own value, which nobody can observe.
@@ -378,6 +378,46 @@ Both were tested with the rule written first, and **neither stays**. Gains are o
 - **Rest** helps a little when guessing a game, because the forecast knows who is tired. It does nothing for the ratings: the schedule evens out, and they move by 0.02.
 - **Together** their effects simply add up: game margins gain 0.009 ± 0.015, then 0.045 ± 0.026 in the later seasons. They fail as a pair because leads fail.
 - **One lead to follow:** with big leads taken out, players who beat their box score were forecast better by both judges, by 0.089 ± 0.032 on close possessions and 0.057 ± 0.027 on all, and by 0.103 ± 0.046 and 0.049 ± 0.042 in the later seasons. That is one group of seven, noticed afterwards, so it isn't proof. It is followed as a lever through the rest of 2026-27, below.
+
+## Stage 14: ideas from three other pieces
+
+```bash
+.venv/bin/python src/lessons.py                # round one, and 40 made-up facts (about 10 minutes)
+.venv/bin/python src/lessons.py unsure         # the idea for updating during the season (about 5 minutes)
+.venv/bin/python src/lessons.py two            # round two: who guarded whom, taken apart (about 5 minutes)
+.venv/bin/python src/lessons.py three          # round three: playing time (about 6 minutes)
+```
+
+The ideas come from [COOPER](https://www.natesilver.net/p/a-guide-to-cooper-and-sbpm), Nate Silver and Joseph George's college ratings, [George Berry on a WNBA model](https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba), and [Data Dunk](https://datadunknba.substack.com/i/202201103/gap-1-they-treat-every-defender-as-the-same-person) on shot models that don't ask who the defender was. None of them gives formulas, so how each idea is built here is ours. **None of them passed, so the model is as it was.** Each round's rule was committed before it was run.
+
+First, what our forecast still gets wrong was searched for room to gain, over 2014-15 to 2022-23. There was none in a home edge for each team or era, pace, a width of its own for each game, faster growth for tall or busy young players, or a team's leftover carrying over (0.09 ± 0.06). Berry's check on spread came out right: real margins move 1.01 for each point we forecast (± 0.02 if games were independent, so really a bit more).
+
+Gains for regulars, over the model without the idea, with one margin of error. The rule asked for two on the first span and no loss on the second.
+
+| Idea | From | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|---|
+| Fit box-score weights and what they miss together | Berry | 0.005 ± 0.006 | -0.003 ± 0.006 |
+| Fewer facts: no on-court defense | Berry | -0.044 ± 0.017 | -0.017 ± 0.021 |
+| Fewer facts: only those that helped before | Berry | -0.034 ± 0.025 | 0.015 ± 0.015 |
+| Rate scorers and defenders against each other | Data Dunk | -0.000 ± 0.009 | 0.014 ± 0.011 |
+| Points saved, with threes at the shooter's usual rate | Data Dunk, COOPER | -0.001 ± 0.001 | -0.004 ± 0.001 |
+| Points saved, split by kind of shot | Data Dunk | -0.004 ± 0.006 | -0.005 ± 0.016 |
+| More credit for guarding the busiest scorer | Data Dunk | -0.003 ± 0.010 | -0.029 ± 0.027 |
+| The same, half as strong | Data Dunk | -0.005 ± 0.005 | -0.009 ± 0.015 |
+| Set a team's common share apart first | COOPER | 0.008 ± 0.005 | 0.011 ± 0.012 |
+| The same, less held back | COOPER | 0.011 ± 0.018 | 0.015 ± 0.041 |
+| Leave out possessions once a game is 99% decided | COOPER | -0.027 ± 0.027 | -0.007 ± 0.033 |
+| Count possessions less as a game gets decided | COOPER | -0.040 ± 0.034 | -0.067 ± 0.048 |
+| During the season, move faster on players we know less | COOPER | 0.006 ± 0.007 | 0.022 ± 0.010 |
+| Playing time per game as a fact | ours | 0.033 ± 0.019 | -0.019 ± 0.026 |
+| Playing time over the season as a fact | ours | 0.034 ± 0.015 | -0.019 ± 0.026 |
+
+- **A gain that wasn't.** Rating scorers and defenders against each other first looked like the best idea here: 0.049 ± 0.019 on the later seasons, better than all 20 versions with players shuffled, and slightly better next to the closing odds. The code review then found that its numbers weren't set against the league's average, so they grew with playing time. With that fixed the gain was gone. Rating them on several seasons at once, or using only part of it, didn't bring it back (0.000 to 0.006 since 2018-19).
+- **So playing time got its own test, and failed it.** It clears the bar on the first span and loses on the second.
+- **We already ask who the defender was**, since stage 3. The simple way, crediting a defender against what his men usually score, correlates 0.99 with rating everyone at once, among regular defenders.
+- **The on-court defense numbers earn their place.** After the exam we said they could be dropped. Over 2015-16 to 2022-23, leaving them out makes regulars' miss 0.044 ± 0.017 larger.
+- **The rule isn't easy to fool.** Of 40 made-up facts, pure noise that stays with a player, none passed. Their best gain was 0.005.
+- **The closest to worth another look** is the one for updating during the season. It helps a little on both spans and makes no group worse. It misses the bar, so it is off.
 
 ## Levers: ideas followed through 2026-27
 

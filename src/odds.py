@@ -136,11 +136,12 @@ def together(t, names, reps=400):
     return probit(X, won), np.std([probit(X, won, w) for w in redraws(t, reps)], axis=0)
 
 
-def pregame():
-    """Every season's games with our margin, made before each game, and the chance it means."""
-    H, runs = run_all()
-    opt = runs[settings.FORECAST[0]]["options"]
-    runs = {FIRST: {**H.backtest(opt, [FIRST])[FIRST], "options": opt}, **runs}
+def pregame(H=None, runs=None):
+    """Every season's games with our margin, made before each game, and the chance it means. Without `runs`, for the model as it is."""
+    if runs is None:
+        H, runs = run_all()
+        opt = runs[settings.FORECAST[0]]["options"]
+        runs = {FIRST: {**H.backtest(opt, [FIRST])[FIRST], "options": opt}, **runs}
     o = pd.read_parquet(OUT / "stage10_options.parquet").set_index("season")
     how = {T: update.How(float(o.pull_off[max(T, settings.FORECAST[0])]), float(o.pull_def[max(T, settings.FORECAST[0])])) for T in runs}
     with ThreadPoolExecutor(4) as ex:

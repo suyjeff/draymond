@@ -117,3 +117,9 @@ def test_todays_table_moves_from_the_saved_forecast():
     t = today.table(run, update.How(8000, 8000), v, who, {}).set_index("player")
     b = list(run.states(update.How(8000, 8000)))[-1][1][:, 0]            # every game played so far counts
     assert np.allclose(t.off.sort_index() - t.off[0], b[:run.m] - b[0]) and np.allclose(t.now, t["off"] + t["def"])
+
+
+def test_the_settings_saved_for_this_season_still_load():
+    """The file is never remade, so a setting added to How later isn't in it and has to stay off."""
+    import today
+    assert today.how() == update.How(8000, 8000)

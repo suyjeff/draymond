@@ -236,6 +236,14 @@ class History:
         total = np.asarray(X.sum(0)).ravel()
         return {"A": (X.T @ X).toarray() - np.outer(total, total) / n, "c": X.T @ gap - np.outer(total, gap.mean(0))}
 
+    def _sums(self, s, h, Y, beside):
+        """What the ratings need from the season's possessions (or half h of them): who was on the floor together, and what came of it."""
+        X = s.design(slice(None) if h is None else s.half == h)
+        Z, L = np.c_[X[:, :2].toarray(), beside], X[:, 2:]
+        inv = np.linalg.inv(Z.T @ Z)
+        LZ = L.T @ Z                                                     # take out the season's scoring average, home edge and `apart`
+        return {"A": (L.T @ L).toarray() - LZ @ inv @ LZ.T, "c": L.T @ Y - LZ @ inv @ (Z.T @ Y)}
+
     def _season(self, s, shots, before):
         where = np.searchsorted(self.players, s.players)
         pos = pd.read_parquet(ROOT / "data" / "built" / str(s.y) / "possessions.parquet", columns=["game", "tech", "garbage", "heave"])
@@ -250,11 +258,7 @@ class History:
             r = slice(None) if h is None else s.half == h
             mine = shots if h is None else shots[shot_half == h]
             luck = self._luck(mine, before, rows)
-            X, Y = s.design(r), np.c_[s.pts, luck, allowed][r]
-            Z, L = np.c_[X[:, :2].toarray(), beside[r]], X[:, 2:]
-            inv = np.linalg.inv(Z.T @ Z)
-            LZ = L.T @ Z                                                 # take out the season's scoring average, home edge and `apart`
-            out[h] = {"A": (L.T @ L).toarray() - LZ @ inv @ LZ.T, "c": L.T @ Y - LZ @ inv @ (Z.T @ Y), "pull": self._pull(s, mine, rows)}
+            out[h] = {**self._sums(s, h, np.c_[s.pts, luck, allowed][r], beside[r]), "pull": self._pull(s, mine, rows)}
         table = matchup_table(s.y, order)
         for h, part in ((0, [0]), (1, [1]), (None, [0, 1])):
             out[h]["guarding"] = np.zeros((len(where), 2)) if table is None else guarding(table[table.half.isin(part)], s.players)
