@@ -252,3 +252,32 @@ CLOSE = 5
 #     repeats what is known already (0.089 ± 0.032 and 0.103 ± 0.046), so the first is the real test, and a pass is still
 #     modest evidence. A known cost is that close-score game margins got worse in stage 12, by 0.019 ± 0.006 and 0.009 ± 0.008.
 WAIT = 100
+
+# Stage 14, ideas from three other pieces of work (lessons.py), written down before any of them was run on our forecasts:
+#   COOPER    Nate Silver and Joseph George's college ratings, https://www.natesilver.net/p/a-guide-to-cooper-and-sbpm
+#   Berry     George Berry on a WNBA model, https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba
+#   DataDunk  on shot models that don't ask who defended,
+#             https://datadunknba.substack.com/i/202201103/gap-1-they-treat-every-defender-as-the-same-person
+# First we measured what each could gain on what our forecast still gets wrong, over 2014-15 to 2022-23. Dropped there, with no
+# room to gain: a home edge of its own for recent seasons or for a team, pace, a width of its own for each game, faster growth
+# for tall or busy young players, a team's leftover carrying over to next season (0.09 ± 0.06), and pulling the whole forecast
+# in (its spread is right: 1.01 ± 0.02).
+# Tested, each on its own against the model with the settings of 2023-24 in every season:
+#   joint      box-score weights and what they miss about each player are fitted together, not one after the other (Berry)
+#   fewer      without the on-court defensive evidence, and without every fact that didn't help in earlier seasons (Berry)
+#   pairs      scorers and defenders rated against each other from who guarded whom (DataDunk)
+#   calm       points saved, with threes counted at what the shooter usually makes (DataDunk; the shooting-luck ledger of COOPER)
+#   kinds      points saved split into the shots, free throws and turnovers of the men he guarded (DataDunk)
+#   credit     a possession counts more for the defender on the busiest scorer, less for the others; full and half (DataDunk)
+#   team       a team's common share is set apart before its players are rated, held to zero hard or less hard (COOPER)
+#   lopsided   possessions count less the more a game is decided, or not at all past 99% (COOPER)
+#   unsure     during the season, a player we have seen less of moves faster (COOPER)
+# The rule:
+#   1. Over FORECAST regulars gain more than BAR margins of error, and neither outliers nor game margins get worse by more than one.
+#   2. On the exam seasons none of the three gets worse.
+#   With this many tries one or two in a hundred would pass by luck each time, so a pass also has to
+#   3. do no worse than now next to the closing odds, and
+#   4. beat its own fake: the same idea with the players shuffled.
+#   `unsure` is judged the way stage 10 was. If several pass, they are tested together.
+# As a check on the rule itself, FAKES made-up facts about players, pure noise that stays with a player, go through 1 and 2.
+FAKES = 40
