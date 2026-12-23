@@ -21,6 +21,8 @@ OFF, DEF = [f"o{i}" for i in range(1, 6)], [f"d{i}" for i in range(1, 6)]
 STATS = {"fg2m": "2s made", "fg2x": "2s missed", "fg3m": "3s made", "fg3x": "3s missed", "ftm": "free throws made", "ftx": "free throws missed",
          "orb": "offensive rebounds", "drb": "defensive rebounds", "ast": "assists", "stl": "steals", "blk": "blocks", "tov": "turnovers", "pf": "fouls"}
 
+SHOOTING = {"two-point %": ("twos tried", "fg2m", "fg2x"), "three-point %": ("threes tried", "fg3m", "fg3x"), "free-throw %": ("free throws tried", "ftm", "ftx")}
+
 
 def box_lines(b):
     """The box-score columns we use, from the league's player box scores."""

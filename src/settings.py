@@ -56,3 +56,27 @@ DARKO = range(2015, 2026)
 # game margins no worse. Those seasons are no longer untouched, but nothing about these two ideas was chosen on them.
 # Even then the real test is 2026-27, once it has been played.
 ROLE_WIDTH = 15                 # possessions run per 100, above or below the league, that count as a full creator or finisher. Our choice, not tuned
+
+# Stage 6, a third idea, written down before its first run and judged by the same rule: every stat fades at its own rate,
+# and how often a player shoots fades apart from how well he shoots. 0.35 means a stat counts 35% as much for each season
+# it is older. The rates come from fades.py (what best forecast the same stat a season later, over FORECAST), rounded into
+# five groups so we don't fit noise, with DARKO's published half-lives as a check on the order. Jeffrey approved them.
+# It failed. Taken apart afterwards, the split of shooting did the damage. The other seven rates on their own changed
+# little (regulars 0.005 ± 0.013). They ("other") are a lever below, not part of the model.
+FADES = {"twos tried": .2, "threes tried": .2, "free throws tried": .2, "ast": .35, "tov": .35, "pf": .35, "orb": .5, "drb": .5, "blk": .5, "stl": .65,
+         "two-point %": .5, "free-throw %": .5, "three-point %": .85}
+ACCURACY_PAD = {"two-point %": 100, "three-point %": 250, "free-throw %": 50}   # tries at the league's rate added to a shooter's record. Our choice, not tuned
+
+# Levers: ideas that are built but switched off, followed through 2026-27 (levers.py). Written down before any 2026-27
+# game was scored.
+#   - Every version's forecast for the season is made only from seasons before it and saved in reference/levers/, in git,
+#     before its first score. A saved forecast is never remade.
+#   - The one reading that counts is at the end of the regular season. A lever earns its place if
+#       1. this season, regulars' gain is above 0 and neither outliers nor game margins get worse, and
+#       2. over every season since 2015-16, this one included, regulars' gain is larger than its margin of error.
+#     Earlier readings are for watching. Looking often and stopping on a good day would let luck pick.
+#   - A lever is judged on its own against the model as it stands. If two pass, test them together before using both.
+# The gravity guess isn't one of them: it learned from this season's tracked gravity, so this season can't test it.
+# "own carry-over" lets what the stats miss carry into next season at its own rate, a lead noticed after stage 4.
+LEVERS = {"position and role": dict(shape=3e6), "tracking data": dict(tracking=1e7), "own fading rates": dict(fades="other"), "own carry-over": dict(split=True)}
+SWITCHED_ON = ()                # names from LEVERS to use in the model

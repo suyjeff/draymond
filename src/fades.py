@@ -9,12 +9,12 @@ import numpy as np
 import pandas as pd
 
 import settings
-from ratings import STATS, Season
+from ratings import SHOOTING, STATS, Season
 
 FADES = np.arange(0, 1.01, .05)
 # how often: a count per 100 possessions. how well: makes per try, padded with tries at the league's rate
-COUNTS = {"twos tried": ["fg2m", "fg2x"], "threes tried": ["fg3m", "fg3x"], "free throws tried": ["ftm", "ftx"], **{STATS[k]: [k] for k in ["orb", "drb", "ast", "stl", "blk", "tov", "pf"]}}
-SHOTS = {"two-point %": (["fg2m"], ["fg2m", "fg2x"], 100), "three-point %": (["fg3m"], ["fg3m", "fg3x"], 250), "free-throw %": (["ftm"], ["ftm", "ftx"], 50)}
+COUNTS = {**{tried: [made, missed] for tried, made, missed in SHOOTING.values()}, **{STATS[k]: [k] for k in ["orb", "drb", "ast", "stl", "blk", "tov", "pf"]}}
+SHOTS = {k: ([made], [made, missed], settings.ACCURACY_PAD[k]) for k, (_, made, missed) in SHOOTING.items()}
 # DARKO's published half-lives, turned into the same scale: half-life h seasons fades a season-old number to 0.5 ** (1 / h)
 DARKO = {"threes tried": 13 / 82, "assists": 24 / 82, "blocks": 41 / 82, "defensive rebounds": 46 / 82, "offensive rebounds": 54 / 82, "steals": 75 / 82,
          "turnovers": 1.1, "free-throw %": 1.4, "three-point %": 1.5}

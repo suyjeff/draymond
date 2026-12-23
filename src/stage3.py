@@ -43,7 +43,9 @@ def summary(H, runs, pick, targets=settings.FORECAST):
 
 def compare(old, new, base):
     """old and new are (games, players). Returns one line per group: both misses and the gain with its margin of error."""
-    G = with_teams(old[0].merge(new[0], on=["season", "game"], suffixes=("_old", "_new")), old[1])[0]
+    G = old[0].merge(new[0][["season", "game", "miss"]], on=["season", "game"], suffixes=("_old", "_new"))
+    if "home" not in G:
+        G = with_teams(G, old[1])[0]
     P = base.merge(old[1], on=["season", "player"]).merge(new[1], on=["season", "player"], suffixes=("_old", "_new"))
     P, groups = regulars(P)
     groups["outliers"] = groups["beat box score"] | groups["trailed box score"]

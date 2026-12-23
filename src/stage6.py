@@ -1,4 +1,4 @@
-"""Try position and role, then tracking data, on top of the stage 3 model. Usage: python src/stage6.py
+"""Try position and role, tracking data, then a fade for each stat, on top of the stage 3 model. Usage: python src/stage6.py
 
 The rule is in settings.py: regulars have to gain more than the margin of error over FORECAST with nobody else worse,
 and then it has to repeat on the exam seasons.
@@ -14,7 +14,7 @@ from ratings import ROOT
 from stage3 import NEXT, Climb, compare, seasons, summary
 from stage4 import stage3_model
 
-STEPS = {"shape": dict(shape=[3e4, 3e5, 3e6]), "tracking": dict(tracking=[1e5, 1e6, 1e7])}
+STEPS = {"shape": dict(shape=[3e4, 3e5, 3e6]), "tracking": dict(tracking=[1e5, 1e6, 1e7]), "fades": dict(fades=["all"])}
 
 
 def passes(table):

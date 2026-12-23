@@ -8,6 +8,7 @@ darko     the same three numbers from DARKO before that season's first game, if 
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 import numpy as np
 import pandas as pd
 
@@ -19,14 +20,28 @@ from model import History
 from stage4 import stage3_model
 
 
-def shares(H, T, opt, coef):
-    """What each player's forecast adds to a possession on offense and takes away on defense, before centering."""
+def shares(H, T, opt, coef, i=None):
+    """What each player's forecast adds to a possession on offense and takes away on defense, before centering. `i` is
+    whom to forecast, by place in H.players. Without it, everyone who played in season T."""
     box, edge, known = H.parts(T - 1, opt)
-    i = H.stat[T]["where"]
+    i = H.stat[T]["where"] if i is None else i
     new, age = ~known[i], H.age(T)[i]
     cols = np.c_[new, np.where(new, 0, np.maximum(27 - age, 0)), np.where(new, 0, np.maximum(age - 27, 0))]
-    rating = np.where(known[:, None], box + edge, 0)[i]
-    return coef[1] * rating[:, 0] + cols @ coef[3:6], coef[2] * rating[:, 1] + cols @ coef[6:9]
+    rating, edge = (np.where(known[:, None], x, 0)[i] for x in (box + edge, edge))
+    off, dfn, k = coef[1] * rating[:, 0] + cols @ coef[3:6], coef[2] * rating[:, 1] + cols @ coef[6:9], 9
+    if opt.split:
+        off, dfn, k = off + coef[k] * edge[:, 0], dfn + coef[k + 1] * edge[:, 1], k + 2
+    if opt.tracking:
+        a, b = H._tracked(T - 1)
+        off, dfn, k = off + a[i] @ coef[k:k + a.shape[1]], dfn + b[i] @ coef[k + a.shape[1]:], len(coef)
+    assert k == len(coef), "a part of the forecast is missing here"
+    return off, dfn
+
+
+def current():
+    """The model's settings for each season, with any lever that has been switched on."""
+    on = {k: v for name in settings.SWITCHED_ON for k, v in settings.LEVERS[name].items()}
+    return {T: replace(o, **on) for T, o in stage3_model().items()}
 
 
 def with_darko(t):
@@ -38,7 +53,7 @@ def with_darko(t):
 
 def run_all():
     """Every season's forecast, with the settings it was first forecast with. Returns the seasons and {season: result}."""
-    pick = stage3_model()
+    pick = current()
     pick.update({T: pick[settings.EXAM[0]] for T in settings.EXAM})
     H, seasons = History(range(settings.TUNE[0], settings.EXAM[-1] + 1)), [*settings.FORECAST, *settings.EXAM]
     options = list({pick[T] for T in seasons})

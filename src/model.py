@@ -20,6 +20,8 @@ gravity  Adds what teammates do with him on the floor, his own shots left out: d
 attention A second stand-in for gravity: a guess of the tracked number from how he plays. See gravity.py.
 shape    Lets each box-score stat be worth more or less by position and role. See positions.py.
 tracking Corrects the forecast with last season's player tracking and hustle stats. See tracking.py.
+fades    Gives every box-score stat its own fade, and fades how often he shoots apart from how well. The rates are in
+         settings.py. DARKO (https://www.darko.app/about) also gives each stat its own. The rest still fades at `box_fade`.
 movers   `movers` learns how much less (or more) carries over the more of last season a player spent on another team.
 
 Where the ideas come from. The details and settings here are our own, chosen by backtest.
@@ -44,7 +46,7 @@ import positions
 import settings
 import tracking
 from fetch import RAW
-from ratings import ROOT, STATS, Season, lineup_sums
+from ratings import ROOT, SHOOTING, STATS, Season, lineup_sums
 
 ALLOWED = ["R", "3", "F", "T", "O"]       # what opponents did: rim shots, threes, free throws, turnovers, offensive rebounds
 
@@ -64,6 +66,7 @@ class Options:
     split: bool = False
     movers: bool = False
     shape: float = 0.0                    # penalty on what position and role change; 0 leaves them out
+    fades: str = ""                       # "all" stats at their own rate, or the "other" seven, leaving shooting at box_fade
     tracking: float = 0.0                 # penalty on what tracking changes; 0 leaves it out
 
 
@@ -108,6 +111,16 @@ def padded(made, tried, pad):
 def shooting(shots):
     """Makes and attempts for every shooter, for threes and free throws."""
     return {k: shots[shots.kind == k].groupby("player").good.agg(["sum", "count"]) for k in "3F"}
+
+
+def summarize(s, T, miss):
+    """The same two misses as forecast.py: each game's margin, and the margin with each player on the floor."""
+    games, g = np.unique(s.game, return_inverse=True)
+    level = miss - miss.mean()
+    m = len(s.players)
+    on = [np.bincount(x.ravel(), np.repeat(level, 5), minlength=m) / np.maximum(np.bincount(x.ravel(), minlength=m), 1) for x in (s.o, s.d)]
+    return (pd.DataFrame({"season": T, "game": games, "miss": np.bincount(g, miss * s.home) / 100}),
+            pd.DataFrame({"season": T, "player": s.players, "miss": on[0] - on[1]}))
 
 
 class History:
@@ -353,8 +366,39 @@ class History:
         side = (i >= n).astype(int)                                             # offense and defense have their own target
         A, c, pull, u = A[np.ix_(i, i)], c[i], pull[i], np.zeros((2 * n, 2))
         u[i] = self._loosen(A, c, pull, side, self.season[asof].pts.var(), opt.tail) if opt.tail else solve(A + np.diag(pull), c, assume_a="pos")
-        now = np.c_[tot / (poss + settings.BOX_PAD)[:, None] * 100, extra / np.maximum(poss, 1)[:, None]]
+        box = tot / (poss + settings.BOX_PAD)[:, None] * 100
+        if opt.fades:
+            assert opt.fades in ("all", "other"), opt.fades
+            own = [opt.fades == "all" or k in settings.FADES for k in STATS]
+            box = np.where(own, self._keep(("faded", asof), lambda: self.faded(asof)), box)
+        now = np.c_[box, extra / np.maximum(poss, 1)[:, None]]
         return np.c_[now @ W[0], now @ W[1]], np.c_[u[:n, 0], u[n:, 1]], seen > 0
+
+    def faded(self, asof):
+        """The box score as it stands after season `asof`, per 100 possessions against that season's league, with a fade
+        for each stat. Shooting is put back together from tries and accuracy at the end."""
+        seasons, col = [t for t in self.years if t <= asof], {k: j for j, k in enumerate(STATS)}
+        table = {t: (sum(self.stat[t]["box"]), sum(self.stat[t]["poss"])) for t in seasons}
+
+        def usual(fade, pad, count, chances):
+            """Past counts against each season's league, per chance, older seasons counting for less."""
+            top, bottom = np.zeros(self.n), np.zeros(self.n)
+            for t in seasons:
+                x, n, at = count(t), chances(t), self.stat[t]["where"]
+                top[at] += fade ** (asof - t) * (x - x.sum() / n.sum() * n)
+                bottom[at] += fade ** (asof - t) * n
+            return top / (bottom + pad), count(asof).sum() / chances(asof).sum()
+
+        poss, out = lambda t: table[t][1], np.zeros((self.n, len(STATS)))
+        for k in set(STATS) & set(settings.FADES):
+            out[:, col[k]] = usual(settings.FADES[k], settings.BOX_PAD, lambda t: table[t][0][:, col[k]], poss)[0]
+        for share, (tried, made, missed) in SHOOTING.items():
+            makes, tries = lambda t: table[t][0][:, col[made]], lambda t: table[t][0][:, [col[made], col[missed]]].sum(1)
+            often, league = usual(settings.FADES[tried], settings.BOX_PAD, tries, poss)
+            well, level = usual(settings.FADES[share], settings.ACCURACY_PAD[share], makes, tries)
+            out[:, col[made]] = (league + often) * (level + well) - league * level
+            out[:, col[missed]] = (league + often) * (1 - level - well) - league * (1 - level)
+        return out * 100
 
     @staticmethod
     def _loosen(A, c, pull, side, noise, tail, close=.01, most=60):
@@ -421,18 +465,23 @@ class History:
 
     def backtest(self, opt, targets, final=False):
         """Forecast each target season. What carries over is learned from the seasons before it. `final` unlocks the
-        exam seasons, for exam.py and for what came after the exam."""
+        exam seasons, for exam.py and for what came after the exam. For the season after the last one we have, there is
+        nothing to miss yet, so only what carries over comes back."""
         if set(targets) & set(settings.EXAM) and not final:
             raise SystemExit("That season is for the final exam.")
         first = self.years[0] + 1
         parts, out, tracked = {}, {}, len(tracking.OFFENSE) + len(tracking.DEFENSE)
         for T in range(first, max(targets) + 1):
-            X, y = self.features(T, opt), self.season[T].pts
             if T in targets and T > first:
                 A, c = sum(p[0] for p in parts.values()), sum(p[1] for p in parts.values())
                 if opt.tracking:
                     A = A + np.diag(np.r_[np.zeros(len(A) - tracked), np.full(tracked, opt.tracking)])
                 coef = np.linalg.lstsq(A, c, rcond=None)[0]
+            if T not in self.season:
+                out[T] = {"coef": coef}
+                break
+            X, y = self.features(T, opt), self.season[T].pts
+            if T in targets and T > first:
                 miss = y - self.season[T - 1].pts.mean() - X @ coef
                 out[T] = {"miss": miss, "error": float(np.var(miss)), "coef": coef}
             Z, z = X - X.mean(0), y - y.mean()
@@ -440,11 +489,4 @@ class History:
         return out
 
     def summarize(self, T, miss):
-        """The same two misses as forecast.py: each game's margin, and the margin with each player on the floor."""
-        s = self.season[T]
-        games, g = np.unique(s.game, return_inverse=True)
-        level = miss - miss.mean()
-        m = len(s.players)
-        on = [np.bincount(x.ravel(), np.repeat(level, 5), minlength=m) / np.maximum(np.bincount(x.ravel(), minlength=m), 1) for x in (s.o, s.d)]
-        return (pd.DataFrame({"season": T, "game": games, "miss": np.bincount(g, miss * s.home) / 100}),
-                pd.DataFrame({"season": T, "player": s.players, "miss": on[0] - on[1]}))
+        return summarize(self.season[T], T, miss)
