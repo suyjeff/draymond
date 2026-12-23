@@ -88,20 +88,17 @@ def results(y):
                          "home_pts": t.home_pts, "away_pts": t.away_pts, "won": (t.home_pts > t.away_pts).astype(float)})
 
 
-def probit(X, y):
-    """The weights that best turn the columns of X into chances through a bell curve, and their standard errors."""
+def probit(X, y, w=1.0):
+    """The weights that best turn the columns of X into chances through a bell curve. `w` is how often each row counts."""
     X = np.asarray(X, float)
 
     def loss(b):
         z = X @ b
         up, down = norm.logcdf(z), norm.logcdf(-z)
         slope = np.where(y > 0, np.exp(norm.logpdf(z) - up), -np.exp(norm.logpdf(z) - down))
-        return -np.where(y > 0, up, down).sum(), -X.T @ slope
+        return -(w * np.where(y > 0, up, down)).sum(), -X.T @ (w * slope)
 
-    b = minimize(loss, np.zeros(X.shape[1]), jac=True, method="BFGS").x
-    z = X @ b
-    info = (X * (norm.pdf(z) ** 2 / (norm.cdf(z) * norm.cdf(-z)))[:, None]).T @ X
-    return b, np.sqrt(np.diag(np.linalg.inv(info)))
+    return minimize(loss, np.zeros(X.shape[1]), jac=True, method="BFGS").x
 
 
 def match(odds, games):
@@ -116,17 +113,27 @@ def match(odds, games):
     return t.drop(columns=["listed", "apart"]), games[~games.game.isin(t.game)]
 
 
-def closer(t, a, b, reps=2000):
-    """How much lower a's Brier score is than b's, with one standard error from redrawing whole team-seasons."""
-    r, d = np.random.default_rng(0), ((t[b] - t.won) ** 2 - (t[a] - t.won) ** 2).to_numpy()
+def redraws(t, reps):
+    """How often each game counts when whole team-seasons are drawn again, as in forecast.spread."""
+    r = np.random.default_rng(0)
     sides = [pd.MultiIndex.from_arrays([t.season, t[c]]) for c in ("home", "away")]
     every = sides[0].append(sides[1]).unique()
     code = [every.get_indexer(x) for x in sides]
-    runs = []
     for _ in range(reps):
         n = r.multinomial(len(every), np.full(len(every), 1 / len(every)))
-        runs.append(np.average(d, weights=n[code[0]] * n[code[1]]))
-    return d.mean(), float(np.std(runs))
+        yield n[code[0]] * n[code[1]]
+
+
+def closer(t, a, b, reps=2000):
+    """How much lower a's Brier score is than b's, and its standard error."""
+    d = ((t[b] - t.won) ** 2 - (t[a] - t.won) ** 2).to_numpy()
+    return d.mean(), float(np.std([np.average(d, weights=w) for w in redraws(t, reps)]))
+
+
+def together(t, names, reps=400):
+    """How much each forecast counts when the result is fitted on all of them at once, and the standard errors."""
+    X, won = norm.ppf(t[names].clip(.001, .999)), t.won.to_numpy()
+    return probit(X, won), np.std([probit(X, won, w) for w in redraws(t, reps)], axis=0)
 
 
 def pregame():
@@ -143,7 +150,7 @@ def pregame():
     for T in SEASONS:
         old, now = G[G.season < T], G.season == T
         for name, c in OURS.items():
-            G.loc[now, name] = norm.cdf(G.loc[now, c] * probit(old[[c]], old.won.to_numpy())[0][0])
+            G.loc[now, name] = norm.cdf(G.loc[now, c] * probit(old[[c]], old.won.to_numpy())[0])
         G.loc[now, "home only"] = old.won.mean()
     return G
 
@@ -169,6 +176,6 @@ if __name__ == "__main__":
     report(found, ["market", *OURS, "home only"])
     for name in OURS:
         print(f"\n{name}, over the market: " + "{:.4f} ± {:.4f}".format(*closer(found, name, "market")))
-        b, se = probit(norm.ppf(found[["market", name]].clip(.001, .999)), found.won.to_numpy())
+        b, se = together(found, ["market", name])
         print("  both at once: the market counts for {:.2f} ± {:.2f}, ours for {:.2f} ± {:.2f}".format(b[0], se[0], b[1], se[1]))
     found.to_parquet(OUT / "odds.parquet")

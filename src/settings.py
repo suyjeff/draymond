@@ -194,6 +194,10 @@ UPDATE = {"results": dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(4000, 8
 #   - Second reading: does our forecast know anything the market doesn't? Fit the result on both at once. If ours counts for
 #     more than BAR margins of error, it does.
 #   - Expected beforehand: the market wins clearly on the first. Closing odds are the hardest public forecast to beat.
+# Outcome, 5,894 games: the market's Brier score is lower, by 0.0035 ± 0.0017 against "ours" and 0.0084 ± 0.0022 against the blind
+# one. On both at once ours counts for 0.21 ± 0.13 and 0.10 ± 0.11: not enough to say it knows anything the market doesn't.
+# The first run gave ± 0.08 for that 0.21, which would have passed. It took every game as independent, which they aren't, and
+# isn't what a margin of error means in this project (team-seasons drawn again), so the script was corrected.
 USUAL = 5                       # a player's usual minutes start from last season's average, counted as this many games. Our choice, not tuned
 BENCH = 12                      # expected minutes. Our choice, not tuned
 DEBUT = 10.0                    # minutes expected of someone we have never seen play. Our choice, not tuned

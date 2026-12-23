@@ -51,8 +51,13 @@ def test_the_bell_curve_and_the_comparison_find_known_answers():
     from scipy.stats import norm
     x = r.normal(0, 7, 20000)
     won = (r.random(20000) < norm.cdf(x / 13)).astype(float)
-    b, se = odds.probit(np.c_[x, r.normal(0, 7, 20000)], won)
-    assert abs(b[0] - 1 / 13) < 3 * se[0] and abs(b[1]) < 3 * se[1] and se[0] < .003
+    b = odds.probit(np.c_[x, r.normal(0, 7, 20000)], won)
+    assert np.allclose(b, [1 / 13, 0], atol=.005)
+    twice = np.where(np.arange(20000) < 5000, 2, 0)                      # a row that counts twice is a row that is there twice
+    assert np.allclose(odds.probit(x[:, None], won, twice), odds.probit(x[:5000, None], won[:5000]), atol=1e-4)
     t = pd.DataFrame({"season": 2021, "home": r.integers(0, 15, 20000), "away": r.integers(15, 30, 20000), "won": won, "good": norm.cdf(x / 13), "flat": .5})
     gain, sure = odds.closer(t, "good", "flat", reps=200)
+    t["guess"] = r.uniform(.3, .7, 20000)
+    b, se = odds.together(t, ["good", "guess"], reps=40)
+    assert abs(b[0] - 1) < 3 * se[0] < .3 and abs(b[1]) < 3 * se[1]
     assert gain > 5 * sure > 0 and gain == pytest.approx(.25 - ((t.good - t.won) ** 2).mean())

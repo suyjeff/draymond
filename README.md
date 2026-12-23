@@ -340,18 +340,21 @@ Four more ideas were tested on top and dropped. Gains are for regulars over the 
 .venv/bin/python src/odds.py                   # our pregame forecasts, and the closing odds if their file is there (under a minute)
 ```
 
-A yardstick only: nothing in the model is changed because of it. The rules were written before the odds were seen. The odds are [Bet Better's](https://betbetter.world/studies), published by Edward Glush as [open data](https://data.mendeley.com/datasets/5mygfmbjsj/1) (CC BY 4.0). The site only gives the file to a browser, so it has to be saved by hand. The top of `odds.py` says which one and where.
+A yardstick only: nothing in the model is changed because of it. The rules were written before the odds were seen. The odds are [Bet Better's](https://betbetter.world/studies), published by Edward Glush as [open data](https://data.mendeley.com/datasets/5mygfmbjsj/1) (CC BY 4.0). The site only gives the file to a browser, so it has to be saved by hand. The top of `odds.py` says which one and where. It ends in March 2026 and misses a handful of other games.
 
 Until here every test was told who was on the floor. A bookmaker isn't, so this one forecasts each game beforehand: stage 10's ratings going into that week, times the minutes each player usually plays, plus the home edge. The Brier score is the squared distance between the chance given to the home team and what happened. Lower is better, and a coin flip gets 0.25.
 
-| 2021-22 to 2025-26, 6,150 games | Brier score |
-|---|---|
-| Only who is at home | 0.2475 |
-| Ours, blind: expects the players of each team's last game | 0.2121 |
-| Ours, knowing who played | 0.2069 |
-| Closing odds | not compared yet |
+| 2021-22 to 2025-26, 5,894 games | Brier score | The market's lead |
+|---|---|---|
+| Only who is at home | 0.2477 | |
+| Ours, blind: expects the players of each team's last game | 0.2141 | 0.0084 ± 0.0022 |
+| Ours, knowing who played | 0.2093 | 0.0035 ± 0.0017 |
+| Closing odds | 0.2057 | |
 
-What the market knows about who plays lies between our two versions.
+- **The market is better, as expected.** What it knows about who plays lies between our two versions, so a fair score for ours does too. Of what the odds add to knowing who is at home, ours gets 80% blind and 92% knowing who played.
+- **We can't show that ours knows anything the market doesn't.** Fitting results on both at once, ours counts for 0.21 ± 0.13 knowing who played and 0.10 ± 0.11 blind, against 0.82 and 0.94 for the market. Neither clears two margins of error.
+- **Our chances are the right size.** Home teams it gave 70% to 80%, 75% on average, won 73% of the time. Fitted on its own, ours counts for 0.97 ± 0.06, where 1 is perfect.
+- **One lead, not used: rest.** Over 2014-15 to 2020-21, a rested team did 1.3 ± 0.5 points better than our forecast when only its opponent was on the second night of a back-to-back. Adding that would cut our score by 0.0007 ± 0.0004. This was looked at after the odds were in.
 
 ## Levers: ideas followed through 2026-27
 
