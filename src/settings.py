@@ -281,3 +281,16 @@ WAIT = 100
 #   `unsure` is judged the way stage 10 was. If several pass, they are tested together.
 # As a check on the rule itself, FAKES made-up facts about players, pure noise that stays with a player, go through 1 and 2.
 FAKES = 40
+# Round two, written after round one and before any of it was run. In round one nothing passed. `pairs` came closest: regulars
+# 0.007 ± 0.016 on FORECAST, 0.049 ± 0.019 on the exam seasons. It is three facts at once, and who guarded whom is only known
+# from 2017-18 on, so half of FORECAST can't show what it is worth. Round two takes it apart and tries to make it steadier:
+#   faced      today's two matchup facts, plus how good the defenders were who guarded him
+#   better     the men he guards and the points he saves, rated together, without `faced`
+#   pairs, years    all three, rated from this season and the ones before it, each season counting half as much as the next
+# Same rule. The exam seasons have now been seen for this idea, so nothing from round two goes into the model on past seasons
+# alone, pass or not. The best of `pairs` and these three by regulars over 2018-19 to 2025-26 together, if it gains more than
+# BAR margins of error there, beats its shuffled fakes and is no worse next to the closing odds, is followed through 2026-27
+# as a lever, scored only on games from FRESH on.
+UNSEEN = 5000                   # `unsure`: possessions before the season after which a player's extra looseness is half gone
+UNSURE = (.5, 1, 3)             # and how much looser to try, chosen for each season from the seasons before it
+MARGIN = 13.5                   # how far final margins stray from their forecast, for the chance that a lead holds
