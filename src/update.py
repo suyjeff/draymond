@@ -15,6 +15,7 @@ from scipy import sparse
 from scipy.linalg import cho_factor, cho_solve
 
 import settings
+from context import dates
 from fetch import RAW
 from forecast import regulars, spread
 from model import padded, shooting, shot_table
@@ -33,15 +34,6 @@ class How:
     team: float = 0.0             # 0 leaves whole teams out
     luck: bool = False
     recent: float = 1.0
-
-
-def dates(games, y, folder=None):
-    """The day each game was played."""
-    t = pd.read_parquet((folder or RAW / str(y)) / "schedule.parquet", columns=["game_id", "game_date"])
-    t = t[t.game_id.str.startswith("002")]
-    day = pd.Series(pd.to_datetime(t.game_date).to_numpy(), t.game_id.astype(int)).reindex(games)
-    assert day.notna().all(), f"no date for {day.index[day.isna()].tolist()}"
-    return day
 
 
 def weeks(games, y, folder=None):

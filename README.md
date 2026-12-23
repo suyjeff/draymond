@@ -356,6 +356,29 @@ Until here every test was told who was on the floor. A bookmaker isn't, so this 
 - **Our chances are the right size.** Home teams it gave 70% to 80%, 75% on average, won 73% of the time. Fitted on its own, ours counts for 0.97 ± 0.06, where 1 is perfect.
 - **One lead, not used: rest.** Over 2014-15 to 2020-21, a rested team did 1.3 ± 0.5 points better than our forecast when only its opponent was on the second night of a back-to-back. Adding that would cut our score by 0.0007 ± 0.0004. This was looked at after the odds were in.
 
+## Stage 12: rest and big leads
+
+```bash
+.venv/bin/python src/context.py                # tests both adjustments, alone and together (about 6 minutes)
+```
+
+Two things land on players that aren't their doing. Teams ease off when ahead: they score 0.24 ± 0.01 points per 100 less for each point of lead. And a team that played yesterday gives up 1.2 ± 0.1 more per 100 to one that didn't. Jeremias Engelmann showed the first one, according to [the page on BPM 2.0](https://www.basketball-reference.com/about/bpm2.html), which corrects teams for it by 0.35. Ours is measured by season, next to everyone's ratings, the way the home edge is.
+
+Both were tested with the rule written first, and **neither stays**. Gains are over the model without them, with one margin of error. The rule asked for two.
+
+| | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| **Leads**, regulars, close-score possessions | 0.026 ± 0.021 | 0.058 ± 0.029 |
+| Leads, game margins, close-score possessions | -0.019 ± 0.006 | -0.009 ± 0.008 |
+| Leads, game margins, all possessions | -0.009 ± 0.010 | 0.018 ± 0.014 |
+| **Rest**, game margins, all possessions | 0.018 ± 0.011 | 0.027 ± 0.022 |
+| Rest, regulars, all possessions | -0.002 ± 0.003 | -0.014 ± 0.005 |
+
+- **Leads** were judged on possessions with the score within 5, where nobody eases off. Regulars came out slightly better there and game margins slightly worse. A regular's rating moves by 0.16 on average and 0.83 at most.
+- **Rest** helps a little when guessing a game, because the forecast knows who is tired. It does nothing for the ratings: the schedule evens out, and they move by 0.02.
+- **Together** their effects simply add up: game margins gain 0.009 ± 0.015, then 0.045 ± 0.026 in the later seasons. They fail as a pair because leads fail.
+- **One lead to follow:** with big leads taken out, players who beat their box score were forecast better by both judges, by 0.089 ± 0.032 on close possessions and 0.057 ± 0.027 on all, and by 0.103 ± 0.046 and 0.049 ± 0.042 in the later seasons. That is one group of seven, noticed afterwards, so it isn't proof.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash

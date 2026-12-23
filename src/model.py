@@ -46,6 +46,7 @@ from scipy.linalg.lapack import dpotrf, dpotri, dpotrs
 import gravity
 import newcomers
 import positions
+import context
 import settings
 import tracking
 from fetch import RAW
@@ -77,6 +78,7 @@ class Options:
     pull_off: float = settings.BLEND[0]   # how hard ratings are pulled toward the stats rating, on offense and on defense
     pull_def: float = settings.BLEND[1]
     pad: float = settings.BOX_PAD         # possessions of average play added to every box-score line
+    rest: bool = False                    # tell the forecast who played yesterday
 
 
 def shot_table(y):
@@ -134,10 +136,10 @@ def summarize(s, T, miss):
 
 class History:
     """Everything the model needs from each season, prepared once. Nothing here mixes seasons except shooting records,
-    which only ever look back."""
+    which only ever look back. `apart` names what a season's results are cleared of besides the home edge: "lead", "rest"."""
 
-    def __init__(self, years):
-        self.years = list(years)
+    def __init__(self, years, apart=()):
+        self.years, self.apart = list(years), list(apart)
         self.season = {y: Season(y) for y in self.years}
         self.players = np.unique(np.concatenate([s.players for s in self.season.values()]))
         self.n = len(self.players)
@@ -159,6 +161,10 @@ class History:
             if key not in self.kept:
                 self.kept[key] = make()
         return self.kept[key]
+
+    def around(self, y):
+        """Lead and rest for every usable possession of season y. Only read when something asks for it."""
+        return self._keep(("around", y), lambda: context.by_possession(y))
 
     def _births(self):
         t = pd.concat([pd.read_csv(RAW / str(y) / "roster.csv", usecols=["player_id", "birth_date"]) for y in self.years])
@@ -239,15 +245,15 @@ class History:
         what = shots[shots.kind.isin(ALLOWED)]
         allowed = what.groupby(["possession", "kind"]).size().unstack(fill_value=0).reindex(rows, fill_value=0)[ALLOWED].to_numpy(float) * 100
 
-        out = {"where": where}
+        out, beside = {"where": where}, self.around(s.y)[self.apart].clip(-settings.MOST, settings.MOST).to_numpy() if self.apart else np.empty((len(s.pts), 0))
         for h in (0, 1, None):
             r = slice(None) if h is None else s.half == h
             mine = shots if h is None else shots[shot_half == h]
             luck = self._luck(mine, before, rows)
             X, Y = s.design(r), np.c_[s.pts, luck, allowed][r]
-            Z, L = X[:, :2].toarray(), X[:, 2:]
+            Z, L = np.c_[X[:, :2].toarray(), beside[r]], X[:, 2:]
             inv = np.linalg.inv(Z.T @ Z)
-            LZ = L.T @ Z                                                 # take out the season's scoring average and home edge
+            LZ = L.T @ Z                                                 # take out the season's scoring average, home edge and `apart`
             out[h] = {"A": (L.T @ L).toarray() - LZ @ inv @ LZ.T, "c": L.T @ Y - LZ @ inv @ (Z.T @ Y), "pull": self._pull(s, mine, rows)}
         table = matchup_table(s.y, order)
         for h, part in ((0, [0]), (1, [1]), (None, [0, 1])):
@@ -519,10 +525,11 @@ class History:
             out.append(full)
         return out
 
-    def backtest(self, opt, targets, final=False):
+    def backtest(self, opt, targets, final=False, close=False):
         """Forecast each target season. What carries over is learned from the seasons before it. `final` unlocks the
         exam seasons, for exam.py and for what came after the exam. For the season after the last one we have, there is
-        nothing to miss yet, so only what carries over comes back."""
+        nothing to miss yet, so only what carries over comes back. `close` learns from and scores close-score possessions
+        only; their places in the season come back as "rows"."""
         if set(targets) & set(settings.EXAM) and not final:
             raise SystemExit("That season is for the final exam.")
         first = self.years[0] + 1
@@ -531,13 +538,20 @@ class History:
             if T in targets and T > first:
                 A, c = sum(p[0] for p in parts.values()), sum(p[1] for p in parts.values())
                 coef = np.linalg.lstsq(A + np.diag(pull), c, rcond=None)[0]
+                worth = {"coef": coef[:-1], "rest": float(coef[-1])} if opt.rest else {"coef": coef}   # `coef` stays about the home edge and players
             if T not in self.season:
-                out[T] = {"coef": coef}
+                out[T] = worth
                 break
             (X, pull), y = self.features(T, opt), self.season[T].pts
+            if opt.rest:
+                X, pull = np.c_[X, self.around(T).rest], np.r_[pull, 0]
+            rows = {t: np.flatnonzero(self.around(t).lead.abs() <= settings.CLOSE) if close else slice(None) for t in (T - 1, T)}
+            X, y = X[rows[T]], y[rows[T]]
             if T in targets and T > first:
-                miss = y - self.season[T - 1].pts.mean() - X @ coef
-                out[T] = {"miss": miss, "error": float(np.var(miss)), "coef": coef}
+                miss = y - self.season[T - 1].pts[rows[T - 1]].mean() - X @ coef
+                out[T] = {"miss": miss, "error": float(np.var(miss)), **worth}
+                if close:
+                    out[T]["rows"] = rows[T]
             Z, z = X - X.mean(0), y - y.mean()
             parts[T] = (Z.T @ Z, Z.T @ z)
         return out

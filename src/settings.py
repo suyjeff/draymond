@@ -225,5 +225,14 @@ DEBUT = 10.0                    # minutes expected of someone we have never seen
 # Known beforehand, so not a fresh test: an outside audit tried the lead with one fixed size for all seasons, on all
 # possessions only: games -0.014 ± 0.010, regulars -0.023 ± 0.019 over FORECAST. And after the odds were in, rest was seen to be
 # worth 0.0007 ± 0.0004 of Brier score. Nobody has looked at close possessions.
+# Outcome: neither stays, so the model is as it was.
+#   - lead, close possessions: regulars 0.026 ± 0.021 over FORECAST and 0.058 ± 0.029 on the exam, but game margins got worse,
+#     -0.019 ± 0.006 and -0.009 ± 0.008. On all possessions it is about even (games -0.009 ± 0.010, regulars -0.014 ± 0.020).
+#   - rest: game margins 0.018 ± 0.011 and 0.027 ± 0.022, all of it from telling the forecast who is tired. The ratings
+#     themselves move by 0.02 on average, and gain nothing. Regulars lost 0.014 ± 0.005 on the exam.
+#   - both: the effects add up, on all possessions games 0.009 ± 0.015 and 0.045 ± 0.026. The pair fails because lead does.
+#   - Seen in the tables, not what the rule asked, so only a lead to follow: with the lead taken out, players who beat their box
+#     score were forecast better by both judges: 0.089 ± 0.032 and 0.103 ± 0.046 on close possessions, 0.057 ± 0.027 and
+#     0.049 ± 0.042 on all. It is one group of seven.
 MOST = 30
 CLOSE = 5
