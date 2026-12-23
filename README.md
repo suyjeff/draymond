@@ -162,7 +162,7 @@ The model was frozen in commit `5def608`, rules included, then forecast 2023-24 
 
 The outlier gain is only just past its margin of error, and nearly all of it comes from 2025-26. By season: -0.04, 0.02, 0.42.
 
-**2. Between 75% and 85% of regulars land inside their 80% range: failed, at 74%** (431 of 586, give or take 3 points). By season: 77%, 72%, 71%. The ranges were sized on 2015-16 to 2022-23, where they held 81% of the time for seasons left out of the fit. Misses grew in the exam seasons, for the blend too. How much single possessions vary hardly changed, so luck on single possessions doesn't explain it. We don't know what does.
+**2. Between 75% and 85% of regulars land inside their 80% range: failed, at 74%** (431 of 586, give or take 3 points). By season: 77%, 72%, 71%. The ranges were sized on 2015-16 to 2022-23, where they held 81% of the time for seasons left out of the fit. Misses grew in the exam seasons, for the blend too. How much single possessions vary hardly changed, so luck on single possessions doesn't explain it. Stage 8 found what did grow: how far whole teams end up from their forecast.
 
 What else the exam showed. None of it changes the model:
 
@@ -245,6 +245,30 @@ The rule, set beforehand: the group a step is meant for has to gain more than it
 - 500 possessions was the smallest value tried. Smaller ones weren't tried, because the exam seasons had been seen by then.
 - **DARKO's own starting numbers** in place of ours gained -0.003 ± 0.023 on newcomers in the first span and 0.131 ± 0.084 in the second. They are for comparison only: the files start in 2015-16, so there was less to learn from, and they come from today's DARKO.
 - The size of the draft effect moved around from year to year as seasons were added. College stats aren't used.
+
+## Stage 8: wider ranges
+
+```bash
+.venv/bin/python src/ranges.py          # three ways to size the ranges, then every season's sizes (about half a minute)
+```
+
+The exam's 80% ranges held 74% of the time. **They are now a little wider: about 4.7 points per 100 each way for a typical regular in 2026-27, up from 4.55.** The exam's were sized on seasons up to 2022-23. Now each season's are sized on every season before it, and nothing later.
+
+- **Why they missed.** A miss is part luck from game to game and part season-long surprise. Luck barely grew. The season-long part did: from about 6 before 2023-24 (as a variance) to 7, 9 and 13. Most of it is whole teams doing far better or worse than expected. We don't know why.
+- **It may be chance.** There are only 30 teams a season, and the growth is 1.8 times its margin of error. Sized this way, ranges held 79% of the time over 2016-17 to 2025-26, but 80%, 74% and 70% in the last three. If the coming seasons are like 2025-26, these are still too narrow.
+- **For players we have seen little of they are too narrow.** With fewer than 4,000 possessions behind them, 74% landed inside, and 68% in the exam seasons. The ranges are sized on regulars.
+
+Three steps were tried on top, with the rule set beforehand: lower the range score (the width, plus a fine for landing outside, [credited to Gneiting and Raftery](https://en.wikipedia.org/wiki/Scoring_rule)) by more than its margin of error over 2017-18 to 2022-23, and be no worse on the exam seasons. **None passed.**
+
+| Step | Judged on | Gain, 2017-18 to 2022-23 | Gain, exam seasons |
+|---|---|---|---|
+| Measure luck from how much results jump between games | Regulars | 0.006 ± 0.026 | -0.008 ± 0.023 |
+| Count recent seasons more | Regulars | 0: counting all alike did best every time | 0 |
+| Wider for players we have seen little of | Those players | 0.039 ± 0.145 | 0.448 ± 0.152 |
+
+The last one helped a lot on the exam seasons and hardly before them. Taking it now would mean changing the rule after seeing the result.
+
+This season's sizes are saved in `reference/levers/2026_ranges.csv` and are never remade. `src/levers.py` shows how many regulars are inside so far: 85% of 200 after 436 games, with ranges that are still wide because few games have been played. The reading that counts is at the end of the regular season, and should be 75% to 85%. One season swings by about 6 points on luck alone.
 
 ## Levers: ideas followed through 2026-27
 

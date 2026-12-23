@@ -99,3 +99,26 @@ SWITCHED_ON = ()                # names from LEVERS to use in the model
 # Both passed on both sets of seasons and are in the model since 2026-12-22. `unsure` settled at the smallest value tried
 # (500); smaller ones weren't tried, because the exam seasons had been seen by then.
 NEWCOMER = 2000                 # about 500 minutes. Our choice, not tuned
+
+# Stage 8, wider ranges (ranges.py), written down before any of the three steps was tried. Why it is needed: the exam's
+# ranges held 74% of the time. Looked at before writing this, on all seasons: the bell curve fits, and players with many or
+# few possessions held equally well. Misses have two parts. Luck from game to game grew a little (43,000 to 51,000 per
+# possession). The season-long part, mostly whole teams doing better or worse than expected, went from about 6 before
+# 2023-24 to 7, 9 and 13. With 30 teams a season that could still be chance (the trend is 1.8 margins of error).
+# Always: a season's ranges are sized only on the seasons before it, all of them. The exam's stopped at 2022-23. Then, in
+# this order, each on top of what was kept before it:
+#   luck     the game-to-game part is measured from how much a player's result jumps between games, in the latest season,
+#            instead of being guessed from how misses shrink with playing time
+#   recent   older seasons count less when sizing the season-long part
+#   unknown  the season-long part may be larger for players we have seen little of, fading at the rate of `unsure`. Until
+#            now the ranges were sized for regulars only
+# Judged by the range score: the width, plus 10 times however far the result landed outside. Lower is better, and it is
+# lowest on average for the true 80% range. A step stays if the score over 2017-18 to 2022-23 falls by more than its margin
+# of error (regulars for the first two, players with fewer than REGULAR possessions behind them for the third, with
+# regulars no worse), and it isn't worse on the exam seasons. `recent` is chosen for each season from the seasons before
+# it. The exam seasons' misses have been seen, so they can only veto. The real test is 2026-27: at the end of the regular
+# season, the share of regulars inside should be within IN_RANGE. One season has only 30 teams, so expect about 5 points
+# of luck either way.
+# None of the three passed, so none is used: all seasons before count alike, and the sizes are guessed from the misses alone.
+RANGE = .80
+RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each season older. 0 counts all alike

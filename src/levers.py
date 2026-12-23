@@ -16,6 +16,7 @@ import pandas as pd
 
 import live_season
 import newcomers
+import ranges
 import settings
 from darko import players as groups_before
 from fetch import RAW
@@ -162,6 +163,15 @@ def first_years(s, base, saved, name):
     return len(t), *spread(t, "miss_new", "miss_old", ["team"], t.poss, reps=1000)
 
 
+def inside(s, base, saved, size):
+    """How many of this season's regulars are inside their 80% range so far, under the model with starting points. Each range
+    goes by the possessions really played: it starts wide and narrows."""
+    t = summarize(s, T, misses(s, saved[saved.version == settings.JOINED]))[1]
+    t["half"] = ranges.half(np.maximum(s.poss, 1), size)
+    t = base[(base.poss >= settings.REGULAR) & (base.prev_poss >= settings.REGULAR)].merge(t, on=["season", "player"])
+    return len(t), (t.miss.abs() <= t.half).mean(), t.half.median()
+
+
 def ratings(saved, known, played):
     """Every version's forecast per player, compared with an average player, for those who were regulars last season."""
     t = saved[saved.player.isin(played)].merge(known[known.prev_poss >= settings.REGULAR], on="player")
@@ -204,6 +214,9 @@ if __name__ == "__main__":
     show(tables, moved, names, len(games), over)
     if joined:
         print("\n{} is in the model already. On this season's {} newcomers with real minutes: {:+.3f} ± {:.3f}".format(settings.JOINED.capitalize(), *joined))
+    if joined and ranges.SAVED.exists():
+        print("80% ranges: {1:.0%} of {0} regulars are inside so far, usually {2:.1f} points per 100 each way. At the end of the season it should be {3:.0%} to {4:.0%}.".format(
+            *inside(s, lineup(s, games, who, known), saved, ranges.saved(T, ranges.SAVED)), *settings.IN_RANGE))
     if dropped:
         print(f"Left out because their data is incomplete: {dropped}")
     log = pd.concat([t.assign(lever=k, span=span, games=len(games)) for k, two in tables.items() for span, t in zip(("this season", "since 2015-16"), two)])

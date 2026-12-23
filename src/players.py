@@ -1,9 +1,9 @@
-"""Every player's own forecast, season by season. Usage: python src/players.py Curry Green   (after src/exam.py)
+"""Every player's own forecast, season by season. Usage: python src/players.py Curry Green   (after src/ranges.py)
 
 off, def  what the model expected him to add per 100 possessions on each end, compared with an average player that season
 miss      how much better his team did with him on the floor than all ten forecasts together said. His teammates'
           surprises count too, so it is a loose check on him alone
-half      his 80% range on that miss, each way
+half      his 80% range on that miss, each way, sized on the seasons before it (ranges.py). Blank for the first season
 darko     the same three numbers from DARKO before that season's first game, if its files are there. See darko.py
 """
 import sys
@@ -14,9 +14,10 @@ import pandas as pd
 
 import darko
 import settings
-from exam import OUT, ranges
+from exam import OUT
 from fetch import RAW
 from model import History
+from ranges import half, saved
 from ratings import ROOT
 from stage4 import saved_options
 
@@ -81,13 +82,14 @@ def grid(t):
 
 
 if __name__ == "__main__":
-    if not (OUT / "exam_ranges.parquet").exists():
-        raise SystemExit("Run src/exam.py first.")
+    if not (OUT / "stage8_sizes.parquet").exists():
+        raise SystemExit("Run src/ranges.py first.")
     t = forecasts()
     names = pd.concat([pd.read_csv(RAW / str(T) / "box.csv", usecols=["person_id", "first_name", "family_name"]).drop_duplicates() for T in t.season.unique()])
     names = names.drop_duplicates("person_id", keep="last").set_index("person_id")
     t["name"] = t.player.map(names.first_name + " " + names.family_name)
-    t["total"], t["half"] = t["off"] + t["def"], ranges(t, pd.read_parquet(OUT / "exam_ranges.parquet").variance.to_numpy())
+    size = {T: saved(T) for T in t.season.unique()}
+    t["total"], t["half"] = t["off"] + t["def"], [half(n, size[T]) if size[T] else np.nan for T, n in zip(t.season, t.poss)]
     by = t.groupby("season")
     t["rank"], t["def_rank"], t["of"] = by.total.rank(ascending=False).astype(int), by["def"].rank(ascending=False).astype(int), by.player.transform("size")
     t.to_parquet(OUT / "forecasts.parquet")
