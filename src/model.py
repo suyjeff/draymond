@@ -74,6 +74,9 @@ class Options:
     unsure: float = 0.0                   # possessions after which half of a starting point is left; 0 drops it at once
     fades: str = ""                       # "all" stats at their own rate, or the "other" seven, leaving shooting at box_fade
     tracking: float = 0.0                 # penalty on what tracking changes; 0 leaves it out
+    pull_off: float = settings.BLEND[0]   # how hard ratings are pulled toward the stats rating, on offense and on defense
+    pull_def: float = settings.BLEND[1]
+    pad: float = settings.BOX_PAD         # possessions of average play added to every box-score line
 
 
 def shot_table(y):
@@ -296,7 +299,7 @@ class History:
         """The table of facts about each player that the box-score rating is built from."""
         halves = (0, 1) if half is None else (half,)
         tot, poss = self.rates(t, halves)
-        F = tot / (poss + settings.BOX_PAD)[:, None] * 100
+        F = tot / (poss + opt.pad)[:, None] * 100
         if opt.defense:
             F = np.c_[F, self.on_court(t, half, opt.defense)]
         if opt.gravity:
@@ -311,7 +314,7 @@ class History:
 
     def weights(self, asof, opt):
         """What each fact is worth, learned from every season up to `asof`: half the games explain the other half."""
-        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity, opt.attention, opt.shape), lambda: self._weights(asof, opt))
+        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity, opt.attention, opt.shape, opt.pad), lambda: self._weights(asof, opt))
 
     def _weights(self, asof, opt):
         A, c = 0, 0
@@ -367,12 +370,12 @@ class History:
                 C[st["where"]] = E[:, k:] * b[:, None]
                 extra = extra + fade * C
             seen[st["where"]] += max(edge, fade)
-        pull = np.r_[np.full(n, settings.BLEND[0]), np.full(n, settings.BLEND[1])].astype(float)
+        pull = np.r_[np.full(n, opt.pull_off), np.full(n, opt.pull_def)].astype(float)
         i = np.flatnonzero(np.r_[seen, seen] > 0)                               # anyone unseen has no evidence and stays at 0
         side = (i >= n).astype(int)                                             # offense and defense have their own target
         A, c, pull, u = A[np.ix_(i, i)], c[i], pull[i], np.zeros((2 * n, 2))
         u[i] = self._loosen(A, c, pull, side, self.season[asof].pts.var(), opt.tail) if opt.tail else solve(A + np.diag(pull), c, assume_a="pos")
-        box = tot / (poss + settings.BOX_PAD)[:, None] * 100
+        box = tot / (poss + opt.pad)[:, None] * 100
         if opt.fades:
             assert opt.fades in ("all", "other"), opt.fades
             own = [opt.fades == "all" or k in settings.FADES for k in STATS]

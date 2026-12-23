@@ -122,3 +122,22 @@ NEWCOMER = 2000                 # about 500 minutes. Our choice, not tuned
 # None of the three passed, so none is used: all seasons before count alike, and the sizes are guessed from the misses alone.
 RANGE = .80
 RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each season older. 0 counts all alike
+
+# Stage 9, retuning (retune.py), written down before any combination was run. BLEND and BOX_PAD were picked on 2012-13 to
+# 2014-15 for one-season ratings, before older seasons, aging and the defensive evidence were added, and never again. The
+# fades were picked one step at a time. Here the five are chosen together: the pull toward the stats rating on each end, the
+# box-score padding and the two fades.
+#   - Every season's combination is the one with the smallest miss over the seasons before it, from 2014-15 on. Everything
+#     else stays as chosen for 2023-24, in both versions, so only these five are compared.
+#   - It stays only if, over FORECAST, the miss on game margins falls by more than its margin of error and regulars and
+#     outliers get no worse, and then none of the three gets worse on the exam seasons, with the combination chosen for
+#     2023-24.
+#   - How much there is to gain was measured first: someone who also knew the rest of the season's results would miss a game
+#     by 13.24 instead of our 13.47 over FORECAST, and by 14.02 instead of 14.46 on the exam seasons.
+# It failed: nothing gained before 2023-24 and regulars a little worse after, so the five stay as they were. (The old fades
+# had been picked with all of FORECAST in view, which favors them there, but not on the exam seasons.)
+#
+# From here on: a "margin of error" in this project has always been one standard error. An outside audit ran made-up ideas
+# through our rules, and up to a third passed stage 3's and one in six stage 4's. So a new idea has to gain more than TWO.
+# Rules already written, such as the one for levers, stay as they are, but a pass by less than two is only a lead.
+RETUNE = dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(2000, 4000, 8000, 16000), pad=(100, 300, 1000), box_fade=(.1, .2, .35, .5), edge_fade=(.6, .8, 1))

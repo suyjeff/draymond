@@ -121,7 +121,8 @@ def with_teams(G, P):
 
 
 def spread(t, a, b, teams, weight=None, reps=2000):
-    """How much smaller is a's miss than b's, and how sure are we? Returns (gain, margin of error).
+    """How much smaller is a's miss than b's, and how sure are we? Returns (gain, margin of error), the margin being one
+    standard error: about one idea in six that does nothing would still gain more than that.
 
     If a team is misjudged, all its games and all its players miss together. So each rerun draws whole
     team-seasons, and a row counts as often as every team in it was drawn.

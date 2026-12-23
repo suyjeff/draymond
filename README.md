@@ -270,6 +270,37 @@ The last one helped a lot on the exam seasons and hardly before them. Taking it 
 
 This season's sizes are saved in `reference/levers/2026_ranges.csv` and are never remade. `src/levers.py` shows how many regulars are inside so far: 85% of 200 after 436 games, with ranges that are still wide because few games have been played. The reading that counts is at the end of the regular season, and should be 75% to 85%. One season swings by about 6 points on luck alone.
 
+## Stage 9: audit and retuning
+
+```bash
+.venv/bin/python src/retune.py          # 576 combinations of five settings (about 5 minutes)
+```
+
+Done on 2026-12-23, to find out whether the model computes what it claims, and whether tuning can still improve it.
+
+**1. A blind rebuild gives the same forecast.** Another agent rebuilt the model from `reference/spec.md` and the data alone, without seeing our code. For 2023-24 and 2025-26 the players' forecasts correlate 0.9999 or better with ours and are typically 0.01 to 0.02 points apart. About a dozen low-minute players differ by more than 0.02, and at most by 0.42 on one end, for three reasons found by removing each: seasons of garbage time only, whose box score we skip; players away for years, whose old defensive evidence we count for less (see Known gaps); and one birthdate taken from a later roster.
+
+**2. An audit tried to break it.**
+
+- Destroying all results from the forecast season on changed the forecast by exactly 0, so it doesn't peek.
+- In made-up leagues with known answers, estimates came back at the right size: slope 0.99 ± 0.02 for regulars. The top 3% of players came back less exactly, 0.84 ± 0.12.
+- **Our bar was too easy.** Every ± in this file is one standard error. Ideas made of random numbers passed stage 3's rule up to 33% of the time and stage 4's up to 17%. New ideas now need two.
+- **What that means for past results.** On the exam, the gain on regulars (0.240 ± 0.097) and on games (0.137 ± 0.062) clears two. The gain on outliers (0.145 ± 0.130) doesn't. It did over 2015-16 to 2022-23 (0.226 ± 0.083), but those seasons built the model. So "better on outliers" is still unproven.
+- Teams score less when ahead: 0.15 to 0.27 points per 100 less for each point of lead. Correcting for it moves some regulars' ratings by up to 0.8 but doesn't improve forecasts.
+
+**3. There isn't much left to gain before a season starts.** The typical miss on a game's margin, in points:
+
+| Seasons | Everyone average | Our forecast | Also knowing the rest of that season's results |
+|---|---|---|---|
+| 2015-16 to 2022-23 | 14.63 | 13.47 | 13.24 |
+| 2023-24 to 2025-26 | 16.19 | 14.46 | 14.02 |
+
+**4. Retuning failed.** Choosing the pulls, the padding and the fades together gained -0.003 ± 0.013 on games and -0.017 ± 0.022 on regulars over 2015-16 to 2022-23, and -0.003 ± 0.022 and -0.054 ± 0.041 on the exam seasons. Even the best combination in hindsight barely differs from ours.
+
+**5. Learning during the season would help more than any tuning.** In a one-off check, correcting the forecast with the season's results so far, ten times a season, cut the miss on later games by 0.17 ± 0.04 points over 2015-16 to 2022-23 and 0.29 ± 0.09 on the exam seasons. It isn't built.
+
+**6. This season, which nothing was tuned on:** over the first 436 games the saved forecast misses a game by 14.66 points, against 16.00 for calling everyone average (gain 1.33 ± 0.54). Both are told who was on the floor.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash
@@ -289,6 +320,8 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 
 ## Known gaps
 
+- Older on-court and matchup evidence is averaged by how much it still counts, but never divided by less than one possession. For someone away for years that shrinks it toward average, which the write-up in `reference/spec.md` doesn't say. It touches a few players a season, by up to 0.35 points per 100.
+- Birthdates come from every roster we have, so 1 to 11 players a season have one that wasn't on file yet at the time. It changes misses by 0.001 or less, but fixing it would shift this season's saved forecast, so it waits until next season's.
 - 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19 and 2021-22.
 - Players with no birthdate on file (under 1% of minutes in the seasons forecast so far) count as 27.
 
