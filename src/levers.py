@@ -1,6 +1,7 @@
 """Follow the switched-off ideas through the season being played.
 
-    python src/levers.py --freeze     once, before the first score: save every version's forecast, and how each did before
+    python src/levers.py --freeze     once, before the first score: save every version's forecast, and how each did before.
+                                      Later it only rebuilds how each did before, for when data/ was made again
     python src/levers.py              fetch the latest games and score every version on them
     python src/levers.py Green Curry  the same, then those players under every version
 
@@ -35,9 +36,15 @@ def values(H, opt, coef):
     return pd.DataFrame({"player": np.r_[0, H.players], "off": np.r_[coef[3], off], "def": np.r_[coef[6], dfn], "home": coef[0]})
 
 
+def check(new):
+    """A saved forecast is never remade. Making it again has to give the same numbers, or the past misses don't fit it."""
+    old = pd.read_csv(FORECASTS)
+    same = old.version.tolist() == new.version.tolist() and old.player.tolist() == new.player.tolist()
+    if not same or not np.allclose(old[["off", "def", "home"]], new[["off", "def", "home"]], atol=1e-3):
+        raise SystemExit("These settings or data give another forecast than the one saved, and a saved forecast is never remade. Nothing was changed.")
+
+
 def freeze():
-    if FORECASTS.exists():
-        raise SystemExit(f"{FORECASTS.relative_to(ROOT)} is already saved, and a saved forecast is never remade.")
     H = History(range(settings.TUNE[0], T))
     climb = Climb(H, current())
     pick, games, people, saved = {MAIN: climb.pick}, [], [], []
@@ -56,15 +63,21 @@ def freeze():
         games.append(G.assign(version=name))
         people.append(P.drop(columns="team").assign(version=name))
         saved.append(values(H, p[NEXT], late[T]["coef"]).assign(version=name))
+    saved = pd.concat(saved, ignore_index=True)[["version", "player", "off", "def", "home"]]
+    if FORECASTS.exists():
+        check(saved)
     pd.concat(games).to_parquet(OUT / "lever_games.parquet")
     pd.concat(people).to_parquet(OUT / "lever_players.parquet")
+    if FORECASTS.exists():
+        print("\nThe saved forecasts still hold. How each version did before is rebuilt.")
+        return
     # who counts as an outlier: how far the stage 2 blend and box score disagreed about last season, as in forecast.py
     prev, W = H.season[T - 1], box_weights(list(H.season.values()), settings.BOX_PAD)
     gap = sum(rate(prev, "blend", W)) - sum(rate(prev, "box", W))
     SAVED.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"player": prev.players, "prev_poss": prev.poss, "gap": gap}).to_csv(KNOWN, index=False, float_format="%.4f")
-    pd.concat(saved)[["version", "player", "off", "def", "home"]].to_csv(FORECASTS, index=False, float_format="%.6f")
-    print(f"\nsaved {len(saved)} versions of the {T}-{T - 1999} forecast in {SAVED.relative_to(ROOT)}. Commit them before scoring.")
+    saved.to_csv(FORECASTS, index=False, float_format="%.6f")
+    print(f"\nsaved {len(pick)} versions of the {T}-{T - 1999} forecast in {SAVED.relative_to(ROOT)}. Commit them before scoring.")
 
 
 # ---- any time ----
@@ -81,12 +94,12 @@ def lineup(s, games, who, known):
     """This season's rows for `compare`: who counts as a regular, an outlier or moved. Possessions are scaled up to a
     full season, so a regular is someone on pace for regular minutes."""
     known = known.set_index("player")
-    was, now = teams(T - 1), who.groupby("player").team.agg(set)
+    was, now = teams(T - 1), who.groupby("player").team.agg(set).to_dict()
     P = pd.DataFrame({"season": T, "player": s.players, "poss": s.poss * live_season.GAMES / len(games)})
     P["team"] = P.player.map(who.sort_values("seconds").groupby("player").team.last())
     P["prev_poss"], P["gap"] = P.player.map(known.prev_poss).fillna(0), P.player.map(known.gap)
-    P["stayed"] = [p in was.index and was[p] == now[p] and len(now[p]) == 1 for p in P.player]
-    P["moved"] = [p in was.index and not (was[p] & now[p]) for p in P.player]
+    P["stayed"] = [p in was.index and was[p] == now.get(p) and len(was[p]) == 1 for p in P.player]
+    P["moved"] = [p in was.index and p in now and not (was[p] & now[p]) for p in P.player]
     return P
 
 
@@ -138,16 +151,16 @@ if __name__ == "__main__":
     if "--freeze" in sys.argv:
         freeze()
         raise SystemExit
-    if not FORECASTS.exists():
+    if not FORECASTS.exists() or not (OUT / "lever_games.parquet").exists():
         raise SystemExit("Run src/levers.py --freeze first.")
     live_season.fetch()
     s, games, who, names, dropped = live_season.season()
-    saved, known, over = pd.read_csv(FORECASTS), pd.read_csv(KNOWN), len(games) >= live_season.GAMES
+    saved, known, over = pd.read_csv(FORECASTS), pd.read_csv(KNOWN), len(games) + len(dropped) >= live_season.GAMES
     tables = score(s, games, lineup(s, games, who, known), saved)
     moved = ratings(saved, known, s.players)
     show(tables, moved, names, len(games), over)
     if dropped:
-        print(f"Left out because the score doesn't add up yet: {dropped}")
+        print(f"Left out because their data is incomplete: {dropped}")
     log = pd.concat([t.assign(lever=k, span=span, games=len(games)) for k, two in tables.items() for span, t in zip(("this season", "since 2015-16"), two)])
     old = pd.read_csv(LOG) if LOG.exists() else log[:0]
     pd.concat([old[old.games != len(games)], log.round(4)])[["games", "lever", "span", "group", "n", "before", "after", "gain", "give or take"]].to_csv(LOG, index=False)

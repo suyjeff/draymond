@@ -11,6 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import levers
+import live_season
 import settings
 from model import History, Options
 from players import shares
@@ -74,7 +75,35 @@ def test_newcomers_get_the_newcomer_forecast():
 
 
 def test_a_saved_forecast_is_never_remade(monkeypatch, tmp_path):
-    saved = levers.ROOT / "README.md"
-    monkeypatch.setattr(levers, "FORECASTS", saved)
-    with pytest.raises(SystemExit, match="never remade"):
-        levers.freeze()
+    v = pd.DataFrame({"version": ["the model"] * 2, "player": [0, 5], "off": [-2.0, 3.0], "def": [-1.0, 1.0], "home": [1.5, 1.5]})
+    monkeypatch.setattr(levers, "FORECASTS", tmp_path / "saved.csv")
+    v.to_csv(tmp_path / "saved.csv", index=False)
+    levers.check(v)
+    for other in (v.assign(off=[-2.0, 3.1]), v[:1], v.assign(version="tracking data")):
+        with pytest.raises(SystemExit, match="never remade"):
+            levers.check(other)
+
+
+def test_a_player_without_playing_time_doesnt_stop_it(monkeypatch):
+    monkeypatch.setattr(levers, "teams", lambda y: pd.Series({5: {1}, 6: {1}, 7: {1}}))
+    s = SimpleNamespace(players=np.array([5, 6, 7, 8]), poss=np.array([10, 10, 1, 1]))
+    who = pd.DataFrame({"player": [5, 6], "team": [1, 2], "seconds": [60.0, 60.0]})
+    P = levers.lineup(s, pd.DataFrame({"game": [1]}), who, pd.DataFrame({"player": [5], "prev_poss": [100], "gap": [1.0]}))
+    assert P.stayed.tolist() == [True, False, False, False] and P.moved.tolist() == [False, True, False, False]
+
+
+live = pytest.mark.skipif(not (ROOT / "data" / "raw" / "2026" / "live" / "possessions.parquet").exists(), reason="needs this season's games")
+
+
+@live
+def test_a_game_with_a_gap_is_left_out_and_the_rest_stay(tmp_path):
+    folder = ROOT / "data" / "raw" / "2026" / "live"
+    p, b = pd.read_parquet(folder / "possessions.parquet"), pd.read_csv(folder / "box.csv", low_memory=False)
+    some = sorted(p.game_id.unique())[:3]
+    p, b = p[p.game_id.isin(some)].copy(), b[b.game_id.isin([int(g) for g in some])]
+    p.loc[p.index[p.game_id == some[0]][7], "off_player_5"] = None      # one player missing once
+    p.loc[p.index[p.game_id == some[1]][7], "points"] += 1              # a score that doesn't add up
+    p.to_parquet(tmp_path / "possessions.parquet")
+    b.to_csv(tmp_path / "box.csv", index=False)
+    s, games, _, _, dropped = live_season.season(folder=tmp_path)
+    assert dropped == [int(g) for g in some[:2]] and set(s.game) == set(games.game) == {int(some[2])}

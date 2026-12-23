@@ -38,11 +38,10 @@ def season(y=settings.TRACKED, folder=None):
     p = p[p.game_id.astype(str).str.zfill(10).str.startswith("002")]
     p = p.rename(columns={"offense_team_id": "off", "defense_team_id": "def", "points": "pts", "start_seconds_remaining": "start", **dict(zip(five, OFF + DEF))})
     p["game"] = p.game_id.astype(int)
-    if p[OFF + DEF].isna().any().any():
-        raise ValueError("some possessions don't have ten players")
+    gaps = p[OFF + DEF].isna().any(axis=1).groupby(p.game).any()         # games with a possession missing one of the ten
     score, official = p.groupby(["game", "off"]).pts.sum(), b.groupby(["game_id", "team_id"]).points.sum()
-    right = (score == official.reindex(score.index)).groupby("game").all() & (score.groupby("game").size() == 2)
-    dropped = sorted(right.index[~right])                               # a game still being filled in, or misread
+    right = (score == official.reindex(score.index)).groupby("game").all() & (score.groupby("game").size() == 2) & ~gaps
+    dropped = sorted(right.index[~right])                               # still being filled in, or misread
     p, b = p[~p.game.isin(dropped)].sort_values(["game", "possession_number"], ignore_index=True), b[b.game_id.isin(right.index[right])]
     p[OFF + DEF] = p[OFF + DEF].astype(int)
     p = mark(p, set(zip(b.game_id[b.position.notna()], b.person_id[b.position.notna()])))
@@ -63,4 +62,4 @@ def season(y=settings.TRACKED, folder=None):
 if __name__ == "__main__":
     fetch()
     s, games, _, _, dropped = season()
-    print(f"{len(games)} of {GAMES} games, {len(s.pts):,} possessions used. Left out because the score doesn't add up yet: {dropped or 'none'}")
+    print(f"{len(games)} of {GAMES} games, {len(s.pts):,} possessions used. Left out because their data is incomplete: {dropped or 'none'}")
