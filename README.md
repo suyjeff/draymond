@@ -334,6 +334,25 @@ Four more ideas were tested on top and dropped. Gains are for regulars over the 
 - The settings used are saved in `reference/levers/2026_update.csv` and stay fixed for the season.
 - Game dates come from sportsdataverse's schedules. Game numbers don't follow the calendar when games are moved.
 
+## Stage 11: next to the closing odds
+
+```bash
+.venv/bin/python src/odds.py                   # our pregame forecasts, and the closing odds if their file is there (under a minute)
+```
+
+A yardstick only: nothing in the model is changed because of it. The rules were written before the odds were seen. The odds are [Bet Better's](https://betbetter.world/studies), published by Edward Glush as [open data](https://data.mendeley.com/datasets/5mygfmbjsj/1) (CC BY 4.0). The site only gives the file to a browser, so it has to be saved by hand. The top of `odds.py` says which one and where.
+
+Until here every test was told who was on the floor. A bookmaker isn't, so this one forecasts each game beforehand: stage 10's ratings going into that week, times the minutes each player usually plays, plus the home edge. The Brier score is the squared distance between the chance given to the home team and what happened. Lower is better, and a coin flip gets 0.25.
+
+| 2021-22 to 2025-26, 6,150 games | Brier score |
+|---|---|
+| Only who is at home | 0.2475 |
+| Ours, blind: expects the players of each team's last game | 0.2121 |
+| Ours, knowing who played | 0.2069 |
+| Closing odds | not compared yet |
+
+What the market knows about who plays lies between our two versions.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash

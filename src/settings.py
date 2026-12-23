@@ -177,3 +177,23 @@ FRESH = "2026-12-23"            # games from this day on had not been played whe
 CHECKS = (.25, .5, .75)
 UPDATE = {"results": dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(4000, 8000, 16000, 32000)), "box": dict(settle=(500, 1000, 2000, 4000)),
           "team": dict(team=(1000, 3000, 10000)), "luck": dict(luck=(True,)), "recent": dict(recent=(.9, .95, .98))}
+
+# Stage 11, next to the closing odds (odds.py), written down before the odds file had been opened. A yardstick, not a step:
+# nothing in the model is chosen or changed because of it.
+#   - The odds are the last ones before tip-off, with the bookmakers' margin taken out, from Bet Better's open data. Games:
+#     every regular-season game in the file that is also in ours, from 2021-22 to 2025-26.
+#   - Ours may only use what was known before the game: ratings corrected with the games before that week (stage 10), and
+#     each player's usual minutes in his games before that day. Things only the market knows: rest, minutes limits, coaching.
+#   - Who plays is the hard part, since we have no record of what was known at tip-off. So ours comes in two versions, and a
+#     fair one lies between them. "ours" knows who got into the game, leaving out anyone expected to play less than BENCH
+#     minutes: the deep bench plays in blowouts and could give the result away. "ours, blind" expects the players of each
+#     team's last game and knows nothing about tonight. (Scored on our side alone, before the odds: 0.2069 and 0.2121.)
+#   - A forecast margin becomes a chance to win through a bell curve, whose width is learned from the seasons before.
+#   - Main reading, for both versions: the Brier score, the squared distance between the chance given and what happened (0 or 1), ours minus
+#     the market's, with its margin of error. For scale, also a forecast that only knows who is at home.
+#   - Second reading: does our forecast know anything the market doesn't? Fit the result on both at once. If ours counts for
+#     more than BAR margins of error, it does.
+#   - Expected beforehand: the market wins clearly on the first. Closing odds are the hardest public forecast to beat.
+USUAL = 5                       # a player's usual minutes start from last season's average, counted as this many games. Our choice, not tuned
+BENCH = 12                      # expected minutes. Our choice, not tuned
+DEBUT = 10.0                    # minutes expected of someone we have never seen play. Our choice, not tuned
