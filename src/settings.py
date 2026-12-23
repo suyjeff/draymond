@@ -236,3 +236,19 @@ DEBUT = 10.0                    # minutes expected of someone we have never seen
 #     0.049 ± 0.042 on all. It is one group of seven.
 MOST = 30
 CLOSE = 5
+
+# Stage 13, one more lever: "big leads" (leads.py), written down before its forecast was made. Stage 12 dropped the ratings with
+# big leads taken out, but they forecast players who beat their box score better, one group of seven and noticed afterwards.
+#   - Its forecast for 2026-27 is made only from seasons before it, saved in reference/levers/ and never remade. It is compared
+#     with the model as it is now, starting points included. Nothing else differs.
+#   - Only games from FRESH on count. Earlier games of this season are never scored for it. The first reading comes after WAIT
+#     such games.
+#   - The one reading that counts is at the end of the regular season. It earns its place if
+#       1. on close-score possessions from FRESH on, players who beat their box score gain,
+#       2. on close-score possessions since 2015-16, these included, their gain is larger than BAR margins of error, and
+#       3. on all possessions from FRESH on, neither regulars nor game margins get worse by more than one margin of error.
+#     Then it is used for everyone, not only for the players it helps.
+#   - What to expect: only about 20 such players a season, so one season can easily point the wrong way. The second part mostly
+#     repeats what is known already (0.089 ± 0.032 and 0.103 ± 0.046), so the first is the real test, and a pass is still
+#     modest evidence. A known cost is that close-score game margins got worse in stage 12, by 0.019 ± 0.006 and 0.009 ± 0.008.
+WAIT = 100
