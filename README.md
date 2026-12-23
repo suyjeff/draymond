@@ -419,6 +419,39 @@ Gains for regulars, over the model without the idea, with one margin of error. T
 - **The rule isn't easy to fool.** Of 40 made-up facts, pure noise that stays with a player, none passed. Their best gain was 0.005.
 - **The closest to worth another look** is the one for updating during the season. It helps a little on both spans and makes no group worse. It misses the bar, so it is off.
 
+## Stage 15: how DARKO forgets
+
+```bash
+.venv/bin/python src/gradients.py          # speed, acceleration, memory in days, age, stars (about 3 minutes)
+.venv/bin/python src/gradients.py trees    # boosted trees (about 2 minutes)
+.venv/bin/python src/gradients.py stats    # does speed help forecast the stats themselves? (under a minute)
+```
+
+Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets) by Kostya Medvedovsky, tried on our model. **None is adopted.** The page names the ideas but gives few numbers, so how each is built here is ours. The rule was written beforehand and is in `src/settings.py`. Gains in the misses on regulars, where above 0 is better:
+
+| Idea | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| Speed of all 13 stats, season to season | -0.076 ± 0.037 | -0.032 ± 0.023 |
+| Speed and acceleration, season to season | -0.065 ± 0.040 | -0.062 ± 0.035 |
+| Speed, recent months against long memory | -0.016 ± 0.021 | -0.048 ± 0.025 |
+| Speed and acceleration, recent months | -0.026 ± 0.034 | -0.083 ± 0.040 |
+| Boosted trees on 73 facts | -0.034 ± 0.036 | 0.008 ± 0.029 |
+| Boosted trees without speed and acceleration | -0.051 ± 0.035 | 0.019 ± 0.041 |
+| Boosted trees on the facts that beat shuffled copies | -0.005 ± 0.032 | -0.051 ± 0.035 |
+| Boosted trees in place of our rating | -0.572 ± 0.120 | -0.709 ± 0.175 |
+| Box scores fade by the day | -0.001 ± 0.010 | 0.018 ± 0.013 |
+| Same, shots and assists faster than the rest | -0.009 ± 0.011 | 0.009 ± 0.014 |
+| Players under 22 improve at their own rate | -0.002 ± 0.004 | -0.000 ± 0.001 |
+| Best, second and worst player on the floor count differently | -0.044 ± 0.032 | 0.012 ± 0.026 |
+
+- **Speed fits DARKO's job better than ours.** DARKO forecasts the next game. `stats` tries both: for the next week, a rising stat tends to keep rising (11 of 13 stats), and speed and acceleration lift what we can explain from 48.9% to 49.4%. By the next season, 10 of 13 partly fall back, and acceleration adds nothing. This look came after the results and decided nothing.
+- **The test can see speed when it's there.** With a made-up effect of half a point per 100 planted in the scoring, speed gained 0.35 ± 0.08 (seasons) and 0.29 ± 0.05 (months).
+- **It's weaker for trees.** They missed a planted rule worth 1.5 points for players under 25 whose assists rose, and found it at 3. We have about 500 players a season to learn from, so a small real pattern could still be hidden.
+- **Our range of settings isn't to blame.** The strongest pull on speed and the fewest trees were often chosen. Going further, after the fact, only moved the results toward zero (between -0.050 and 0.013).
+- **Dropped before testing:** time off, since players back after a season or more away miss by -0.20 ± 0.28, so we don't sell them short as DARKO once did with Kevin Durant; and one overall trend per player, which could take 0.001 off a miss of 3.45 at most.
+- **Already here:** pulling small samples to the average, box scores first and on-court results later, starting points from draft slot, age and height. **Tried before:** a memory for each stat (stage 6), movers (4), lopsided games (14), recent weeks (10).
+- The planted effects and the wider settings were one-off checks, and their scripts aren't kept.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash
