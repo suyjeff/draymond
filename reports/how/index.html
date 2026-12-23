@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How DRAYMOND works</title>
+<meta name="claude:search" content="A plain-words explainer of how an NBA player impact model is built. A flow diagram runs from possessions to a next-season forecast, four players can be followed through each step as a waterfall chart, and short sections cover the pieces, the test results and the limits. Basketball-court maple, blue and orange.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1510);--ink:light-dark(#1d1712,#f6ecdd);--dim:light-dark(#5e5348,#bfae98);--floor:light-dark(#f0cf9a,#2b2017);--line:light-dark(#d9cdbd,#4a3b2d);--star:light-dark(#1f47c4,#6484f2);--anchor:light-dark(#b93a08,#e8672a);--grey:light-dark(#b3a696,#6d5d4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+section,header{padding:clamp(32px,4.5vw,60px) max(5vw,16px)}section>*,header>*{max-width:1160px;margin-inline:auto}
+header{background:var(--floor)}section+section{padding-top:0}
+h1,h2,h3,.flow b{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:24px}
+section>h2,header>h1{display:block}p{margin:12px 0}section>p,header>p{padding-right:max(0px,calc(min(100%,1160px) - 68ch))}
+small{display:block;font-size:14px;line-height:1.35;color:var(--dim)}strong{font-weight:600}a{color:var(--star)}
+.flow{display:grid;grid-template-columns:1fr 1.35fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:6px;margin-top:28px;min-height:330px}
+.flow div{--c:22px;padding:22px 34px 22px 40px;color:#fff;display:flex;flex-direction:column;justify-content:center;font-size:16px;line-height:1.4;clip-path:polygon(0 0,calc(100% - var(--c)) 0,100% 50%,calc(100% - var(--c)) 100%,0 100%)}
+.flow b{font-size:30px;margin-bottom:6px}.flow .poss,.flow .rate,.flow .next{grid-row:1/3}.poss{background:#5b3d1e;grid-column:1;padding-left:26px!important}.stats{background:#1f47c4;grid-column:2;grid-row:1}.team{background:#b93a08;grid-column:2;grid-row:2}.rate{background:#3d2c1c;grid-column:3}.next{background:#1d1712;grid-column:4;clip-path:none!important}
+fieldset{border:0;padding:0;margin-top:22px;display:flex;flex-wrap:wrap;gap:8px}legend{position:absolute;clip-path:inset(50%)}input{position:absolute;opacity:0}
+label{display:flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid var(--line);border-radius:22px;font-weight:500;cursor:pointer}input:checked+label{background:var(--ink);border-color:var(--ink);color:var(--bg)}input:focus-visible+label{outline:3px solid var(--star);outline-offset:2px}
+.panel{display:none}fieldset:has(#jokic:checked)~#jokic-panel,fieldset:has(#green:checked)~#green-panel,fieldset:has(#curry:checked)~#curry-panel,fieldset:has(#wemby:checked)~#wemby-panel{display:block}
+.fall{margin-top:16px}.fall>div{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.fall span{font-weight:500;line-height:1.3}.fall small{font-weight:400}
+.w{position:relative;height:36px;margin-right:52px;border-left:1px solid var(--dim)}.w i{position:absolute;top:4px;height:28px;border-radius:2px}.w b{position:absolute;top:4px;line-height:28px;padding-left:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.up{background:var(--star)}.dn{background:var(--anchor)}.fin{background:var(--ink)}.gr{background:var(--grey)}.sum b{font-size:20px}
+.steps{margin-top:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 56px}.steps p{margin:8px 0 0}.steps>div{border-top:1px solid var(--line);padding-top:16px}.wide{grid-column:1/-1}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 56px;margin-top:16px}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 48px;gap:12px;align-items:center;padding:4px 0;font-size:16px;line-height:1.3}.bar i{display:block;height:22px;border-radius:2px}.bar b{font-weight:600;font-variant-numeric:tabular-nums}
+.score{margin-top:20px}.score .bar{padding:6px 0}.score .bar i{height:30px}ul{padding-left:20px;margin-top:14px}li{margin:8px 0;padding-right:max(0px,calc(100% - 68ch))}
+@media(max-width:800px){.flow{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;min-height:0}.flow div{--c:14px;padding:18px 16px 28px!important;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--c)),50% 100%,0 calc(100% - var(--c)))}.flow .poss,.flow .rate,.flow .next{grid-column:1/-1;grid-row:auto}.flow .stats,.flow .team{grid-row:auto;grid-column:auto}.flow .next{padding-bottom:18px!important}.flow b{font-size:26px}
+.fall>div{grid-template-columns:minmax(0,1fr);gap:4px}.steps,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:118px minmax(0,1fr) 44px}}
+</style></head><body>
+<header><h1>How DRAYMOND makes a forecast</h1>
+<p>It predicts how many points per 100 possessions a player will add next season, compared with an average player. It looks at him in two ways, then combines them.</p>
+<div class="flow">
+<div class="poss"><b>Possessions</b>3.3 million since 2012-13, each with its ten players and the points scored</div>
+<div class="stats"><b>His stats</b>What he does himself, and how opponents do against him</div>
+<div class="team"><b>His team’s results</b>How the scoring changes when he’s on the floor, given the other nine</div>
+<div class="rate"><b>Rating</b>Starts from his stats. His team’s results then move it up or down</div>
+<div class="next"><b>Forecast</b>Trimmed for what won’t last, and adjusted for his age</div>
+</div></header>
+<section><h2>Follow a player through it</h2>
+<p>These are the real steps behind each 2025-26 forecast, made only from seasons before it. Pick a player.</p>
+<fieldset><legend>Player</legend><input type="radio" name="who" id="jokic" checked><label for="jokic">Nikola Jokić</label><input type="radio" name="who" id="green"><label for="green">Draymond Green</label><input type="radio" name="who" id="curry"><label for="curry">Stephen Curry</label><input type="radio" name="who" id="wemby"><label for="wemby">Victor Wembanyama</label></fieldset>
+<div class="panel" id="jokic-panel"><div class="fall">
+<div><span>What his stats say<small>Box score, plus how opponents do against him</small></span><div class="w"><i class="up" style="left:0.0%;width:80.6%"></i><b style="left:80.6%">+10.2</b></div></div>
+<div><span>What his stats miss<small>His team does better with him than the stats explain</small></span><div class="w"><i class="up" style="left:80.6%;width:15.2%"></i><b style="left:95.8%">+1.9</b></div></div>
+<div><span>What won’t carry over<small>About 86% of a rating lasts on offense, 75% on defense</small></span><div class="w"><i class="dn" style="left:79.0%;width:16.7%"></i><b style="left:95.8%">−2.1</b></div></div>
+<div><span>Getting older<small>Next to how the average player changes</small></span><div class="w"><i class="dn" style="left:77.6%;width:1.4%"></i><b style="left:79.0%">−0.2</b></div></div>
+<div class="sum"><span>Forecast<small>Points per 100 possessions</small></span><div class="w"><i class="fin" style="left:0;width:77.6%"></i><b style="left:77.6%">+9.8</b></div></div>
+</div><p>+7.1 on offense, +2.7 on defense. 1st of 275 regulars. <strong>How it turned out:</strong> with him on the floor, his team did 3.3 points better than forecast.</p></div>
+<div class="panel" id="green-panel"><div class="fall">
+<div><span>What his stats say<small>Box score, plus how opponents do against him</small></span><div class="w"><i class="up" style="left:0.0%;width:15.4%"></i><b style="left:15.4%">+1.9</b></div></div>
+<div><span>What his stats miss<small>His team does better with him than the stats explain</small></span><div class="w"><i class="up" style="left:15.4%;width:14.8%"></i><b style="left:30.2%">+1.9</b></div></div>
+<div><span>What won’t carry over<small>About 86% of a rating lasts on offense, 75% on defense</small></span><div class="w"><i class="dn" style="left:21.0%;width:9.3%"></i><b style="left:30.2%">−1.2</b></div></div>
+<div><span>Getting older<small>Next to how the average player changes</small></span><div class="w"><i class="dn" style="left:14.8%;width:6.1%"></i><b style="left:21.0%">−0.8</b></div></div>
+<div class="sum"><span>Forecast<small>Points per 100 possessions</small></span><div class="w"><i class="fin" style="left:0;width:14.8%"></i><b style="left:14.8%">+1.9</b></div></div>
+</div><p>−2.3 on offense, +4.2 on defense. 62nd of 275 regulars, but 3rd on defense. <strong>How it turned out:</strong> with him on the floor, his team did 6.7 points worse than forecast.</p></div>
+<div class="panel" id="curry-panel"><div class="fall">
+<div><span>What his stats say<small>Box score, plus how opponents do against him</small></span><div class="w"><i class="up" style="left:0.0%;width:27.4%"></i><b style="left:27.4%">+3.5</b></div></div>
+<div><span>What his stats miss<small>His team does better with him than the stats explain</small></span><div class="w"><i class="up" style="left:27.4%;width:6.5%"></i><b style="left:33.9%">+0.8</b></div></div>
+<div><span>What won’t carry over<small>About 86% of a rating lasts on offense, 75% on defense</small></span><div class="w"><i class="dn" style="left:31.0%;width:2.9%"></i><b style="left:33.9%">−0.4</b></div></div>
+<div><span>Getting older<small>Next to how the average player changes</small></span><div class="w"><i class="dn" style="left:22.9%;width:8.0%"></i><b style="left:31.0%">−1.0</b></div></div>
+<div class="sum"><span>Forecast<small>Points per 100 possessions</small></span><div class="w"><i class="fin" style="left:0;width:22.9%"></i><b style="left:22.9%">+2.9</b></div></div>
+</div><p>+4.6 on offense, −1.7 on defense. 26th of 275 regulars. <strong>How it turned out:</strong> with him on the floor, his team did 2.6 points worse than forecast.</p></div>
+<div class="panel" id="wemby-panel"><div class="fall">
+<div><span>What his stats say<small>Box score, plus how opponents do against him</small></span><div class="w"><i class="up" style="left:0.0%;width:62.6%"></i><b style="left:62.6%">+7.9</b></div></div>
+<div><span>What his stats miss<small>His team does better with him than the stats explain</small></span><div class="w"><i class="up" style="left:62.6%;width:2.5%"></i><b style="left:65.1%">+0.3</b></div></div>
+<div><span>What won’t carry over<small>About 86% of a rating lasts on offense, 75% on defense</small></span><div class="w"><i class="dn" style="left:49.5%;width:15.6%"></i><b style="left:65.1%">−2.0</b></div></div>
+<div><span>Getting older<small>Next to how the average player changes</small></span><div class="w"><i class="up" style="left:49.5%;width:1.4%"></i><b style="left:51.0%">+0.2</b></div></div>
+<div class="sum"><span>Forecast<small>Points per 100 possessions</small></span><div class="w"><i class="fin" style="left:0;width:51.0%"></i><b style="left:51.0%">+6.4</b></div></div>
+</div><p>+1.2 on offense, +5.2 on defense. 4th of 275 regulars, and 1st on defense. <strong>How it turned out:</strong> with him on the floor, his team did 13.9 points better than forecast.</p></div>
+<p><small>Offense and defense are worked out separately and added together here. Steps are rounded, so they can be off by 0.1. “How it turned out” is per 100 possessions and includes his teammates’ surprises, not just his own.</small></p></section>
+<section><h2>What happens at each step</h2>
+<div class="steps">
+<div><h3>Clean up the possessions</h3><p>Garbage time and end-of-quarter heaves are skipped. Threes and free throws are moved toward what those shooters usually make, because a hot or cold night isn’t the defender’s doing.</p></div>
+<div><h3>Turn stats into points</h3><p>It uses 13 box score stats, what opponents do while he’s on the floor, and who he guards. It learns what each one is worth by using half of a season’s games to explain the other half.</p></div>
+<div><h3>Let his team’s results correct the stats</h3><p>It compares every lineup at once, so playing with great teammates doesn’t count as his own work. The more he plays, the further this can move him from his stats. This is where a player like Green gains ground.</p></div>
+<div><h3>Look ahead a year</h3><p>Past seasons show how much of a rating usually lasts and how players change with age. Offense slips by about 0.1 a year after 27, and defense by less.</p></div>
+<div class="wide"><h3>Older seasons count for less</h3><p>Stats change quickly, so old ones fade fast. Team results are noisy, so the model holds on to them longer.</p>
+<div class="two"><div><small>How much his stats count</small><div class="bar"><span>Last season</span><div><i class="up" style="width:100%"></i></div><b>100%</b></div><div class="bar"><span>The one before</span><div><i class="up" style="width:20%"></i></div><b>20%</b></div><div class="bar"><span>The one before that</span><div><i class="up" style="width:4%"></i></div><b>4%</b></div></div><div><small>How much his team’s results count</small><div class="bar"><span>Last season</span><div><i class="dn" style="width:100%"></i></div><b>100%</b></div><div class="bar"><span>The one before</span><div><i class="dn" style="width:80%"></i></div><b>80%</b></div><div class="bar"><span>The one before that</span><div><i class="dn" style="width:64%"></i></div><b>64%</b></div></div></div></div>
+</div>
+<p style="margin-top:28px">The weights are learned from the whole league, using earlier seasons only. No player gets his own rule, Green included.</p></section>
+<section><h2>How well does it do?</h2>
+<p>For regulars, it came closer than both rivals on three seasons kept aside for testing, 2023-24 to 2025-26. These bars show the typical miss in points per 100 possessions, so shorter is better.</p>
+<div class="score"><div class="bar"><span>This model</span><div><i class="up" style="width:93.4%"></i></div><b>4.10</b></div><div class="bar"><span>Standard blend</span><div><i class="gr" style="width:98.9%"></i></div><b>4.34</b></div><div class="bar"><span>DARKO</span><div><i class="gr" style="width:100.0%"></i></div><b>4.39</b></div></div>
+<p><small>The standard blend mixes a box score rating with team results, without this model’s extras. DARKO is a leading public model, scored here on its opening-night ratings, though it’s built to update daily. Luck is a large part of every miss.</small></p>
+<ul><li><strong>On whole games, it’s a tie with DARKO.</strong> The gap is too small to call.</li>
+<li><strong>Its ranges are too narrow.</strong> Each forecast comes with a range that should hold 80% of the time. It held 74% of the time, just under the 75% I’d set as a pass.</li>
+<li><strong>Rookies all start the same.</strong> It only knows NBA seasons, so every newcomer gets one below-average forecast.</li>
+<li><strong>It can’t see gravity directly.</strong> Two stand-ins built from play-by-play didn’t help, so they’re out.</li></ul>
+<p>The <a href="https://claude.ai/artifact/9jbkLRP9GRHocDVbJtVEGP">build board</a> has the tests from building it, and the <a href="https://claude.ai/artifact/Ushy6uvkuANEshVQzXETPT">explainer</a> covers this kind of model in general.</p></section>
+</body></html>

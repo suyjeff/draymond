@@ -7,6 +7,7 @@ An NBA player impact model that forecasts next season, and aims to handle outlie
 - Plan and decisions: https://claude.ai/artifact/EazmatKPC4euKsaTDDA8iM
 - Explainer: https://claude.ai/artifact/Ushy6uvkuANEshVQzXETPT
 - Build board: https://claude.ai/artifact/9jbkLRP9GRHocDVbJtVEGP
+- How it works, in plain words: https://claude.ai/artifact/MhKEcgHxFZgtRG8pR4wpeq (`reports/how/index.html`, numbers copied in by hand)
 
 ## Stage 1: possessions
 
