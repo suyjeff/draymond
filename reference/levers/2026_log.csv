@@ -55,3 +55,17 @@ games,lever,span,group,n,before,after,gain,give or take
 434,own carry-over,since 2015-16,beat box score,239,3.8271,3.8214,0.0057,0.0173
 434,own carry-over,since 2015-16,trailed box score,229,4.1682,4.1441,0.0242,0.0176
 434,own carry-over,since 2015-16,outliers,468,3.9942,3.9793,0.0149,0.013
+434,starting points,this season,game margin,434,14.7357,14.6864,0.0493,0.0716
+434,starting points,this season,all regulars,200,4.9332,4.8531,0.0801,0.0681
+434,starting points,this season,stayed,142,4.9005,4.8038,0.0967,0.067
+434,starting points,this season,moved,43,5.2254,5.2414,-0.016,0.0705
+434,starting points,this season,beat box score,20,4.9889,4.933,0.0559,0.0849
+434,starting points,this season,trailed box score,20,6.4038,6.4436,-0.0398,0.1246
+434,starting points,this season,outliers,40,5.7244,5.7215,0.0029,0.0768
+434,starting points,since 2015-16,game margin,13640,13.8367,13.7767,0.06,0.0173
+434,starting points,since 2015-16,all regulars,2346,3.8446,3.7706,0.074,0.02
+434,starting points,since 2015-16,stayed,1537,3.8604,3.7684,0.092,0.0234
+434,starting points,since 2015-16,moved,496,3.9216,3.8841,0.0374,0.0227
+434,starting points,since 2015-16,beat box score,239,3.8271,3.7735,0.0536,0.0215
+434,starting points,since 2015-16,trailed box score,229,4.1682,4.0751,0.0932,0.0492
+434,starting points,since 2015-16,outliers,468,3.9942,3.9209,0.0733,0.0281

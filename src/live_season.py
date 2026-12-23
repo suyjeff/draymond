@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from fetch import BOX, POSS, RAW, get
+from fetch import BIO, BOX, POSS, RAW, ROSTER, get
 from flags import mark
 from ratings import DEF, OFF
 
@@ -22,7 +22,7 @@ GAMES = 1230                    # in a full regular season
 def fetch(y=settings.TRACKED):
     """Replace the saved copy with today's. It is kept apart from the files gravity.py learned from."""
     folder = RAW / str(y) / "live"
-    for url, name in ((POSS, "possessions.parquet"), (BOX, "box.csv")):
+    for url, name in ((POSS, "possessions.parquet"), (BOX, "box.csv"), (BIO, "bio.parquet"), (ROSTER, "roster.csv")):
         new = folder / f"new_{name}"
         new.unlink(missing_ok=True)
         get(url.format(y1=y + 1), new)

@@ -194,6 +194,8 @@ The main result is the three exam seasons. A positive gain means our miss was sm
 - **The average of the two is about as good as ours or better.** On the exam seasons it can't be told apart from ours. Over all ten it is better on game margins, by 0.044 ± 0.024.
 - Taking DARKO's points at face value, rather than learning what they are worth, changes little.
 
+The table shows the model as it was frozen for the final exam. With the starting points of stage 7, the gains on the exam seasons are 0.158 ± 0.089 on game margins and 0.382 ± 0.153 on regulars. That isn't as clean a test, because stage 7 was allowed to fail on those seasons.
+
 This isn't a verdict on DARKO. It is built to update after every game, and we only score its number from before the season. Its past ratings also come from today's version, which may have been tuned on some of these seasons. That would help it here.
 
 ## Stage 6: position, role, tracking data and fading
@@ -219,6 +221,31 @@ Three more ideas, tested on top of the stage 3 model and dropped. The rule, set 
 - Our source's 2015-16 hustle file is a copy of 2016-17's (485 of 485 players match 2016-17, 386 match 2015-16), so hustle stats start in 2016-17.
 - `src/fades.py` finds that steals, blocks, rebounds and shooting accuracy stay useful for longer than shots tried. That is broadly the order of [DARKO's half-lives](https://www.darko.app/about), except that turnovers fade faster here. The rates tested are in `src/settings.py`: ours, rounded into five groups. The model still fades every stat at one rate.
 
+## Stage 7: starting points for newcomers
+
+```bash
+.venv/bin/python src/newcomers.py       # both steps, then DARKO's starting numbers for comparison (under a minute)
+```
+
+Everyone who had never played used to get the same forecast. Now a newcomer starts from his draft slot, age and height, the three facts [DARKO starts from](https://www.darko.app/about). What each is worth is learned from earlier seasons' newcomers. The starting point then fades as he plays: after 500 possessions, half of it is left. **Both steps are in the model.**
+
+The rule, set beforehand: the group a step is meant for has to gain more than its margin of error with regulars and game margins no worse, and none of the three may get worse on the exam seasons.
+
+| Gain | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| Step 1, facts: newcomers | 0.139 ± 0.087 | 0.386 ± 0.137 |
+| Step 1: regulars | 0.032 ± 0.014 | 0.025 ± 0.041 |
+| Step 1: game margins | 0.021 ± 0.013 | 0.041 ± 0.031 |
+| Step 2, fading: barely known players | 0.069 ± 0.043 | 0.128 ± 0.152 |
+| Step 2: regulars | 0.033 ± 0.011 | 0.068 ± 0.034 |
+| Step 2: game margins | 0.023 ± 0.010 | 0.058 ± 0.028 |
+
+- **Height matters most, and on defense.** 3.5 inches are worth about 1.1 points per 100 there and nothing on offense. The first pick is worth about 1.8 more than an undrafted player of the same age and height, and two years of age about 0.8.
+- **Step 2 fixes a flaw.** A player with a handful of possessions used to count as nearly average the next season, better than someone who had never played.
+- 500 possessions was the smallest value tried. Smaller ones weren't tried, because the exam seasons had been seen by then.
+- **DARKO's own starting numbers** in place of ours gained -0.003 ± 0.023 on newcomers in the first span and 0.131 ± 0.084 in the second. They are for comparison only: the files start in 2015-16, so there was less to learn from, and they come from today's DARKO.
+- The size of the draft effect moved around from year to year as seasons were added. College stats aren't used.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash
@@ -231,6 +258,7 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 - **When to use one.** The reading that counts is at the end of the regular season. A lever earns its place if regulars gain this season with outliers and games no worse, and regulars' gain since 2015-16 is larger than its margin of error. The full rule is in `src/settings.py`. To switch one on, add its name to `SWITCHED_ON` there.
 - **First reading, 434 games:** tracking data 0.040 ± 0.029 on regulars, own fading rates -0.026 ± 0.041, own carry-over -0.027 ± 0.019, position and role -0.055 ± 0.044.
 - **Where this season's games come from.** Our play-by-play source posts a season once it's over, so `src/live_season.py` uses [sportsdataverse's possessions](https://github.com/sportsdataverse/sportsdataverse-data), updated daily. On 2025-26, which both have, the scores match the official box score in every game and regulars' net ratings correlate 0.996 with ours.
+- **Starting points joined later.** The levers are followed against the model as it was before stage 7, so that version is on the scoreboard too, to see whether it holds up. Its forecast was saved after 434 games had been scored for the others. What the three facts are worth is saved with it, so a rookie who debuts later gets his forecast from the same numbers. First reading: 0.080 ± 0.068 on regulars and 0.082 ± 0.292 on this season's 23 newcomers with real minutes, which is too few to say anything yet.
 - The gravity guess isn't a lever. It learned from this season's tracked gravity, so this season can't test it.
 - Seven players from last season had no birthdate in the rosters we use, so they count as 27 in every version.
 - If `data/` is ever made again, run `src/levers.py --freeze` to rebuild how each version did in past seasons. It leaves the saved forecasts alone and stops if it can't reproduce them.
@@ -243,6 +271,6 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 - 2019-20 is missing three games that have box scores but no log.
 - About 20 games are off on score or minutes, and roughly 1 in 13 has a plus-minus that is off, usually by 1 to 3 points.
 
-Data: [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) for play-by-play and matchups, [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) for box scores and rosters.
+Data: [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) for play-by-play and matchups, [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) for box scores, rosters, draft slots and heights.
 
 <!-- Unofficially: Dirty Regression Accounting for Yelling, Moving screens, Officials, Nut shots and Defense. -->

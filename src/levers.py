@@ -1,7 +1,8 @@
 """Follow the switched-off ideas through the season being played.
 
     python src/levers.py --freeze     once, before the first score: save every version's forecast, and how each did before.
-                                      Later it only rebuilds how each did before, for when data/ was made again
+                                      Later it only rebuilds how each did before, for when data/ was made again, and
+                                      adds a version that isn't saved yet
     python src/levers.py              fetch the latest games and score every version on them
     python src/levers.py Green Curry  the same, then those players under every version
 
@@ -14,31 +15,47 @@ import numpy as np
 import pandas as pd
 
 import live_season
+import newcomers
 import settings
 from darko import players as groups_before
-from forecast import rate, teams, with_teams
+from fetch import RAW
+from forecast import rate, spread, teams, with_teams
 from model import History, summarize
-from players import current, grid, shares
+from players import grid, shares
 from ratings import ROOT, box_weights, lineup_sums
 from stage3 import NEXT, Climb, compare, summary
+from stage4 import saved_options, stage3_model
 from stage6 import STEPS
 
 T, MAIN = settings.TRACKED, "the model"
 SAVED, OUT = ROOT / "reference" / "levers", ROOT / "data" / "forecast"
-FORECASTS, KNOWN, LOG = SAVED / f"{T}_forecasts.csv", SAVED / f"{T}_players.csv", SAVED / f"{T}_log.csv"
+FORECASTS, KNOWN, WORTH, LOG = (SAVED / f"{T}_{f}.csv" for f in ("forecasts", "players", "newcomers", "log"))
 
 
 # ---- once, before the season is scored ----
 
 def values(H, opt, coef):
-    """What each player adds on offense and takes away on defense. Player 0 is anyone who has never played before."""
+    """What each player adds on offense and takes away on defense. Player 0 is anyone who has never played before. With
+    starting points he is a typical undrafted one, and debut() works out the others."""
     off, dfn = shares(H, T, opt, coef, np.arange(H.n))
     return pd.DataFrame({"player": np.r_[0, H.players], "off": np.r_[coef[3], off], "def": np.r_[coef[6], dfn], "home": coef[0]})
 
 
-def check(new):
+def worth(H, opt, coef):
+    """What a newcomer's draft slot, age and height are worth on each end."""
+    at, wide = 1, len(newcomers.FACTS) + bool(opt.unsure)               # newcomers have 0 in the extra column
+    for a, b, _ in H.about(T, opt, np.arange(1))[:2 + opt.split]:       # the starting points come after these blocks
+        at += a.shape[1] + b.shape[1]
+    return pd.DataFrame([coef[k:k + len(newcomers.FACTS)] for k in (at, at + wide)], index=["off", "def"], columns=newcomers.FACTS)
+
+
+def check(new, worths=None):
     """A saved forecast is never remade. Making it again has to give the same numbers, or the past misses don't fit it."""
     old = pd.read_csv(FORECASTS)
+    if settings.JOINED not in set(old.version):                         # it joined later, so there may be nothing to compare yet
+        new = new[new.version != settings.JOINED]
+    elif not np.allclose(pd.read_csv(WORTH, index_col=0), worths, atol=1e-3):
+        new = new[:0]
     same = old.version.tolist() == new.version.tolist() and old.player.tolist() == new.player.tolist()
     if not same or not np.allclose(old[["off", "def", "home"]], new[["off", "def", "home"]], atol=1e-3):
         raise SystemExit("These settings or data give another forecast than the one saved, and a saved forecast is never remade. Nothing was changed.")
@@ -46,16 +63,16 @@ def check(new):
 
 def freeze():
     H = History(range(settings.TUNE[0], T))
-    climb = Climb(H, current())
+    climb = Climb(H, stage3_model())                                     # the model when the season's first forecasts were saved
     pick, games, people, saved = {MAIN: climb.pick}, [], [], []
     for name, change in settings.LEVERS.items():
-        if name in settings.SWITCHED_ON:
-            continue
         # for the seasons used while building, a lever's setting comes from earlier seasons, as in stage 6
         climb.step(name, next((g for g in STEPS.values() if g.keys() == change.keys() and len(next(iter(g.values()))) > 1), {k: [v] for k, v in change.items()}), lambda table: False, forced=True)
         pick[name] = climb.last
         assert climb.last[NEXT] == replace(climb.pick[NEXT], **change), f"{name}: settings.py has another setting than the one chosen"
-    for name, p in pick.items():
+    pick[settings.JOINED] = saved_options("stage7")
+    climb.run((o, y) for y, o in pick[settings.JOINED].items())
+    for name, p in pick.items():                                         # the one with starting points comes last
         late = H.backtest(p[NEXT], [*settings.EXAM, T], final=True)
         early, last = summary(H, climb.runs, p), [H.summarize(y, late[y]["miss"]) for y in settings.EXAM]
         G, P = (pd.concat([early[i], *(x[i] for x in last)]) for i in (0, 1))
@@ -63,12 +80,17 @@ def freeze():
         games.append(G.assign(version=name))
         people.append(P.drop(columns="team").assign(version=name))
         saved.append(values(H, p[NEXT], late[T]["coef"]).assign(version=name))
-    saved = pd.concat(saved, ignore_index=True)[["version", "player", "off", "def", "home"]]
+    saved, worths = pd.concat(saved, ignore_index=True)[["version", "player", "off", "def", "home"]], worth(H, p[NEXT], late[T]["coef"])
     if FORECASTS.exists():
-        check(saved)
+        check(saved, worths)
     pd.concat(games).to_parquet(OUT / "lever_games.parquet")
     pd.concat(people).to_parquet(OUT / "lever_players.parquet")
     if FORECASTS.exists():
+        old = pd.read_csv(FORECASTS)
+        if settings.JOINED not in set(old.version):
+            worths.to_csv(WORTH, float_format="%.6f")
+            pd.concat([old, saved[saved.version == settings.JOINED]]).to_csv(FORECASTS, index=False, float_format="%.6f")
+            print(f"\nadded: {settings.JOINED}")
         print("\nThe saved forecasts still hold. How each version did before is rebuilt.")
         return
     # who counts as an outlier: how far the stage 2 blend and box score disagreed about last season, as in forecast.py
@@ -76,11 +98,21 @@ def freeze():
     gap = sum(rate(prev, "blend", W)) - sum(rate(prev, "box", W))
     SAVED.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"player": prev.players, "prev_poss": prev.poss, "gap": gap}).to_csv(KNOWN, index=False, float_format="%.4f")
+    worths.to_csv(WORTH, float_format="%.6f")
     saved.to_csv(FORECASTS, index=False, float_format="%.6f")
     print(f"\nsaved {len(pick)} versions of the {T}-{T - 1999} forecast in {SAVED.relative_to(ROOT)}. Commit them before scoring.")
 
 
 # ---- any time ----
+
+def debut(saved, folder, earlier=range(settings.TUNE[0], T)):
+    """Add everyone who has played his first game this season, from the saved worth of his draft slot, age and height."""
+    v, w = saved[saved.version == settings.JOINED].set_index("player"), pd.read_csv(WORTH, index_col=0)
+    F = newcomers.debuts(T, folder, earlier)
+    F = F[~F.index.isin(v.index)]
+    rows = {c: v[c][0] + F[newcomers.FACTS] @ w.loc[c, newcomers.FACTS] for c in ("off", "def")}
+    return pd.concat([saved, pd.DataFrame({"version": settings.JOINED, "player": F.index, "home": v.home[0], **{c: x.to_numpy() for c, x in rows.items()}})], ignore_index=True)
+
 
 def misses(s, v):
     """Points minus what one version expected, for every possession, up to a constant."""
@@ -122,6 +154,14 @@ def score(s, games, base, saved):
     return {n: (compare(now[MAIN], now[n], base), compare(ever[MAIN], ever[n], both)) for n in now if n != MAIN}
 
 
+def first_years(s, base, saved, name):
+    """The same comparison for this season's newcomers: nobody in the model's saved forecast."""
+    old, new = (summarize(s, T, misses(s, saved[saved.version == v]))[1] for v in (MAIN, name))
+    t = base.merge(old, on=["season", "player"]).merge(new, on=["season", "player"], suffixes=("_old", "_new"))
+    t = t[(t.poss >= settings.NEWCOMER) & ~t.player.isin(saved[saved.version == MAIN].player)]
+    return len(t), *spread(t, "miss_new", "miss_old", ["team"], t.poss, reps=1000)
+
+
 def ratings(saved, known, played):
     """Every version's forecast per player, compared with an average player, for those who were regulars last season."""
     t = saved[saved.player.isin(played)].merge(known[known.prev_poss >= settings.REGULAR], on="player")
@@ -156,9 +196,14 @@ if __name__ == "__main__":
     live_season.fetch()
     s, games, who, names, dropped = live_season.season()
     saved, known, over = pd.read_csv(FORECASTS), pd.read_csv(KNOWN), len(games) + len(dropped) >= live_season.GAMES
+    if settings.JOINED in set(saved.version):
+        saved = debut(saved, RAW / str(T) / "live")
     tables = score(s, games, lineup(s, games, who, known), saved)
+    joined = first_years(s, lineup(s, games, who, known), saved, settings.JOINED) if settings.JOINED in tables else None
     moved = ratings(saved, known, s.players)
     show(tables, moved, names, len(games), over)
+    if joined:
+        print("\n{} is in the model already. On this season's {} newcomers with real minutes: {:+.3f} ± {:.3f}".format(settings.JOINED.capitalize(), *joined))
     if dropped:
         print(f"Left out because their data is incomplete: {dropped}")
     log = pd.concat([t.assign(lever=k, span=span, games=len(games)) for k, two in tables.items() for span, t in zip(("this season", "since 2015-16"), two)])

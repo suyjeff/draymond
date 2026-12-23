@@ -17,31 +17,28 @@ import settings
 from exam import OUT, ranges
 from fetch import RAW
 from model import History
-from stage4 import stage3_model
+from ratings import ROOT
+from stage4 import saved_options
 
 
 def shares(H, T, opt, coef, i=None):
     """What each player's forecast adds to a possession on offense and takes away on defense, before centering. `i` is
     whom to forecast, by place in H.players. Without it, everyone who played in season T."""
-    box, edge, known = H.parts(T - 1, opt)
-    i = H.stat[T]["where"] if i is None else i
-    new, age = ~known[i], H.age(T)[i]
-    cols = np.c_[new, np.where(new, 0, np.maximum(27 - age, 0)), np.where(new, 0, np.maximum(age - 27, 0))]
-    rating, edge = (np.where(known[:, None], x, 0)[i] for x in (box + edge, edge))
-    off, dfn, k = coef[1] * rating[:, 0] + cols @ coef[3:6], coef[2] * rating[:, 1] + cols @ coef[6:9], 9
-    if opt.split:
-        off, dfn, k = off + coef[k] * edge[:, 0], dfn + coef[k + 1] * edge[:, 1], k + 2
-    if opt.tracking:
-        a, b = H._tracked(T - 1)
-        off, dfn, k = off + a[i] @ coef[k:k + a.shape[1]], dfn + b[i] @ coef[k + a.shape[1]:], len(coef)
-    assert k == len(coef), "a part of the forecast is missing here"
-    return off, dfn
+    total, at = [0.0, 0.0], 1                                            # the first number is the home edge
+    for off, dfn, _ in H.about(T, opt, i):
+        mid, end = at + off.shape[1], at + off.shape[1] + dfn.shape[1]
+        total, at = [total[0] + off @ coef[at:mid], total[1] + dfn @ coef[mid:end]], end
+    assert at == len(coef), "a part of the forecast is missing here"
+    return total
 
 
 def current():
-    """The model's settings for each season, with any lever that has been switched on."""
+    """The model as it stands: stage 3 plus the starting points of stage 7, and any lever that has been switched on."""
+    kept = ROOT / "data" / "forecast" / "stage7_options.parquet"
+    if not kept.exists():
+        raise SystemExit("Run src/newcomers.py first.")
     on = {k: v for name in settings.SWITCHED_ON for k, v in settings.LEVERS[name].items()}
-    return {T: replace(o, **on) for T, o in stage3_model().items()}
+    return {T: replace(o, **on) for T, o in saved_options("stage7").items()}
 
 
 def with_darko(t):

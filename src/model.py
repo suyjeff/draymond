@@ -22,6 +22,8 @@ shape    Lets each box-score stat be worth more or less by position and role. Se
 tracking Corrects the forecast with last season's player tracking and hustle stats. See tracking.py.
 fades    Gives every box-score stat its own fade, and fades how often he shoots apart from how well. The rates are in
          settings.py. DARKO (https://www.darko.app/about) also gives each stat its own. The rest still fades at `box_fade`.
+start    Gives a player we've never seen a starting point from his draft slot, age and height. `unsure` lets it fade as
+         he plays instead of vanishing after his first possession. See newcomers.py.
 movers   `movers` learns how much less (or more) carries over the more of last season a player spent on another team.
 
 Where the ideas come from. The details and settings here are our own, chosen by backtest.
@@ -42,6 +44,7 @@ from scipy.linalg import solve
 from scipy.linalg.lapack import dpotrf, dpotri, dpotrs
 
 import gravity
+import newcomers
 import positions
 import settings
 import tracking
@@ -66,6 +69,9 @@ class Options:
     split: bool = False
     movers: bool = False
     shape: float = 0.0                    # penalty on what position and role change; 0 leaves them out
+    start: float = 0.0                    # penalty on what a newcomer's draft slot, age and height are worth; 0 leaves them out
+    start_from: str = "facts"             # or "DARKO", its own starting numbers, for comparison
+    unsure: float = 0.0                   # possessions after which half of a starting point is left; 0 drops it at once
     fades: str = ""                       # "all" stats at their own rate, or the "other" seven, leaving shooting at box_fade
     tracking: float = 0.0                 # penalty on what tracking changes; 0 leaves it out
 
@@ -334,7 +340,7 @@ class History:
 
     def parts(self, asof, opt):
         """The same ratings in two parts: what the box score and other evidence say, and what they miss."""
-        return self._keep(("parts", asof, replace(opt, age=False, split=False, movers=False, tracking=0.0)), lambda: self._parts(asof, opt))
+        return self._keep(("parts", asof, replace(opt, age=False, split=False, movers=False, tracking=0.0, start=0.0, start_from="facts", unsure=0.0)), lambda: self._parts(asof, opt))
 
     def _parts(self, asof, opt):
         n, W = self.n, self.weights(asof, opt)
@@ -432,27 +438,74 @@ class History:
 
     # ---- forecasting the next season ----
 
-    def features(self, T, opt):
-        """One row per possession of season T, using only what was known before it."""
-        s, i = self.season[T], self.stat[T]["where"]
+    def about(self, T, opt, i=None):
+        """What we know about each player before season T, as blocks of columns: (offense, defense, pull toward 0). A
+        possession's forecast adds up five players' offense and subtracts five players' defense, each column with a worth of
+        its own. `i` is whom to describe, by place in self.players. Without it, everyone who played in season T."""
+        i = self.stat[T]["where"] if i is None else i
         box, edge, known = self.parts(T - 1, opt)
-        box, edge, new = np.where(known[:, None], box, 0)[i], np.where(known[:, None], edge, 0)[i], ~known[i]
-        cols = [box[:, 0] + edge[:, 0], box[:, 1] + edge[:, 1], new.astype(float)]
+        rating, edge, new = np.where(known[:, None], box + edge, 0)[i], np.where(known[:, None], edge, 0)[i], ~known[i]
+        cols = [new.astype(float)]
         if opt.age:
             a = self.age(T)[i]
             cols += [np.where(new, 0, np.maximum(27 - a, 0)), np.where(new, 0, np.maximum(a - 27, 0))]
-        a, b = lineup_sums(s, np.c_[tuple(cols)])
-        X = [s.home, a[:, 0], -b[:, 1], a[:, 2:], -b[:, 2:]]
+        out = [(rating[:, :1], rating[:, 1:], 0.0), (np.c_[tuple(cols)], np.c_[tuple(cols)], 0.0)]
         if opt.split:
-            X += [edge[s.o, 0].sum(1), -edge[s.d, 1].sum(1)]
+            out.append((edge[:, :1], edge[:, 1:], 0.0))
+        if opt.start:
+            out.append((*self._starts(T, opt, i, new), opt.start))
+        if opt.tracking:
+            off, dfn = self._keep(("tracked", T - 1), lambda: self._tracked(T - 1))
+            out.append((off[i], dfn[i], opt.tracking))
+        return out
+
+    def seen_before(self, T):
+        """Possessions each player has played before season T, in the seasons we have."""
+        n = np.zeros(self.n)
+        for t in self.years:
+            if t < T:
+                n[self.stat[t]["where"]] += self.season[t].poss
+        return n
+
+    def _starts(self, T, opt, i, new):
+        if opt.start_from == "DARKO":
+            d = np.where(new[:, None], self._keep(("darko", T), lambda: newcomers.darko(T, self.players))[i], np.nan)
+            if not np.isnan(d).all():
+                d = d - np.nanmean(d, axis=0)                            # the average newcomer has his own column already
+            d = np.nan_to_num(d)
+            return d[:, :1], d[:, 1:]
+        F = self._keep(("bio", T), lambda: self._bio(T))[i]
+        left = new.astype(float)                                         # how much of the starting point is left
+        if opt.unsure:
+            left = opt.unsure / (opt.unsure + self.seen_before(T)[i])
+            F = np.c_[F, ~new]                                           # newcomers have a column like this already
+        return F * left[:, None], F * left[:, None]
+
+    def _bio(self, T):
+        """The three facts about everyone, as known in season T."""
+        t = newcomers.first_listed({y: newcomers.table(y) for y in self.years if y <= T}, T).reindex(self.players)
+        exact = (np.datetime64(f"{T + 1}-02-01") - self.born) / np.timedelta64(1, "D") / 365.25
+        return newcomers.facts(t, exact)
+
+    def features(self, T, opt):
+        """(one row per possession of season T, using only what was known before it; the pull on each column)"""
+        s, blocks = self.season[T], self.about(T, opt)
+        a, b = lineup_sums(s, np.c_[tuple(x for block in blocks for x in block[:2])])
+        X, pull, at = [s.home], [0.0], 0
+        for off, dfn, hold in blocks:
+            mid, end = at + off.shape[1], at + off.shape[1] + dfn.shape[1]
+            X += [a[:, at:mid], -b[:, mid:end]]
+            pull += [hold] * (end - at)
+            at = end
         if opt.movers:
+            box, edge, known = self.parts(T - 1, opt)
+            i = self.stat[T]["where"]
+            box, edge = np.where(known[:, None], box, 0)[i], np.where(known[:, None], edge, 0)[i]
             off, dfn = self._keep(("away", T), lambda: self.away(T))
             for part in ((box, edge) if opt.split else (box + edge,)):
                 X += [(part[s.o, 0] * off).sum(1), -(part[s.d, 1] * dfn).sum(1)]
-        if opt.tracking:                                                 # always last: backtest() pulls these toward 0
-            off, dfn = self._keep(("tracked", T - 1), lambda: self._tracked(T - 1))
-            X += [off[i][s.o].sum(1), -dfn[i][s.d].sum(1)]
-        return np.c_[tuple(X)]
+                pull += [0.0, 0.0]
+        return np.c_[tuple(X)], np.array(pull)
 
     def _tracked(self, t):
         """Season t's tracking measures for everyone we know, 0 for players who weren't in it."""
@@ -470,17 +523,15 @@ class History:
         if set(targets) & set(settings.EXAM) and not final:
             raise SystemExit("That season is for the final exam.")
         first = self.years[0] + 1
-        parts, out, tracked = {}, {}, len(tracking.OFFENSE) + len(tracking.DEFENSE)
+        parts, out, pull = {}, {}, 0.0
         for T in range(first, max(targets) + 1):
             if T in targets and T > first:
                 A, c = sum(p[0] for p in parts.values()), sum(p[1] for p in parts.values())
-                if opt.tracking:
-                    A = A + np.diag(np.r_[np.zeros(len(A) - tracked), np.full(tracked, opt.tracking)])
-                coef = np.linalg.lstsq(A, c, rcond=None)[0]
+                coef = np.linalg.lstsq(A + np.diag(pull), c, rcond=None)[0]
             if T not in self.season:
                 out[T] = {"coef": coef}
                 break
-            X, y = self.features(T, opt), self.season[T].pts
+            (X, pull), y = self.features(T, opt), self.season[T].pts
             if T in targets and T > first:
                 miss = y - self.season[T - 1].pts.mean() - X @ coef
                 out[T] = {"miss": miss, "error": float(np.var(miss)), "coef": coef}

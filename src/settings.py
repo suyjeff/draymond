@@ -79,4 +79,23 @@ ACCURACY_PAD = {"two-point %": 100, "three-point %": 250, "free-throw %": 50}   
 # The gravity guess isn't one of them: it learned from this season's tracked gravity, so this season can't test it.
 # "own carry-over" lets what the stats miss carry into next season at its own rate, a lead noticed after stage 4.
 LEVERS = {"position and role": dict(shape=3e6), "tracking data": dict(tracking=1e7), "own fading rates": dict(fades="other"), "own carry-over": dict(split=True)}
+# The levers are followed against the model as it was before the season's first score. "starting points" (stage 7) is in
+# the model already. It joined the scoreboard later, after 434 games had been scored for the others, though nothing about
+# it was chosen on them. It is there to see whether it holds up.
+JOINED = "starting points"
 SWITCHED_ON = ()                # names from LEVERS to use in the model
+
+# Stage 7, starting points for newcomers (newcomers.py), written down before any result was seen. Until now everyone who
+# had never played got one and the same forecast. Tried in this order, each on top of what was kept before it:
+#   start   a newcomer's forecast may depend on his draft slot, age and height, the three facts DARKO starts from
+#           (https://www.darko.app/about). What each is worth is learned from the newcomers of earlier seasons.
+#   unsure  the starting point fades as a player plays instead of vanishing after his first possession. Until now a rookie
+#           with ten possessions counted as nearly average the next year, better than one with none.
+# Judged on newcomers with at least NEWCOMER possessions: the miss with them on the floor has to fall by more than its
+# margin of error over FORECAST, with regulars and game margins no worse, and the same three may not get worse on the
+# exam seasons. `unsure` is judged the same way on "barely known" players: some possessions before, but fewer than REGULAR.
+# DARKO's own starting numbers, put through the same steps, are shown for comparison only: they come from today's DARKO,
+# which may have been tuned on these seasons, and they have to be downloaded by hand.
+# Both passed on both sets of seasons and are in the model since 2026-12-22. `unsure` settled at the smallest value tried
+# (500); smaller ones weren't tried, because the exam seasons had been seen by then.
+NEWCOMER = 2000                 # about 500 minutes. Our choice, not tuned

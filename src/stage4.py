@@ -28,7 +28,12 @@ def passes(group):
 
 
 def stage3_model():
-    t = pd.read_parquet(ROOT / "data" / "forecast" / "stage3_options.parquet").set_index("season")
+    return saved_options("stage3")
+
+
+def saved_options(stage):
+    """{season: the settings kept at the end of a stage}"""
+    t = pd.read_parquet(ROOT / "data" / "forecast" / f"{stage}_options.parquet").set_index("season")
     return {T: Options(**{k: v.item() if hasattr(v, "item") else v for k, v in row.items()}) for T, row in t.to_dict("index").items()}
 
 
