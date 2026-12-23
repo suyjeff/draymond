@@ -38,3 +38,11 @@ TRACKED = 2026                  # the season with tracked gravity to learn from.
 # Everything else it prints is for information: single seasons, groups, each defensive idea taken out, and `split`, the
 # lead noticed after stage 4. None of it can change the model or the verdict.
 IN_RANGE = (.75, .85)
+
+# DARKO, scored on the same games and players as ours (darko.py). Written down before any score was seen:
+#   - Main result: the exam seasons, the only ones that had no say in building our model. 2016-17 on is shown too.
+#   - DARKO gets the same help as ours: what its points are worth, the home edge and players it has no rating for are
+#     learned from earlier seasons. Its ratings start in 2015-16 here, so 2016-17 is the first season it can be scored on.
+#   - Also shown, for information: DARKO's points taken at face value, and the plain average of the two forecasts.
+#   - One model beats the other in a group only if the gap is larger than its margin of error. Nothing here changes ours.
+DARKO = range(2015, 2026)

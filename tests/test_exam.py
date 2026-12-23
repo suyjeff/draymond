@@ -8,6 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+import darko
 import exam
 import players
 import settings
@@ -60,3 +61,34 @@ def test_players_forecasts_add_up_to_the_possession_forecast():
     want = s.pts - run["miss"]
     got = H.season[2014].pts.mean() + run["coef"][0] * s.home + off[s.o].sum(1) - dfn[s.d].sum(1)
     assert np.allclose(got, want)
+
+
+def test_terminal_table_lines_up():
+    lines = players.grid(pd.DataFrame({"season": [2024, 2025], "miss": [-2.84, 13.9]})).split("\n")
+    assert len({len(x) for x in lines}) == 1 and len(lines) == 7
+    assert players.grid(pd.DataFrame({"darko": [None, 1.5]}, dtype=float)).split("\n")[3] == "│       │"
+    assert lines[3] == "│   2024 │ -2.8 │" and lines[5] == "│   2025 │ 13.9 │"
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "raw" / "darko" / "2015.csv").exists(), reason="needs DARKO's files")
+def test_each_darko_file_is_the_season_it_says():
+    for y in settings.DARKO:
+        t = pd.read_csv(ROOT / "data" / "raw" / "darko" / f"{y}.csv", encoding="utf-8-sig")
+        dates = t["Market as of"][t["Market as of"].str.len() == 10]
+        assert dates.min() >= f"{y}-10" and dates.max() < f"{y + 1}" and t["NBA ID"].is_unique
+        assert (darko.ratings(y).eval("off + `def` - total").abs() < .11).all()
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "built" / "2016" / "plays.parquet").exists(), reason="needs the seasons built")
+def test_darko_is_scored_the_way_ours_is(monkeypatch):
+    """Our own ratings, sent through DARKO's path, have to come back with our own misses."""
+    monkeypatch.setattr(settings, "DARKO", range(2015, 2017))
+    H, opt = History(range(2012, 2017)), Options(.2, .8, True)
+    runs = H.backtest(opt, [2015, 2016])
+    ours = {}
+    for T, run in runs.items():
+        off, dfn = players.shares(H, T, opt, run["coef"])
+        ours[T] = pd.DataFrame({"off": off, "def": dfn, "total": off + dfn}, index=H.season[T].players)
+    back = darko.misses(H.season, ours, [2016], face=True)
+    for a, b in zip(H.summarize(2016, back[2016]), H.summarize(2016, runs[2016]["miss"])):
+        assert (a.miss - b.miss).abs().max() < .5

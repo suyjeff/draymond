@@ -4,12 +4,14 @@ off, def  what the model expected him to add per 100 possessions on each end, co
 miss      how much better his team did with him on the floor than all ten forecasts together said. His teammates'
           surprises count too, so it is a loose check on him alone
 half      his 80% range on that miss, each way
+darko     the same three numbers from DARKO before that season's first game, if its files are there. See darko.py
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pandas as pd
 
+import darko
 import settings
 from exam import OUT, ranges
 from fetch import RAW
@@ -27,21 +29,43 @@ def shares(H, T, opt, coef):
     return coef[1] * rating[:, 0] + cols @ coef[3:6], coef[2] * rating[:, 1] + cols @ coef[6:9]
 
 
-def forecasts():
-    """One row per player and season with real minutes. Settings are the ones each season was forecast with."""
+def with_darko(t):
+    """Add DARKO's numbers next to ours. Blank where it had no rating for him."""
+    theirs = [darko.ratings(T).add_prefix("darko_").rename_axis("player").reset_index().assign(season=T)
+              for T in t.season.unique() if (RAW / "darko" / f"{T}.csv").exists()]
+    return t.merge(pd.concat(theirs), on=["season", "player"], how="left") if theirs else t
+
+
+def run_all():
+    """Every season's forecast, with the settings it was first forecast with. Returns the seasons and {season: result}."""
     pick = stage3_model()
     pick.update({T: pick[settings.EXAM[0]] for T in settings.EXAM})
     H, seasons = History(range(settings.TUNE[0], settings.EXAM[-1] + 1)), [*settings.FORECAST, *settings.EXAM]
     options = list({pick[T] for T in seasons})
     with ThreadPoolExecutor(4) as pool:
         runs = pool.map(lambda o: H.backtest(o, [T for T in seasons if pick[T] == o], final=True), options)
-    runs, out = {T: v for d in runs for T, v in d.items()}, []
-    for T in seasons:
-        off, dfn = shares(H, T, pick[T], runs[T]["coef"])
+    return H, {T: {**v, "options": pick[T]} for d in runs for T, v in d.items()}
+
+
+def forecasts():
+    """One row per player and season with real minutes."""
+    (H, runs), out = run_all(), []
+    for T in sorted(runs):
+        off, dfn = shares(H, T, runs[T]["options"], runs[T]["coef"])
         poss = H.season[T].poss
         t = pd.DataFrame({"season": T, "player": H.season[T].players, "poss": poss, "off": off - np.average(off, weights=poss), "def": dfn - np.average(dfn, weights=poss)})
         out.append(t.merge(H.summarize(T, runs[T]["miss"])[1], on=["season", "player"])[t.poss >= settings.REGULAR])
     return pd.concat(out)
+
+
+def grid(t):
+    """The table with lines around every cell, for the terminal."""
+    show = lambda v: "" if v != v else f"{v:.1f}" if isinstance(v, float) else str(v)
+    rows = [list(t.columns), *([show(v) for v in r] for r in t.itertuples(index=False, name=None))]
+    wide = [max(map(len, c)) for c in zip(*rows)]
+    rule = lambda left, mid, right: left + mid.join("─" * (w + 2) for w in wide) + right
+    lines = ["│" + "│".join(f" {v:>{w}} " for v, w in zip(r, wide)) + "│" for r in rows]
+    return "\n".join([rule("┌", "┬", "┐"), f"\n{rule('├', '┼', '┤')}\n".join(lines), rule("└", "┴", "┘")])
 
 
 if __name__ == "__main__":
@@ -55,6 +79,8 @@ if __name__ == "__main__":
     by = t.groupby("season")
     t["rank"], t["def_rank"], t["of"] = by.total.rank(ascending=False).astype(int), by["def"].rank(ascending=False).astype(int), by.player.transform("size")
     t.to_parquet(OUT / "forecasts.parquet")
+    show = with_darko(t)
+    columns = ["season", "off", "def", "total", "rank", "def_rank", "of", "miss", "half", *(c for c in show if c.startswith("darko_"))]
     for who in sys.argv[1:]:
-        for name, v in t[t.name.str.endswith(who)].groupby("name"):
-            print(f"\n{name}\n" + v[["season", "off", "def", "total", "rank", "def_rank", "of", "miss", "half"]].round(1).to_string(index=False))
+        for name, v in show[show.name.str.endswith(who)].groupby("name"):
+            print(f"\n{name}\n" + grid(v[columns]))

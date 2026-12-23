@@ -142,7 +142,7 @@ Play-by-play never says where the defenders stand. The NBA's own [tracked gravit
 .venv/bin/python src/fetch.py 2023 2024 2025       # matchups for the exam seasons, if they are missing
 .venv/bin/python src/exam.py --rehearse            # the same steps on 2020-21 to 2022-23, to test the code
 .venv/bin/python src/exam.py                       # the real one. It refuses to run twice
-.venv/bin/python src/players.py Curry Green        # every season's forecast for anyone, by last name
+.venv/bin/python src/players.py Curry Green        # every season's forecast for anyone, by last name, next to DARKO's
 ```
 
 The model was frozen in commit `5def608`, rules included, then forecast 2023-24 to 2025-26 once. **It passed the main test and narrowly failed the other.**
@@ -170,6 +170,30 @@ What else the exam showed. None of it changes the model:
 - **The lead from stage 4 was nothing.** Letting the part the box score misses carry over at its own rate gained 0.003 ± 0.029.
 
 Ranges cover the result with a player on the floor, not his own value, which nobody can observe.
+
+## Next to DARKO
+
+```bash
+.venv/bin/python src/darko.py                      # score DARKO's forecasts the way ours are scored
+```
+
+[DARKO](https://www.darko.app/about), by Kostya Medvedovsky, is a leading public model and, like ours, a forecast. Its leaderboard for a past season shows each player as he stood before his team's opening game, which is when our forecast is made too. The rules were written in `settings.py` before any score was seen. The top of `darko.py` says where to get its files.
+
+The main result is the three exam seasons. A positive gain means our miss was smaller.
+
+| Group | DARKO's miss | Our miss | Gain, 2023-24 to 2025-26 | Gain, 2016-17 to 2025-26 |
+|---|---|---|---|---|
+| Game margin (points) | 14.62 | 14.56 | 0.059 ± 0.080 | 0.023 ± 0.047 |
+| All regulars | 4.39 | 4.10 | 0.288 ± 0.132 | 0.158 ± 0.082 |
+| Outliers, both kinds | 4.34 | 4.07 | 0.265 ± 0.159 | 0.081 ± 0.094 |
+
+- **Whole games: a tie.** The gap is smaller than its margin of error.
+- **Regulars: ours was closer.** It isn't steady, though: ours was ahead in each of the last six seasons, and behind in 2018-19 and 2019-20. The seasons before 2023-24 also helped build our model.
+- **They agree on most players.** Across regulars the two totals correlate 0.86 to 0.91 each season. Ours spread out more.
+- **The average of the two is about as good as ours or better.** On the exam seasons it can't be told apart from ours. Over all ten it is better on game margins, by 0.044 ± 0.024.
+- Taking DARKO's points at face value, rather than learning what they are worth, changes little.
+
+This isn't a verdict on DARKO. It is built to update after every game, and we only score its number from before the season. Its past ratings also come from today's version, which may have been tuned on some of these seasons. That would help it here.
 
 ## Known gaps
 
