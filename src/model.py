@@ -91,12 +91,12 @@ def shot_table(y):
 
 def matchup_table(y, order):
     """Who guarded whom, split into the same two halves of the season as the box scores."""
-    path = RAW / str(y) / "matchups" / "matchups.csv"
+    path = RAW / str(y) / "matchups" / "matchups.parquet"
     if not path.exists():
         if y >= 2017:
             raise FileNotFoundError(f"{path}: run src/fetch.py {y}")
         return None
-    t = pd.read_csv(path, usecols=["game_id", "person_id", "matchups_person_id", "partial_possessions", "player_points"])
+    t = pd.read_parquet(path, columns=["game_id", "person_id", "matchups_person_id", "partial_possessions", "player_points"])
     t.columns = ["game", "scorer", "defender", "poss", "points"]
     t = t[t.game.isin(order)]
     return t.assign(half=t.game.map(order) % 2)

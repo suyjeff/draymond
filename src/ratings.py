@@ -92,11 +92,11 @@ def ridge(X, y, penalty, prior=None):
     return prior + np.linalg.solve(A, X.T @ (y - X @ prior))
 
 
-def rapm(s, lam, prior=None, rows=slice(None)):
+def rapm(s, lam, prior=None):
     """lam = (offense, defense). Returns (scoring average, home edge, offense, defense)."""
     m = len(s.players)
     pen = np.r_[0, 0, np.full(m, lam[0]), np.full(m, lam[1])]
-    b = ridge(s.design(rows), s.pts[rows], pen, None if prior is None else np.r_[0, 0, prior[0], prior[1]])
+    b = ridge(s.design(), s.pts, pen, None if prior is None else np.r_[0, 0, prior[0], prior[1]])
     return b[0], b[1], b[2:2 + m], b[2 + m:]
 
 

@@ -1,5 +1,4 @@
 """The levers: do saved forecasts say what the model says, and is the rule for using one what we wrote down?"""
-import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,7 +8,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import levers
 import live_season
 import settings
@@ -22,23 +20,15 @@ BASE = Options(.2, .8, True, 1, .5, 32000, True)
 CHANGES = {"none": {}, **settings.LEVERS, "every rate": dict(fades="all"), "two at once": dict(split=True, tracking=1e7)}
 
 
-@pytest.fixture(scope="module")
-def H():
-    return History(range(2015, 2019))
-
-
 @real
 @pytest.mark.parametrize("name", CHANGES)
-def test_a_saved_forecast_is_the_models_own(H, name):
+def test_a_saved_forecast_is_the_models_own(H, before, name):
     opt = replace(BASE, **CHANGES[name])
     full = H.backtest(opt, [2018])[2018]
-    # the season hasn't been played: same history, one season shorter
-    short = History(range(2015, 2018))
-    short.born = H.born[np.searchsorted(H.players, short.players)]       # three birthdates only turn up in the 2018-19 roster
-    coef = short.backtest(opt, [2018])[2018]["coef"]
+    coef = before.backtest(opt, [2018])[2018]["coef"]
     assert np.allclose(coef, full["coef"], rtol=1e-6)
-    off, dfn = shares(short, 2018, opt, coef, np.arange(short.n))
-    v = pd.DataFrame({"player": np.r_[0, short.players], "off": np.r_[coef[3], off], "def": np.r_[coef[6], dfn], "home": coef[0]})
+    off, dfn = shares(before, 2018, opt, coef, np.arange(before.n))
+    v = pd.DataFrame({"player": np.r_[0, before.players], "off": np.r_[coef[3], off], "def": np.r_[coef[6], dfn], "home": coef[0]})
     gap = levers.misses(H.season[2018], v) - full["miss"]
     assert np.ptp(gap) < 1e-6                                           # the same up to the league's scoring average
 

@@ -1,5 +1,4 @@
 """The forecasting model: does it reduce to the blend, and does it only ever look back?"""
-import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,7 +8,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import gravity
 import settings
 from model import History, Options, guarding, padded, shot_table

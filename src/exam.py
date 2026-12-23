@@ -81,7 +81,7 @@ def sit(seasons):
     return pd.concat(log), P, parts, frozen
 
 
-def show(log, P, parts, frozen):
+def show(log, P, frozen):
     groups = ["all regulars", "stayed", "moved", "beat box score", "trailed box score"]
     print("frozen settings:", frozen)
     for step, t in log.groupby("step", sort=False):
@@ -95,9 +95,9 @@ if __name__ == "__main__":
     rehearsal = "--rehearse" in sys.argv
     name = "rehearsal" if rehearsal else "exam"
     if not rehearsal and (OUT / "exam.parquet").exists():
-        raise SystemExit("The final exam has been run. Its results are in data/forecast/exam.parquet and the README.")
+        raise SystemExit("The final exam has been run. Its results are in data/forecast/exam.parquet and docs/stages.md.")
     log, P, parts, frozen = sit(settings.FORECAST[-3:] if rehearsal else settings.EXAM)
     log.to_parquet(OUT / f"{name}.parquet")
     P.to_parquet(OUT / f"{name}_players.parquet")
     pd.DataFrame({"variance": parts}).to_parquet(OUT / f"{name}_ranges.parquet")
-    show(log, P, parts, frozen)
+    show(log, P, frozen)

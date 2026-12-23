@@ -1,6 +1,5 @@
 """Download raw data. Usage: python src/fetch.py 2015 2016 ...   (2015 means 2015-16)
 
-Add --cross to also fetch the independent possession file used as a cross-check.
 Add --tracking for the league's season totals from player tracking (since 2013-14) and hustle stats (since 2016-17: our
 source's 2015-16 hustle file is a copy of the next season's).
 Add --shots for shot locations. `python src/fetch.py --tracked` gets the season that has tracked gravity: its shots,
@@ -8,6 +7,8 @@ box scores and possessions, as they stand today."""
 import sys, tarfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import pandas as pd
 
 import settings
 
@@ -47,24 +48,28 @@ def get(url, dest):
 def pbp(name, y):
     d = RAW / str(y) / name
     msg = get(PBP.format(name=name, y=y), d / "archive.tar.xz")
-    out = d / f"{name}.csv"
-    if not out.exists():
-        with tarfile.open(d / "archive.tar.xz") as t:
-            m = [x for x in t.getmembers() if x.isfile() and x.name.endswith(".csv")]
-            assert len(m) == 1, [x.name for x in m]
-            out.write_bytes(t.extractfile(m[0]).read())  # only the bytes, never the archive's own paths
+    if name == "matchups" and not (d / "matchups.parquet").exists():      # every script reads these, and the archive is slow to open
+        log(name, y).to_parquet(d / "matchups.part")                      # a run that is cut short leaves nothing that looks finished
+        (d / "matchups.part").rename(d / "matchups.parquet")
     return msg
+
+
+def log(name, y, columns=None):
+    """One of the play-by-play source's tables, read straight out of its archive. Unpacked, they take ten times the room."""
+    with tarfile.open(RAW / str(y) / name / "archive.tar.xz") as t:
+        m = [x for x in t.getmembers() if x.isfile() and x.name.endswith(".csv")]
+        assert len(m) == 1, [x.name for x in m]
+        return pd.read_csv(t.extractfile(m[0]), usecols=columns, low_memory=False)
 
 
 if __name__ == "__main__":
     years = [int(a) for a in sys.argv[1:] if a.isdigit()]
-    extra = ["pbpstats"] if "--cross" in sys.argv else []
     with ThreadPoolExecutor(4) as ex:
         if "--tracked" in sys.argv:
             y = settings.TRACKED
             for j in [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for u, f in ((SHOTS, "shots.parquet"), (POSS, "possessions.parquet"), (BOX, "box.csv"))]:
                 print(j.result())
-        jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] + extra if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
+        jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
         jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
         jobs += [ex.submit(get, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
         jobs += [ex.submit(get, BIO.format(y1=y + 1), RAW / str(y) / "bio.parquet") for y in years]

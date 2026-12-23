@@ -1,5 +1,4 @@
 """Does RAPM find the right answer when we know it? A made-up league with real or random lineups."""
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,7 +7,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import forecast
 import settings
 from ratings import Season, box_weights, rapm, ridge

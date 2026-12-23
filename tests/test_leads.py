@@ -1,5 +1,4 @@
 """The big-leads lever: its saved forecast is the model's own, and only games that count are scored."""
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,7 +7,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import context
 import leads
 import levers

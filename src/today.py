@@ -6,7 +6,7 @@ Starts from the forecast saved before the season and corrects it with every game
 how the weekly corrections have done this season against leaving the forecast alone.
 """
 import sys
-from dataclasses import asdict, fields
+from dataclasses import fields
 
 import numpy as np
 import pandas as pd
@@ -45,7 +45,7 @@ def how():
     return h
 
 
-def live(s, games, v):
+def live(s, v):
     """This season so far, as a Run."""
     day = update.dates(np.unique(s.game), T, LIVE)
     week = pd.Series(update.weeks(day.index.to_numpy(), T, LIVE), day.index)
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     live_season.fetch()
     s, games, who, names, dropped = live_season.season()
     v = levers.debut(pd.read_csv(levers.FORECASTS), LIVE)
-    run, day = live(s, games, v[v.version == settings.JOINED])
+    run, day = live(s, v[v.version == settings.JOINED])
     t = table(run, h, v[v.version == settings.JOINED], who, names)
     t.to_csv(TABLE, index=False, float_format="%.3f")
     t = t[t.poss * live_season.GAMES / len(games) >= settings.REGULAR].reset_index(drop=True)

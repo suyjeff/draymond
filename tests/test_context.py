@@ -1,5 +1,4 @@
 """Rest and big leads: read correctly, and taken out exactly."""
-import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -9,7 +8,6 @@ import pytest
 from scipy.linalg import solve
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import context
 import settings
 from model import History, Options, shot_table

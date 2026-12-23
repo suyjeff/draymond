@@ -15,7 +15,7 @@ from scipy.stats import norm
 import settings
 import update
 from fetch import RAW
-from players import grid, run_all, shares
+from players import run_all, shares
 from ratings import ROOT
 from stage3 import FIRST
 

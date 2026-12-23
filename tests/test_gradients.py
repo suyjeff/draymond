@@ -1,12 +1,10 @@
 """Stage 15's test bench: are the speeds what they say, do the trees learn what is there, and does anything look ahead?"""
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import gradients
 import settings
 from model import Options

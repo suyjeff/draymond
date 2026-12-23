@@ -1,14 +1,10 @@
 """Learning during the season: does it only look back, does it find real changes, and does it leave noise alone?"""
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import settings
 import update
 from ratings import STATS, Season, ridge

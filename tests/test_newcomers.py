@@ -1,5 +1,4 @@
 """Starting points: do they reach the right players, fade as they should, and only ever look back?"""
-import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,21 +7,14 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import levers
 import newcomers
 import settings
-from model import History, Options
-from players import shares
+from model import Options
 
 real = pytest.mark.skipif(not (ROOT / "data" / "raw" / "2018" / "bio.parquet").exists(), reason="needs the seasons and bio tables")
 BASE = Options(.2, .8, True, 1, .5)
 ON = replace(BASE, start=3e4, unsure=500)
-
-
-@pytest.fixture(scope="module")
-def H():
-    return History(range(2015, 2019))
 
 
 def test_slot_falls_from_the_first_pick_to_undrafted():
@@ -55,20 +47,17 @@ def test_an_endless_pull_gives_the_old_model_back(H):
 
 
 @real
-def test_later_seasons_change_nothing(H):
-    short = History(range(2015, 2018))
-    short.born = H.born[np.searchsorted(H.players, short.players)]       # three birthdates only turn up in the 2018-19 roster
-    a, b = (h.backtest(ON, [2017])[2017]["miss"] for h in (H, short))
+def test_later_seasons_change_nothing(H, before):
+    a, b = (h.backtest(ON, [2017])[2017]["miss"] for h in (H, before))
     assert np.abs(a - b).max() < 1e-6
 
 
 @real
-def test_saved_values_match_the_model_for_newcomers_too(H, monkeypatch, tmp_path):
+def test_saved_values_match_the_model_for_newcomers_too(H, before, monkeypatch, tmp_path):
     """Save a forecast for 2018-19 without having seen the season, then compare it with the model's own."""
     monkeypatch.setattr(levers, "T", 2018)
     monkeypatch.setattr(levers, "WORTH", tmp_path / "worth.csv")
-    short, full = History(range(2015, 2018)), H.backtest(ON, [2018])[2018]
-    short.born = H.born[np.searchsorted(H.players, short.players)]
+    short, full = before, H.backtest(ON, [2018])[2018]
     coef = short.backtest(ON, [2018])[2018]["coef"]
     levers.worth(short, ON, coef).to_csv(tmp_path / "worth.csv")
     v = levers.debut(levers.values(short, ON, coef).assign(version=settings.JOINED), ROOT / "data" / "raw" / "2018", range(2015, 2018))

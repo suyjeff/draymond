@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from ratings import OFF, Season, blend, box, box_weights, lineup_sums, rapm, ROOT
+from ratings import Season, blend, box, box_weights, lineup_sums, rapm, ROOT
 
 METHODS = ["average", "rapm", "box", "blend"]
 
@@ -63,8 +63,7 @@ def target(T, final=False):
     W = box_weights(past, settings.BOX_PAD)
     prev, nxt = S[T - 1], S[T]
     games, g = np.unique(nxt.game, return_inverse=True)
-    actual = np.bincount(g, nxt.pts * nxt.home) / 100
-    n, m = len(nxt.pts), len(nxt.players)
+    m = len(nxt.players)
     count = [np.maximum(np.bincount(x.ravel(), minlength=m), 1) for x in (nxt.o, nxt.d)]
     G, P, carry = pd.DataFrame({"season": T, "game": games}), pd.DataFrame({"season": T, "player": nxt.players, "poss": nxt.poss}), {}
     for method in METHODS:

@@ -166,7 +166,7 @@ IDEAS = {"speed, seasons": dict(speed=("seasons", 0)), "both, seasons": dict(spe
          "days": dict(days="one"), "days, two rates": dict(days="two"), "young": dict(young=True), "stars": dict(stars=True)}
 
 
-def best_of(lab, opt, tried):
+def best_of(tried):
     """One result with the setting chosen for every season from the seasons before it. `tried`: {setting: (games, players, errors)}."""
     pick = {T: min(tried, key=lambda k: sum(tried[k][2][t] for t in range(FIRST, min(T, NEXT)))) for T in SEASONS}
     G, P = (pd.concat([tried[pick[T]][i][lambda t: t.season == T] for T in SEASONS]) for i in (0, 1))
@@ -177,7 +177,7 @@ def one(lab, opt, how):
     every = range(FIRST, SEASONS[-1] + 1)
     if "speed" not in how:
         return go(lab, opt, every, **how), None
-    return best_of(lab, opt, {p: go(lab, opt, every, **how, pull=p) for p in settings.SPEED_PULL})
+    return best_of({p: go(lab, opt, every, **how, pull=p) for p in settings.SPEED_PULL})
 
 
 def tell(name, t, note=""):

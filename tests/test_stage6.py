@@ -1,5 +1,4 @@
 """Position, role and tracking data: do they vanish when pulled to nothing, and do they only ever look back?"""
-import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,20 +7,14 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import positions
 import stage6
 import tracking
-from model import History, Options
+from model import Options
 from ratings import STATS
 
 real = pytest.mark.skipif(not (ROOT / "data" / "raw" / "2018" / "tracking" / "hustle.parquet").exists(), reason="needs the tracking files")
 BASE = Options(.2, .8, True, 1, .5)
-
-
-@pytest.fixture(scope="module")
-def H():
-    return History(range(2015, 2019))
 
 
 @real
@@ -33,9 +26,9 @@ def test_an_endless_pull_gives_the_old_model_back(H, extra):
 
 
 @real
-def test_later_seasons_change_nothing(H):
+def test_later_seasons_change_nothing(H, before):
     on = replace(BASE, shape=1e5, tracking=1e5)
-    a, b = H.backtest(on, [2017])[2017]["miss"], History(range(2015, 2018)).backtest(on, [2017])[2017]["miss"]
+    a, b = H.backtest(on, [2017])[2017]["miss"], before.backtest(on, [2017])[2017]["miss"]
     assert np.abs(a - b).max() < 1e-6
 
 

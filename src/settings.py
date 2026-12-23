@@ -302,7 +302,7 @@ FAKES = 40
 #   played     possessions over the whole season (or half), so missing games counts against him
 # Same rule as round one, 1 to 4, and for its fakes the same numbers go to the wrong players. This idea came from an accident
 # on the exam seasons, so they are no clean test of it. A pass would make it a lever for 2026-27, not a part of the model.
-# Outcome of stage 14: nothing passed, so the model is as it was. Every number is in the README. The nearest:
+# Outcome of stage 14: nothing passed, so the model is as it was. Every number is in docs/stages.md. The nearest:
 #   - trusted 0.033 ± 0.019 and played 0.034 ± 0.015 on FORECAST, but both lose 0.019 ± 0.026 on the exam seasons.
 #   - unsure 0.006 ± 0.007 and 0.022 ± 0.010, no group worse, but far from BAR on FORECAST.
 #   - None of the FAKES made-up facts passed. The best gained regulars 0.005.
@@ -342,7 +342,7 @@ MARGIN = 13.5                   # how far final margins stray from their forecas
 # more than one; 2. none of the three worse on the exam seasons; 3. no worse next to the closing odds; 4. better than the same with
 # players shuffled. The exam seasons have now judged many ideas, so a pass is shown to Jeffrey and not switched on by itself.
 # Outcome: none passed part 1, so nothing changed and parts 3 and 4 weren't needed. Speed and acceleration made regulars worse in
-# both spans, all four ways. The table is in the README. `days` was closest to harmless (-0.001 ± 0.010, exam 0.018 ± 0.013).
+# both spans, all four ways. The table is in docs/stages.md. `days` was closest to harmless (-0.001 ± 0.010, exam 0.018 ± 0.013).
 SPEED_PULL = (1e5, 4e5, 1.6e6)  # on columns with a spread of 1
 MEMORY = (30, 120, 480)         # half-lives in days
 GAP_DAYS = 30

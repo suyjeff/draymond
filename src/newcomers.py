@@ -112,7 +112,7 @@ def climb():
         with ThreadPoolExecutor(5) as ex:
             runs.update(zip(todo, ex.map(lambda o: H.backtest(o, range(FIRST, todo[o] + 1), final=True), todo)))
 
-    def both(name, old, new, group, again=True):
+    def both(name, old, new, group):
         late = lambda p: dict.fromkeys(settings.EXAM, p[NEXT])
         out = []
         for span, seasons, p, q in (("2015-16 to 2022-23", settings.FORECAST, old, new), ("exam seasons", settings.EXAM, late(old), late(new))):

@@ -3,10 +3,10 @@
 Turns each row into the event shape rebuild.py already understands. This feed logs the substitutions
 made between quarters, so quarter starters are known instead of inferred.
 """
-from pathlib import Path
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+from fetch import log
+
 KIND = {"2pt": 1, "3pt": 1, "heave": 2, "freethrow": 3, "rebound": 4, "turnover": 5, "foul": 6, "substitution": 8}
 KEEPS_BALL = {"flagrant", "clear-path", "transition take"}  # free throws, then the ball back
 
@@ -31,7 +31,7 @@ def ball_back(e, after):
 
 def load_events(y):
     cols = ["gameId", "actionNumber", "clock", "period", "teamId", "personId", "actionType", "subType", "descriptor", "shotResult", "shotDistance"]
-    e = pd.read_csv(ROOT / "data" / "raw" / str(y) / "cdnnba" / "cdnnba.csv", usecols=cols, low_memory=False)
+    e = log("cdnnba", y, cols)
     e = e.drop_duplicates(["gameId", "actionNumber"]).reset_index(drop=True)
     t = e.clock.str.extract(r"PT(\d+)M([\d.]+)S").astype(float)
     e["sec"] = t[0] * 60 + t[1]

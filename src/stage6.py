@@ -5,12 +5,9 @@ and then it has to repeat on the exam seasons.
 """
 from dataclasses import asdict
 
-import pandas as pd
-
 import settings
 from darko import players
 from model import History
-from ratings import ROOT
 from stage3 import NEXT, Climb, compare, seasons, summary
 from stage4 import stage3_model
 

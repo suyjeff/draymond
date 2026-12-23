@@ -1,5 +1,4 @@
 """The exam's own machinery, on made-up data and on seasons already used. Nothing here forecasts an exam season."""
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -7,7 +6,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import darko
 import exam
 import players

@@ -5,7 +5,7 @@ offense and a defense number, and (b) the forecast points for every usable posse
 Seasons are named by start year; data starts in 2012. Nothing from season T itself may be used except: who was on the floor in
 each possession, who had the ball, who was home, and players' bio facts (birthdate, height, draft slot).
 
-## Inputs, under /Users/jeffreysu/Code/nba-model/data
+## Inputs, under `data/`
 - built/{y}/possessions.parquet: one row per possession (the row number is the possession id). game, off, def (team ids), pts, tech,
   garbage, heave (true/false), o1..o5 and d1..d5 (player ids on offense and defense).
 - built/{y}/games.parquet: game, home, away.
@@ -14,7 +14,7 @@ each possession, who had the ball, who was home, and players' bio facts (birthda
 - raw/{y}/box.csv: the league's player box scores, one row per player and game. Regular season is season_type_id == 2.
 - raw/{y}/roster.csv: player_id, birth_date like "OCT 01, 1990". raw/{y}/bio.parquet: player_id, season_type, age,
   player_height_inches, draft_number.
-- raw/{y}/matchups/matchups.csv (2017 on): game_id, person_id (the scorer), matchups_person_id (the defender),
+- raw/{y}/matchups/matchups.parquet (2017 on): game_id, person_id (the scorer), matchups_person_id (the defender),
   partial_possessions, player_points.
 
 ## Usable possessions

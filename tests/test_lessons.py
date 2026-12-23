@@ -1,5 +1,4 @@
 """Stage 14's test bench: does it give our model back when nothing changes, does each change do what it says, and does it only look back?"""
-import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,7 +7,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import lessons
 import settings
 import update

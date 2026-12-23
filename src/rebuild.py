@@ -12,18 +12,16 @@ from pathlib import Path
 import pandas as pd
 
 import live
+from fetch import log
 from flags import mark
 
 ROOT = Path(__file__).resolve().parents[1]
 MAKE, MISS, FT, REB, TOV, FOUL, SUB, EJECT, START, END = 1, 2, 3, 4, 5, 6, 8, 11, 12, 13
 LAST_FT = {10, 12, 15}            # the free throw that ends a normal trip
 TECH_FT = {16, 17, 21, 22}        # technicals: points with no possession
-KEEP_BALL_FT = {18, 19, 20, 25, 26, 27, 28, 29}  # flagrant and clear path: offense keeps the ball
+# any other free throw, such as a flagrant's or a clear path's (18, 19, 20, 25 to 29), leaves the ball with the offense
 BALL_BACK_FOULS = {6, 31}          # away from play, transition take: one free throw, then the ball back
 BENCH_FOULS = {11, 12, 13, 16, 18, 19, 25, 30}   # technicals and similar: can be called on the bench
-
-
-PM_AT_FOUL = True   # official plus-minus credits free throws to the lineup at the foul
 
 
 AT_RIM = re.compile(r"\b(layup|dunk|tip)\b", re.I)
@@ -58,7 +56,7 @@ def load(y):
     cols = ["GAME_ID", "EVENTNUM", "EVENTMSGTYPE", "EVENTMSGACTIONTYPE", "PERIOD", "PCTIMESTRING", "HOMEDESCRIPTION",
             "VISITORDESCRIPTION", "SCORE", "PLAYER1_ID", "PLAYER1_TEAM_ID", "PERSON1TYPE", "PLAYER2_ID", "PLAYER2_TEAM_ID",
             "PERSON2TYPE", "PLAYER3_ID", "PLAYER3_TEAM_ID", "PERSON3TYPE"]
-    e = pd.read_csv(raw / "nbastats" / "nbastats.csv", usecols=cols, low_memory=False)
+    e = log("nbastats", y, cols)
     e = e.drop_duplicates(["GAME_ID", "EVENTNUM"]).copy()   # a few events are logged twice
     e["sec"] = e.PCTIMESTRING.map(clock)
     e["counted"] = e.SCORE.notna()                           # a made shot with no score was wiped out
@@ -238,7 +236,8 @@ def game(gid, ev, bx, opening=None):
                 pts = 0
             if pts:
                 score[team] += pts
-                line = foul[1] if PM_AT_FOUL and t == FT and foul and foul[0] == sec else on
+                # official plus-minus credits free throws to the lineup at the foul
+                line = foul[1] if t == FT and foul and foul[0] == sec else on
                 for k in line:
                     for p in line[k]:
                         pm[p] += pts if k == team else -pts

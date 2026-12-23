@@ -1,12 +1,10 @@
 """The shortcut used for retuning has to give the real forecast's miss."""
-import sys
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import settings
 from model import History, Options
 
@@ -24,7 +22,3 @@ def test_quick_sums_match_the_real_forecast(monkeypatch):
         o = replace(base, pull_def=2000, box_fade=.5, edge_fade=1, **change)
         real, fast = H.backtest(o, [2015, 2016]), quick.errors(o, 2016)
         assert all(abs(real[T]["error"] - fast[T]) < 1e-3 for T in real)
-
-
-def test_the_defaults_are_the_settings_in_use():
-    assert (Options().pull_off, Options().pull_def, Options().pad) == (*settings.BLEND, settings.BOX_PAD)

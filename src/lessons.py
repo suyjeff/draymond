@@ -41,10 +41,10 @@ def matchups(y, order):
     """One row per game, scorer and defender. `calm` is his points with threes at the rate he usually makes them that season."""
     names = {"game_id": "game", "person_id": "scorer", "matchups_person_id": "defender", "partial_possessions": "poss", "player_points": "points", "matchup_field_goals_made": "fgm", "matchup_field_goals_attempted": "fga",
              "matchup_three_pointers_made": "m3", "matchup_three_pointers_attempted": "a3", "matchup_free_throws_attempted": "fta", "matchup_turnovers": "tov"}
-    path = RAW / str(y) / "matchups" / "matchups.csv"
+    path = RAW / str(y) / "matchups" / "matchups.parquet"
     if not path.exists():
         return None
-    t = pd.read_csv(path, usecols=list(names)).rename(columns=names)
+    t = pd.read_parquet(path, columns=list(names)).rename(columns=names)
     t = t[t.game.isin(order)]
     return t.assign(half=t.game.map(order) % 2, two=2 * (t.fgm - t.m3), a2=t.fga - t.a3)
 

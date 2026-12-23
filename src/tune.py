@@ -8,7 +8,7 @@ import numpy as np
 
 import settings
 from model import padded, shot_table
-from ratings import Season, box, box_weights, ridge
+from ratings import Season, box, box_weights
 
 LAMS = [1000, 2000, 4000, 8000, 16000, 32000]
 PADS = [0, 100, 300, 1000, 3000]

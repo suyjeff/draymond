@@ -5,7 +5,6 @@ from sportsdataverse (https://github.com/sportsdataverse/sportsdataverse-data, n
 players on the floor. Garbage time and heaves are marked by our own rules. One difference: its technical free throws are
 counted in the possession around them, where ours are set apart. For 2025-26, which both have, check() compares them.
 """
-import sys
 from types import SimpleNamespace
 
 import numpy as np

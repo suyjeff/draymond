@@ -1,14 +1,10 @@
 """The ranges' own machinery, on made-up players with known luck and surprises."""
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 import ranges
 import settings
 from ranges import How, Size

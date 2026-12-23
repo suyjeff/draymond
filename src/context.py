@@ -90,9 +90,9 @@ def one(way):
     return out
 
 
-def no_worse(tables, by=1):
-    """None of the three down by more than `by` margins of error."""
-    return all((t.set_index("group").gain + by * t.set_index("group")["give or take"])[MAIN].min() >= 0 for t in tables)
+def no_worse(tables):
+    """None of the three down by more than one margin of error."""
+    return all((t.set_index("group").gain + t.set_index("group")["give or take"])[MAIN].min() >= 0 for t in tables)
 
 
 def clear(table, group):

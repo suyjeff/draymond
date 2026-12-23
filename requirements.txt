@@ -1,5 +1,6 @@
-numpy
-pandas
-scipy
-pyarrow
-pytest
+# The versions every result in this repo was made with, on Python 3.9. They have no ready-made builds for 3.13 or newer
+numpy==2.0.2
+pandas==2.3.3
+scipy==1.13.1
+pyarrow==21.0.0
+pytest==8.4.2
