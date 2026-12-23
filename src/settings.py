@@ -309,3 +309,42 @@ FAKES = 40
 UNSEEN = 5000                   # `unsure`: possessions before the season after which a player's extra looseness is half gone
 UNSURE = (.5, 1, 3)             # and how much looser to try, chosen for each season from the seasons before it
 MARGIN = 13.5                   # how far final margins stray from their forecast, for the chance that a lead holds
+
+# Stage 15, ideas from how DARKO forgets, by its creator Kostya Medvedovsky (https://www.darko.app/research/how-darko-forgets),
+# in gradients.py. Written down before any of it was run on our forecasts. The page gives ideas and few numbers, so how each is
+# built, and every number below, is our own. Its boosted trees are LightGBM's; ours is a small learner of the same kind.
+# First, the room for each was measured on what our forecast still gets wrong, over 2014-15 to 2022-23:
+#   - Dropped there: time off (players back after a season or more away miss by -0.20 ± 0.28, so we don't sell them short), and
+#     one overall trend per player (it could take 0.001 off a miss of 3.45 at the very most).
+#   - Seen there, so FORECAST is no clean test of `young` and `stars`: players of 21 and under beat their forecast by 2.0 ± 0.6
+#     (28 player-seasons), and the second best scorer on the floor adds less than his rating.
+#   - Tried in earlier stages: a memory for each stat (6), movers (4), lopsided games (14), recent weeks (10), unsure (14).
+# Tested, each on its own against the model with the settings of 2023-24 in every season, as in stage 14:
+#   Speed and acceleration, one of each for all 13 stats:
+#     speed, seasons    how much each stat changed from the season before last to the last one
+#     both, seasons     that, and how much the change itself changed
+#     speed, days       his level with a half-life of 120 days minus his level with 480
+#     both, days        that, and (30 minus 120) minus (120 minus 480)
+#   Boosted trees, which learn from what our forecast missed in earlier seasons, 3 questions deep:
+#     trees             on our rating, age, height, draft slot, experience, new team, and each stat's level, speeds, accelerations
+#     trees, levels     the same without speed and acceleration
+#     trees, chosen     only the facts that beat shuffled copies of the facts in the seasons before (the idea of Boruta, which DARKO uses)
+#     trees, alone      without our rating: the facts have to do it all. A comparison, not a candidate
+#   Forgetting:
+#     days              box scores fade by the day at the rate we use now, 0.2 a year, so spring counts more than fall
+#     days, two rates   shots, free throws and assists with a half-life of 120 days, the rest 240, as measured above
+#     young             a year under 22 has a worth of its own, beside the one for years under 27
+#   Lineups:
+#     stars             the best, second and worst man on the floor on each end have a worth of their own
+# Gaps without games count as at most GAP_DAYS on the clock of the `days` speeds. The pull on speeds (SPEED_PULL) and the number of
+# trees (TREES) are chosen for each season from the seasons before it.
+# The rule is stage 14's: 1. regulars gain more than BAR margins of error over FORECAST, neither outliers nor game margins worse by
+# more than one; 2. none of the three worse on the exam seasons; 3. no worse next to the closing odds; 4. better than the same with
+# players shuffled. The exam seasons have now judged many ideas, so a pass is shown to Jeffrey and not switched on by itself.
+SPEED_PULL = (1e5, 4e5, 1.6e6)  # on columns with a spread of 1
+MEMORY = (30, 120, 480)         # half-lives in days
+GAP_DAYS = 30
+TREES = (25, 50, 100, 200, 400)
+TREE_STEP, TREE_DEPTH = .05, 3
+TREE_LEAF = 100000              # possessions a leaf needs, and
+TREE_PULL = 50000               # possessions of a player without a miss that every leaf is mixed with
