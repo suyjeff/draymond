@@ -46,3 +46,13 @@ IN_RANGE = (.75, .85)
 #   - Also shown, for information: DARKO's points taken at face value, and the plain average of the two forecasts.
 #   - One model beats the other in a group only if the gap is larger than its margin of error. Nothing here changes ours.
 DARKO = range(2015, 2026)
+
+# Stage 6, written down before any result was seen. Two ideas, tried in this order on top of the stage 3 model:
+#   shape     what a stat is worth may depend on the player's position and role (positions.py)
+#   tracking  season totals from the league's player tracking and hustle stats correct the forecast (tracking.py)
+# An idea stays only if, over FORECAST, regulars' miss falls by more than its margin of error and neither outliers nor
+# game margins get worse. Settings for a season still come from earlier seasons only. FORECAST has been used for every
+# choice so far, so an idea also has to repeat on the exam seasons, with the settings chosen for 2023-24: regulars and
+# game margins no worse. Those seasons are no longer untouched, but nothing about these two ideas was chosen on them.
+# Even then the real test is 2026-27, once it has been played.
+ROLE_WIDTH = 15                 # possessions run per 100, above or below the league, that count as a full creator or finisher. Our choice, not tuned

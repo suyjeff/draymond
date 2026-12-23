@@ -196,6 +196,27 @@ The main result is the three exam seasons. A positive gain means our miss was sm
 
 This isn't a verdict on DARKO. It is built to update after every game, and we only score its number from before the season. Its past ratings also come from today's version, which may have been tuned on some of these seasons. That would help it here.
 
+## Stage 6: position, role and tracking data
+
+```bash
+.venv/bin/python src/fetch.py {2013..2025} --tracking
+.venv/bin/python src/stage6.py          # both ideas, then again on the exam seasons (about 1 minute)
+.venv/bin/python src/fades.py           # how fast each box-score stat goes stale
+```
+
+Two more ideas, tested on top of the stage 3 model and dropped. The rule, set beforehand: regulars have to gain more than the margin of error over 2015-16 to 2022-23 with outliers and game margins no worse, and then it has to repeat on the exam seasons.
+
+| Idea | Regulars, 2015-16 to 2022-23 | Outliers | Game margins | Regulars, exam seasons |
+|---|---|---|---|---|
+| Position and role: each stat can be worth more or less by position and by how much offense he runs | -0.010 ± 0.017 | -0.012 ± 0.021 | -0.009 ± 0.010 | 0.058 ± 0.029 |
+| Tracking data: 17 season totals, such as drives, potential assists, shots faced at the rim and deflections | 0.019 ± 0.020 | 0.014 ± 0.023 | 0.000 ± 0.010 | 0.020 ± 0.020 |
+
+- **Neither is adopted.** Position and role helped on the exam seasons but not on the eight before them. Tracking helped a little both times and missed the bar by a hair. Taking either now would mean changing the rule after seeing the result, so both stay in `src/model.py`, switched off, and 2026-27 can judge them.
+- Valuing stats by position and role is [BPM's idea](https://www.basketball-reference.com/about/bpm2.html). The measures are ours: the league's roster listing, and shots, free throws, assists and turnovers per 100.
+- Tracking comes as whole-season totals, so it can't go through the halves the box score uses. It corrects the forecast one step later instead. The camera data itself, where everyone stands, isn't in these files.
+- Our source's 2015-16 hustle file is a copy of 2016-17's (485 of 485 players match 2016-17, 386 match 2015-16), so hustle stats start in 2016-17.
+- `src/fades.py` finds that steals, blocks, rebounds and shooting accuracy stay useful for longer than shots tried. That is broadly the order of [DARKO's half-lives](https://www.darko.app/about), except that turnovers fade faster here. The model still fades them all at one rate.
+
 ## Known gaps
 
 - 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19 and 2021-22.

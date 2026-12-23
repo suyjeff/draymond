@@ -18,6 +18,8 @@ outliers `tail` loosens the pull toward a player's box score as evidence against
 gravity  Adds what teammates do with him on the floor, his own shots left out: do they get better shots than they usually
          do, and make more of them than they usually do? A stand-in for the tracked kind.
 attention A second stand-in for gravity: a guess of the tracked number from how he plays. See gravity.py.
+shape    Lets each box-score stat be worth more or less by position and role. See positions.py.
+tracking Corrects the forecast with last season's player tracking and hustle stats. See tracking.py.
 movers   `movers` learns how much less (or more) carries over the more of last season a player spent on another team.
 
 Where the ideas come from. The details and settings here are our own, chosen by backtest.
@@ -38,7 +40,9 @@ from scipy.linalg import solve
 from scipy.linalg.lapack import dpotrf, dpotri, dpotrs
 
 import gravity
+import positions
 import settings
+import tracking
 from fetch import RAW
 from ratings import ROOT, STATS, Season, lineup_sums
 
@@ -59,6 +63,8 @@ class Options:
     tail: float = 0.0
     split: bool = False
     movers: bool = False
+    shape: float = 0.0                    # penalty on what position and role change; 0 leaves them out
+    tracking: float = 0.0                 # penalty on what tracking changes; 0 leaves it out
 
 
 def shot_table(y):
@@ -115,6 +121,7 @@ class History:
         self.n = len(self.players)
         self.born = self._births()
         self.floor = {y: self._teams(y) for y in self.years}
+        self.listed = positions.listed(self.years)
         self.stat, self.kept, self.locks, self.gate, self.before, before = {}, {}, {}, Lock(), {}, None
         for y in self.years:
             shots, self.before[y] = shot_table(y), before
@@ -277,11 +284,15 @@ class History:
             F = np.c_[F, self.gravity(t, half, opt.gravity)]
         if opt.attention:
             F = np.c_[F, self.attention(t, half)]
-        return np.c_[F, self.stat[t][half]["guarding"]] if opt.matchups else F
+        if opt.matchups:
+            F = np.c_[F, self.stat[t][half]["guarding"]]
+        if opt.shape:
+            F = np.c_[F, positions.shape(F, self.listed[t].reindex(self.season[t].players).fillna(0).to_numpy())]
+        return F
 
     def weights(self, asof, opt):
         """What each fact is worth, learned from every season up to `asof`: half the games explain the other half."""
-        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity, opt.attention), lambda: self._weights(asof, opt))
+        return self._keep(("weights", asof, opt.luck_off, opt.luck_def, opt.defense, opt.matchups, opt.gravity, opt.attention, opt.shape), lambda: self._weights(asof, opt))
 
     def _weights(self, asof, opt):
         A, c = 0, 0
@@ -295,7 +306,10 @@ class History:
                 B[:m, :k], B[m:, k:] = F, F
                 A = A + B.T @ p["A"] @ B
                 c = c + B.T @ p["c"][:, :2]
-        A[np.diag_indices_from(A)] += 1.0
+        pull = np.ones(k)
+        if opt.shape:
+            pull[-2 * (len(STATS) + 1):] = opt.shape
+        A[np.diag_indices_from(A)] += np.r_[pull, pull]
         w = np.linalg.solve(A, c @ np.array([[1, 1], [opt.luck_off, opt.luck_def]]))
         k = len(w) // 2
         return w[:k, 0], w[k:, 1]                                        # offense from one target, defense from the other
@@ -307,7 +321,7 @@ class History:
 
     def parts(self, asof, opt):
         """The same ratings in two parts: what the box score and other evidence say, and what they miss."""
-        return self._keep(("parts", asof, replace(opt, age=False, split=False, movers=False)), lambda: self._parts(asof, opt))
+        return self._keep(("parts", asof, replace(opt, age=False, split=False, movers=False, tracking=0.0)), lambda: self._parts(asof, opt))
 
     def _parts(self, asof, opt):
         n, W = self.n, self.weights(asof, opt)
@@ -391,19 +405,33 @@ class History:
             off, dfn = self._keep(("away", T), lambda: self.away(T))
             for part in ((box, edge) if opt.split else (box + edge,)):
                 X += [(part[s.o, 0] * off).sum(1), -(part[s.d, 1] * dfn).sum(1)]
+        if opt.tracking:                                                 # always last: backtest() pulls these toward 0
+            off, dfn = self._keep(("tracked", T - 1), lambda: self._tracked(T - 1))
+            X += [off[i][s.o].sum(1), -dfn[i][s.d].sum(1)]
         return np.c_[tuple(X)]
+
+    def _tracked(self, t):
+        """Season t's tracking measures for everyone we know, 0 for players who weren't in it."""
+        s, out = self.season[t], []
+        for F in tracking.facts(t, s.players, sum(s.box_poss)):
+            full = np.zeros((self.n, F.shape[1]))
+            full[self.stat[t]["where"]] = F
+            out.append(full)
+        return out
 
     def backtest(self, opt, targets, final=False):
         """Forecast each target season. What carries over is learned from the seasons before it. `final` unlocks the
-        exam seasons. Only exam.py uses it."""
+        exam seasons, for exam.py and for what came after the exam."""
         if set(targets) & set(settings.EXAM) and not final:
             raise SystemExit("That season is for the final exam.")
         first = self.years[0] + 1
-        parts, out = {}, {}
+        parts, out, tracked = {}, {}, len(tracking.OFFENSE) + len(tracking.DEFENSE)
         for T in range(first, max(targets) + 1):
             X, y = self.features(T, opt), self.season[T].pts
             if T in targets and T > first:
                 A, c = sum(p[0] for p in parts.values()), sum(p[1] for p in parts.values())
+                if opt.tracking:
+                    A = A + np.diag(np.r_[np.zeros(len(A) - tracked), np.full(tracked, opt.tracking)])
                 coef = np.linalg.lstsq(A, c, rcond=None)[0]
                 miss = y - self.season[T - 1].pts.mean() - X @ coef
                 out[T] = {"miss": miss, "error": float(np.var(miss)), "coef": coef}

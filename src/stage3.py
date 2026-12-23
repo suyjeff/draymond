@@ -94,9 +94,15 @@ class Climb:
         keep = passes(table)
         self.say(f"{name.upper()}: {'keep' if keep else 'drop'}", table, name, keep)
         print("   chosen:", {T: tuple(asdict(o)[k] for k in grid) for T, o in pick.items()}, tuple(grid), flush=True)
+        self.last = pick
         if keep:
             self.pick, self.now = pick, new
             self.kept.append((name, grid))
+
+    def undo(self, pick):
+        """Drop the idea kept last and go back to `pick`."""
+        self.pick, self.now = pick, summary(self.H, self.runs, pick)
+        self.kept.pop()
 
     def without(self):
         """Take each kept improvement out again on its own."""

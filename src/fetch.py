@@ -1,6 +1,8 @@
 """Download raw data. Usage: python src/fetch.py 2015 2016 ...   (2015 means 2015-16)
 
 Add --cross to also fetch the independent possession file used as a cross-check.
+Add --tracking for the league's season totals from player tracking (since 2013-14) and hustle stats (since 2016-17: our
+source's 2015-16 hustle file is a copy of the next season's).
 Add --shots for shot locations. `python src/fetch.py --tracked` gets the season that has tracked gravity: its shots,
 box scores and possessions, as they stand today."""
 import sys, tarfile, time, urllib.request
@@ -14,6 +16,9 @@ PBP = "https://github.com/shufinskiy/nba_data/raw/main/datasets/{name}_{y}.tar.x
 BOX = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_player_boxscores/player_boxscores_{y1}.csv"
 SHOTS = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_shots/shots_{y1}.parquet"    # where and how each shot was taken
 POSS = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_possessions/nba_possessions_{y1}.parquet"
+TRACKING = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_leaguedash/player_tracking_{name}_{y1}.parquet"
+HUSTLE = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_hustle/leaguehustlestatsplayer_regular-season_totals_{y1}.parquet"
+TABLES = ["drives", "passing", "possessions", "catchshoot", "pullupshot", "painttouch", "speeddistance", "rebounding", "defense"]
 ROSTER = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_rosters/rosters_{y1}.csv"  # birthdates
 
 
@@ -61,5 +66,8 @@ if __name__ == "__main__":
         jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
         jobs += [ex.submit(get, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
         jobs += [ex.submit(get, SHOTS.format(y1=y + 1), RAW / str(y) / "shots.parquet") for y in years if "--shots" in sys.argv]
+        if "--tracking" in sys.argv:
+            jobs += [ex.submit(get, TRACKING.format(name=n, y1=y + 1), RAW / str(y) / "tracking" / f"{n}.parquet") for y in years if y >= 2013 for n in TABLES]
+            jobs += [ex.submit(get, HUSTLE.format(y1=y + 1), RAW / str(y) / "tracking" / "hustle.parquet") for y in years if y >= 2016]
         for j in jobs:
             print(j.result())
