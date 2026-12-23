@@ -242,7 +242,7 @@ CLOSE = 5
 #   - Its forecast for 2026-27 is made only from seasons before it, saved in reference/levers/ and never remade. It is compared
 #     with the model as it is now, starting points included. Nothing else differs.
 #   - Only games from FRESH on count. Earlier games of this season are never scored for it. The first reading comes after WAIT
-#     such games.
+#     such games. Who is a regular, and how much he counts, also goes by those games alone, scaled up to a full season.
 #   - The one reading that counts is at the end of the regular season. It earns its place if
 #       1. on close-score possessions from FRESH on, players who beat their box score gain,
 #       2. on close-score possessions since 2015-16, these included, their gain is larger than BAR margins of error, and

@@ -68,17 +68,21 @@ def score(H, runs):
 
 
 def one(way):
-    """Everything needed from one version of the model: its misses by both judges, its ratings, and what rest is worth."""
+    """Everything needed from one version of the model: its misses by both judges, its ratings, what rest is worth, and for
+    leads.py its forecasts of the season being played, made from the seasons before it."""
+    from levers import values, worth
     from model import History
     from players import current, shares
     pick = current()
     H, first, late = History(range(settings.TUNE[0], settings.EXAM[-1] + 1), WAYS[way]), settings.FORECAST, settings.EXAM
     pick = {T: pick[min(T, late[0])] for T in [*first, *late]}
-    out, rest = {}, "rest" in WAYS[way]
+    out, rest, last = {"next": {}}, "rest" in WAYS[way], settings.TRACKED
     for judge, told, close in (("all", rest, False), ("close", rest, True), *([("all, not told", False, False)] if rest else [])):
         runs = {}
         for o in set(pick.values()):
-            runs.update(H.backtest(replace(o, rest=told), [T for T in pick if pick[T] == o], final=True, close=close))
+            runs.update(H.backtest(replace(o, rest=told), [T for T in pick if pick[T] == o] + [last] * (o == pick[late[-1]]), final=True, close=close))
+        o, coef = pick[late[-1]], runs.pop(last)["coef"]
+        out["next"][judge] = values(H, o, coef), worth(H, o, coef).rename_axis("end").reset_index()
         out[judge] = score(H, dict(sorted(runs.items())))
         if judge == "all":
             out["worth"] = {T: r.get("rest") for T, r in sorted(runs.items())}

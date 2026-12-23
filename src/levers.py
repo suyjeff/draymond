@@ -18,6 +18,7 @@ import live_season
 import newcomers
 import ranges
 import settings
+from context import dates
 from darko import players as groups_before
 from fetch import RAW
 from forecast import rate, spread, teams, with_teams
@@ -106,13 +107,13 @@ def freeze():
 
 # ---- any time ----
 
-def debut(saved, folder, earlier=range(settings.TUNE[0], T)):
+def debut(saved, folder, earlier=range(settings.TUNE[0], T), version=settings.JOINED, worths=None):
     """Add everyone who has played his first game this season, from the saved worth of his draft slot, age and height."""
-    v, w = saved[saved.version == settings.JOINED].set_index("player"), pd.read_csv(WORTH, index_col=0)
+    v, w = saved[saved.version == version].set_index("player"), pd.read_csv(WORTH, index_col=0) if worths is None else worths
     F = newcomers.debuts(T, folder, earlier)
     F = F[~F.index.isin(v.index)]
     rows = {c: v[c][0] + F[newcomers.FACTS] @ w.loc[c, newcomers.FACTS] for c in ("off", "def")}
-    return pd.concat([saved, pd.DataFrame({"version": settings.JOINED, "player": F.index, "home": v.home[0], **{c: x.to_numpy() for c, x in rows.items()}})], ignore_index=True)
+    return pd.concat([saved, pd.DataFrame({"version": version, "player": F.index, "home": v.home[0], **{c: x.to_numpy() for c, x in rows.items()}})], ignore_index=True)
 
 
 def misses(s, v):
@@ -217,9 +218,17 @@ if __name__ == "__main__":
     if joined and ranges.SAVED.exists():
         print("80% ranges: {1:.0%} of {0} regulars are inside so far, usually {2:.1f} points per 100 each way. At the end of the season it should be {3:.0%} to {4:.0%}.".format(
             *inside(s, lineup(s, games, who, known), saved, ranges.saved(T, ranges.SAVED)), *settings.IN_RANGE))
+    import leads
+    if leads.FILE.exists() and all(f.exists() for f in leads.PAST):
+        more, n = leads.follow(s, games, who, known, dates(games.game.to_numpy(), T, RAW / str(T) / "live"))
+        leads.show(more, n, over)
+    else:
+        more = {}
+        print("\nBig leads taken out: run src/leads.py --freeze to follow it.")
     if dropped:
         print(f"Left out because their data is incomplete: {dropped}")
-    log = pd.concat([t.assign(lever=k, span=span, games=len(games)) for k, two in tables.items() for span, t in zip(("this season", "since 2015-16"), two)])
+    log = pd.concat([t.assign(lever=k, span=span, games=len(games)) for k, two in tables.items() for span, t in zip(("this season", "since 2015-16"), two)]
+                    + [t.assign(lever=f"{leads.NAME}, {judge}", span=span, games=len(games)) for judge, two in more.items() for span, t in zip((f"since {settings.FRESH}", "since 2015-16"), two)])
     old = pd.read_csv(LOG) if LOG.exists() else log[:0]
     pd.concat([old[old.games != len(games)], log.round(4)])[["games", "lever", "span", "group", "n", "before", "after", "gain", "give or take"]].to_csv(LOG, index=False)
     for ask in (a for a in sys.argv[1:] if not a.startswith("-")):

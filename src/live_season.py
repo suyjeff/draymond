@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 import settings
+from context import leads
 from fetch import BIO, BOX, POSS, RAW, ROSTER, SCHEDULE, get
 from flags import mark
 from ratings import DEF, OFF
@@ -45,13 +46,14 @@ def season(y=settings.TRACKED, folder=None):
     p, b = p[~p.game.isin(dropped)].sort_values(["game", "possession_number"], ignore_index=True), b[b.game_id.isin(right.index[right])]
     p[OFF + DEF] = p[OFF + DEF].astype(int)
     p = mark(p, set(zip(b.game_id[b.position.notna()], b.person_id[b.position.notna()])))
-    keep = p[p.count_as_possession & ~p.garbage & ~p.heave]
     side = b.drop_duplicates(["game_id", "team_id"]).pivot(index="game_id", columns="side", values="team_id")
+    p["lead"] = leads(p, side.home)
+    keep = p[p.count_as_possession & ~p.garbage & ~p.heave]
     both = keep[OFF + DEF].to_numpy()
     players, code = np.unique(both, return_inverse=True)
     code, m = code.reshape(both.shape), len(players)
     s = SimpleNamespace(y=y, game=keep.game.to_numpy(), off=keep.off.to_numpy(), dfn=keep["def"].to_numpy(), pts=keep.pts.to_numpy(float) * 100, players=players, o=code[:, :5], d=code[:, 5:],
-                        home=np.where(keep.off.to_numpy() == keep.game.map(side.home).to_numpy(), 1.0, -1.0), poss=np.bincount(code.ravel(), minlength=m))
+                        lead=keep.lead.to_numpy(), home=np.where(keep.off.to_numpy() == keep.game.map(side.home).to_numpy(), 1.0, -1.0), poss=np.bincount(code.ravel(), minlength=m))
     clock = b.minutes.fillna("0:00").astype(str).str.split(":", expand=True).astype(float)
     b = b.assign(seconds=clock[0] * 60 + clock[1])
     who = b[b.seconds > 0].groupby(["person_id", "team_id"]).seconds.sum().rename_axis(["player", "team"]).reset_index()
