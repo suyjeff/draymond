@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from fetch import BIO, BOX, POSS, RAW, ROSTER, get
+from fetch import BIO, BOX, POSS, RAW, ROSTER, SCHEDULE, get
 from flags import mark
 from ratings import DEF, OFF
 
@@ -22,7 +22,7 @@ GAMES = 1230                    # in a full regular season
 def fetch(y=settings.TRACKED):
     """Replace the saved copy with today's. It is kept apart from the files gravity.py learned from."""
     folder = RAW / str(y) / "live"
-    for url, name in ((POSS, "possessions.parquet"), (BOX, "box.csv"), (BIO, "bio.parquet"), (ROSTER, "roster.csv")):
+    for url, name in ((POSS, "possessions.parquet"), (BOX, "box.csv"), (BIO, "bio.parquet"), (ROSTER, "roster.csv"), (SCHEDULE, "schedule.parquet")):
         new = folder / f"new_{name}"
         new.unlink(missing_ok=True)
         get(url.format(y1=y + 1), new)
@@ -50,7 +50,7 @@ def season(y=settings.TRACKED, folder=None):
     both = keep[OFF + DEF].to_numpy()
     players, code = np.unique(both, return_inverse=True)
     code, m = code.reshape(both.shape), len(players)
-    s = SimpleNamespace(y=y, game=keep.game.to_numpy(), pts=keep.pts.to_numpy(float) * 100, players=players, o=code[:, :5], d=code[:, 5:],
+    s = SimpleNamespace(y=y, game=keep.game.to_numpy(), off=keep.off.to_numpy(), dfn=keep["def"].to_numpy(), pts=keep.pts.to_numpy(float) * 100, players=players, o=code[:, :5], d=code[:, 5:],
                         home=np.where(keep.off.to_numpy() == keep.game.map(side.home).to_numpy(), 1.0, -1.0), poss=np.bincount(code.ravel(), minlength=m))
     clock = b.minutes.fillna("0:00").astype(str).str.split(":", expand=True).astype(float)
     b = b.assign(seconds=clock[0] * 60 + clock[1])

@@ -20,6 +20,7 @@ TRACKING = "https://github.com/sportsdataverse/sportsdataverse-data/releases/dow
 HUSTLE = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_hustle/leaguehustlestatsplayer_regular-season_totals_{y1}.parquet"
 TABLES = ["drives", "passing", "possessions", "catchshoot", "pullupshot", "painttouch", "speeddistance", "rebounding", "defense"]
 BIO = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_leaguedash/player_bio_{y1}.parquet"    # height, age and draft slot
+SCHEDULE = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_schedules/nba_schedule_{y1}.parquet"    # the date of every game
 ROSTER = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_rosters/rosters_{y1}.csv"  # birthdates
 
 
@@ -67,6 +68,7 @@ if __name__ == "__main__":
         jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
         jobs += [ex.submit(get, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
         jobs += [ex.submit(get, BIO.format(y1=y + 1), RAW / str(y) / "bio.parquet") for y in years]
+        jobs += [ex.submit(get, SCHEDULE.format(y1=y + 1), RAW / str(y) / "schedule.parquet") for y in years]
         jobs += [ex.submit(get, SHOTS.format(y1=y + 1), RAW / str(y) / "shots.parquet") for y in years if "--shots" in sys.argv]
         if "--tracking" in sys.argv:
             jobs += [ex.submit(get, TRACKING.format(name=n, y1=y + 1), RAW / str(y) / "tracking" / f"{n}.parquet") for y in years if y >= 2013 for n in TABLES]

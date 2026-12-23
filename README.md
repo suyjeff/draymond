@@ -297,9 +297,42 @@ Done on 2026-12-23, to find out whether the model computes what it claims, and w
 
 **4. Retuning failed.** Choosing the pulls, the padding and the fades together gained -0.003 ± 0.013 on games and -0.017 ± 0.022 on regulars over 2015-16 to 2022-23, and -0.003 ± 0.022 and -0.054 ± 0.041 on the exam seasons. Even the best combination in hindsight barely differs from ours.
 
-**5. Learning during the season would help more than any tuning.** In a one-off check, correcting the forecast with the season's results so far, ten times a season, cut the miss on later games by 0.17 ± 0.04 points over 2015-16 to 2022-23 and 0.29 ± 0.09 on the exam seasons. It isn't built.
+**5. Learning during the season would help more than any tuning.** In a one-off check, correcting the forecast with the season's results so far, ten times a season, cut the miss on later games by 0.17 ± 0.04 points over 2015-16 to 2022-23 and 0.29 ± 0.09 on the exam seasons. Stage 10 builds it.
 
 **6. This season, which nothing was tuned on:** over the first 436 games the saved forecast misses a game by 14.66 points, against 16.00 for calling everyone average (gain 1.33 ± 0.54). Both are told who was on the floor.
+
+## Stage 10: learning during the season
+
+```bash
+.venv/bin/python src/today.py                  # fetch the latest games, then every player's rating as of today (under a minute)
+.venv/bin/python src/today.py Curry Green      # the same, then those players
+.venv/bin/python src/update.py                 # the tests on past seasons (about 5 minutes)
+```
+
+The forecast made before the season stays where it is. `today.py` corrects it with every game played so far: if a player's teams keep doing better with him on the floor than all ten forecasts said, his rating moves up. It moves slowly, because each player is held to his forecast until there is enough evidence. The full table goes to `data/forecast/today.csv`.
+
+Tested on past seasons week by week, each week forecast only from games on earlier dates. "Rest of season" freezes the forecast after a quarter, half and three quarters of the games and scores it on what's left.
+
+| Gain over leaving the forecast alone | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| Rest of season, regulars | 0.27 ± 0.07 | 0.39 ± 0.15 |
+| Rest of season, outliers | 0.19 ± 0.11 | 0.46 ± 0.19 |
+| Game margins | 0.16 ± 0.04 | 0.29 ± 0.09 |
+
+Four more ideas were tested on top and dropped. Gains are for regulars over the rest of the season:
+
+| Idea | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| This season's box scores | 0.010 ± 0.029 | 0.004 ± 0.035 |
+| A whole team can surprise | 0.002 ± 0.009 | 0.024 ± 0.021 |
+| Take out hot and cold shooting | -0.022 ± 0.035 | 0.021 ± 0.044 |
+| Recent weeks count more | 0.004 ± 0.005 | -0.012 ± 0.008 |
+
+- **The first way of scoring this was wrong, and was replaced.** It added up the weekly misses over a season, which lets an overreaction in one week cancel the luck that caused it. On pure noise it showed a gain of 0.60. The rule in `src/settings.py` says what changed and when. Earlier stages forecast each season once, so they don't have this problem.
+- **What isn't a fresh test.** A quick look at the main idea on the exam seasons came before the rule. The fresh test is this season's games from 2026-12-23 on, which `today.py` tracks. After 436 games the correction had gained 0.01 ± 0.13, about what's expected this early: in past seasons most of the gain came late.
+- **Ranges aren't updated.** The 80% ranges from stage 8 belong to the forecast made before the season.
+- The settings used are saved in `reference/levers/2026_update.csv` and stay fixed for the season.
+- Game dates come from sportsdataverse's schedules. Game numbers don't follow the calendar when games are moved.
 
 ## Levers: ideas followed through 2026-27
 
@@ -328,6 +361,6 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 - 2019-20 is missing three games that have box scores but no log.
 - About 20 games are off on score or minutes, and roughly 1 in 13 has a plus-minus that is off, usually by 1 to 3 points.
 
-Data: [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) for play-by-play and matchups, [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) for box scores, rosters, draft slots and heights.
+Data: [shufinskiy/nba_data](https://github.com/shufinskiy/nba_data) for play-by-play and matchups, [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) for box scores, rosters, draft slots, heights and game dates.
 
 <!-- Unofficially: Dirty Regression Accounting for Yelling, Moving screens, Officials, Nut shots and Defense. -->

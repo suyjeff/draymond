@@ -141,3 +141,39 @@ RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each
 # through our rules, and up to a third passed stage 3's and one in six stage 4's. So a new idea has to gain more than TWO.
 # Rules already written, such as the one for levers, stay as they are, but a pass by less than two is only a lead.
 RETUNE = dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(2000, 4000, 8000, 16000), pad=(100, 300, 1000), box_fade=(.1, .2, .35, .5), edge_fade=(.6, .8, 1))
+
+# Stage 10, learning during the season (update.py), written down before any step was run on games in their true order. Every
+# Monday the forecast is corrected with the games played before that day, and scored on the week that follows. The forecast
+# made before the season stays the starting point and is never remade. Tried in this order, each on top of what was kept
+# before it:
+#   results  how teams did with each player on the floor, against the forecast. `pull_off` and `pull_def` hold every player to
+#            his forecast until there is evidence
+#   box      his box scores this season, against what the forecast implied. `settle` is the possessions after which they count
+#            for half. How much of such a change lasts is learned from the seasons before
+#   team     a team can surprise as a whole, so its players don't get all the credit or blame. `team` holds that to zero
+#   luck     hot and cold shooting on threes and free throws is taken out of the results, all of it for the defense and half for the
+#            offense, as in the model
+#   recent   a week counts for a little less with every week that passes, results and box scores alike
+# Every season's settings are the ones with the smallest miss over the seasons before it, from 2014-15 on, and the exam
+# seasons use the ones chosen for 2023-24. A step stays if, over FORECAST, the miss on regulars falls by more than BAR margins
+# of error, with outliers and game margins no worse, and none of the three gets worse on the exam seasons.
+# What was known before: a quick check of `results` alone, on all seasons, with one pull for both ends and games ordered by
+# number instead of date, gained 0.17 ± 0.04 on games over FORECAST and 0.29 ± 0.09 on the exam seasons. So for `results` the
+# exam is not a fresh test. The fresh test is the rest of 2026-27, from 2026-12-23 on.
+#
+# Changed after the first run, before computing the new measure: players are now judged by freezing the forecast after a
+# quarter, half and three quarters of the season's games (CHECKS) and scoring it on the rest of the season. At first it was
+# the season total of the weekly misses, as in the other stages, and that rewards overreacting: a lucky October raises the
+# forecast, November then misses low, and the two cancel in the total. On pure noise, with nothing to learn, it showed a gain
+# of 0.60. Its results (1.05 for `results`, 0.16 for `box`, 0.07 for `team`, -0.28 for `luck`, -0.05 for `recent`) mean
+# nothing. Game margins don't have the problem, since each game is forecast once. They were seen in that run: `results`
+# gained 0.16 ± 0.04 and 0.29 ± 0.09, and none of the other four gained more than its margin of error on FORECAST. The steps,
+# their settings, the order and the rest of the rule are as they were.
+# Outcome: `results` passed (regulars 0.27 ± 0.07, exam 0.39 ± 0.15) with a pull of 8,000 on both ends, and is used by
+# today.py. Over FORECAST none of the other four gained more than its margin of error on regulars, so they are switched off.
+# On the exam seasons `team` gained a little (regulars 0.024 ± 0.021, games 0.017 ± 0.012), which is not enough on its own.
+BAR = 2
+FRESH = "2026-12-23"            # games from this day on had not been played when the rule was written
+CHECKS = (.25, .5, .75)
+UPDATE = {"results": dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(4000, 8000, 16000, 32000)), "box": dict(settle=(500, 1000, 2000, 4000)),
+          "team": dict(team=(1000, 3000, 10000)), "luck": dict(luck=(True,)), "recent": dict(recent=(.9, .95, .98))}
