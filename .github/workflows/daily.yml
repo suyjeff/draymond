@@ -23,6 +23,8 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: 1 # with more, pyarrow 21 now and then crashes as a script closes, after its work is done
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

@@ -589,10 +589,12 @@ Does the league's injury report improve stage 16's forecast of who plays and how
 
 - **A page can load it directly** from `https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json`. GitHub lets any site read it and may serve a copy up to 5 minutes old.
 - **If something is off, nothing goes out.** The file stays as it was when a download fails, a number is missing or absurd, wins don't add up, it knows fewer games than the one before, or our source has fallen days behind. The run shows as failed. In opening week it waits without failing until every team has a box score. If that is still so on November 15, it fails.
+- **A crash that came and went.** On December 24, 2026 one run failed after its grades were saved. pyarrow, which reads our data files, sometimes crashes as a script closes: 68 of 500 times for a script that only reads one file, on a busy computer. With one thread it was 0 of 800, so the job uses one.
 - **After the last game** it saves the final ratings and wins, with `over` set to true and no playoff chances.
 - **Every fall, by hand,** after the April verdicts and before October. GitHub turns schedules off after 60 days without activity in a public repo, so also check that this one is on.
 
 ```bash
+export OMP_NUM_THREADS=1
 .venv/bin/python src/fetch.py 2026 --shots --tracking --again && .venv/bin/python src/rebuild.py 2026 && .venv/bin/python src/check.py 2026     # the finished season
 # then move TRACKED in src/settings.py to the new season. EXAM stays. In this order:
 .venv/bin/python src/levers.py --freeze    # the new season's forecast. Commit it before the first game
