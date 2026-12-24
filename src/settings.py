@@ -519,6 +519,33 @@ PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
 #     one worth 0.06 would fail them about one time in four. So a pass is modest evidence.
 #   - A pass means it can be switched on for 2027-28, if Jeff says so then. A fail means it is dropped. There is no third test.
 RETEST_FROM = "2026-12-24"
+
+# Stage 22, players who are out for the season (ruled_out.py). Written down before any forecast was made with it. It only touches the
+# simulations of stage 17: no rating changes, and it is kept apart from stage 20's retest. The design is our own. Jeff asked for it.
+# What was known before: stage 21, where Orlando's chance fell from 87% to 79% this season without a man who is out for the year, and
+# from a count of what the reports say about knees and Achilles tendons, without looking at who came back.
+# The league's reports never say "out for the season". A public archive of injuries does (Pro Sports Transactions), but it writes that next to the
+# day someone was first hurt, also when it was decided weeks later. That is knowing the future, so it isn't used. What is left is the
+# diagnosis. Someone is out for the season from the day a report that counts (stage 20's, before noon) lists him as out with
+#   - a hurt ACL, whatever the words, unless it is only a sprain, sore, or being managed (MILD), or
+#   - an Achilles tendon that is torn or ruptured, or was repaired or operated on (TORN),
+# if he has played this season before that day. Whoever hasn't may be coming back from last year's injury. If he plays again, it is off.
+# From then on he gets no minutes in the simulations and his team's others share them. Nothing is learned or tuned.
+# Judged from the start of the weeks in SEASON_FROM, 2018-19 to 2025-26, exam seasons included because nothing is chosen, every season with the
+# settings of the season being played. Same random numbers with and without. It passes if
+#   1. at most 1 in 20 of them play again in that regular season,
+#   2. the typical miss on wins in the rest of the season, over the teams that have such a man, falls by more than BAR margins of error, and
+#   3. the Brier score of playoff chances, over all teams, is no worse.
+# If only 2 fails, with a gain between one and BAR margins of error, it is watched for another year. Otherwise it is dropped.
+# Few men will qualify, so 2 may fail for lack of cases. To tell that apart from an idea worth nothing, one ceiling is shown, with no say:
+# the same for everyone who missed his team's latest game hurt and never played again that season, whoever knew. That is about the most any list of injuries could do.
+# Correction to the ceiling, after a first look at the scores: it now takes everyone who missed that game for whatever reason, because players who
+# are out for long often drop off the box score and it had caught only 9 of the 38 who were ruled out. It had shown a gain of 0.097 ± 0.125 wins.
+# Outcome: dropped. None of the 32 men ruled out played again that season, but the 42 teams that had one get -0.002 ± 0.110 wins closer, and
+# playoff chances 0.00014 ± 0.00021. The ceiling is 0.052 ± 0.068 wins and 0.00106 ± 0.00063. A review found that reasons on several lines had been
+# read cut off, missing 4 of the 32. Before that it was 0.011 ± 0.120 wins, with the same verdict.
+TORN, MILD = r"tear|torn|rupture|repair|surg", r"sprain|sore|manage"
+MAY_RETURN = 1 / 20
 REPORTED = range(2019, 2023)
 CUTOFF = 11                     # o'clock in New York
 SEEN = 50

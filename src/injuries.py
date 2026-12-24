@@ -121,13 +121,24 @@ def teams(y):
     return {a: (int(i), "LA Clippers" if a == "LAC" else n) for a, i, n in t.itertuples(index=False, name=None)}
 
 
+def around(lines, i, who):
+    """The parts of a player's reason on the lines right above and below his, where a long one is wrapped: what starts right of his name."""
+    right = re.search(re.escape(who), lines[i]).end()
+    out = []
+    for j in (i - 1, i + 1):
+        cells = list(re.finditer(r"\S+(?: \S+)*", lines[j])) if 0 <= j < len(lines) else []
+        own = [c[0] for c in cells if c.start() >= right and c[0] != "-"]
+        out.append(" ".join(own) if own and not any(c[0] in STATUS or "NOT YET SUBMITTED" in c[0] for c in cells) else "")
+    return out
+
+
 def read(text, by):
-    """The rows of a report: day, matchup, team, player, status, reason. A team that hasn't submitted has the status "waiting" and one
+    """The rows of a report: day, matchup, team, player, status, reason on his line, whole reason. A team that hasn't submitted has the status "waiting" and one
     with nobody to list has "", both without a player. `by` is teams(). Also returns the lines that look like a player but couldn't be read."""
     day = pair = team = None
     rows, lost, on = [], [], {}
-    for line in text.splitlines():
-        line = line.replace("\f", "")
+    lines = text.replace("\f", "").splitlines()
+    for i, line in enumerate(lines):
         if m := re.match(r"\s*(\d\d/\d\d/\d{4})\b", line):                 # the time after it can be missing
             day, line = pd.to_datetime(m[1], format="%m/%d/%Y"), line[m.end():]
         line = re.sub(r"^\s*\d\d:\d\d \(ET\)", "", line)
@@ -142,7 +153,7 @@ def read(text, by):
                 team, cells = by[a][0], cells[1:]
                 break
         if any("NOT YET SUBMITTED" in c for c in cells):
-            rows.append((day, pair, team, "", "waiting", ""))
+            rows.append((day, pair, team, "", "waiting", "", ""))
             on[day, pair, team] = True
             continue
         at = next((i for i, c in enumerate(cells) if c in STATUS), None)
@@ -152,9 +163,10 @@ def read(text, by):
         if who is None or team is None or day is None:
             lost.append(line.strip())
             continue
-        rows.append((day, pair, team, who, cells[at], " ".join(cells[cells.index(who) + 1:at] + cells[at + 1:])))
+        reason, (above, below) = " ".join(cells[cells.index(who) + 1:at] + cells[at + 1:]), around(lines, i, who)
+        rows.append((day, pair, team, who, cells[at], reason, " ".join(f"{above} {reason} {below}".split())))
         on[day, pair, team] = True
-    return rows + [(*k, "", "", "") for k, named in on.items() if not named], lost
+    return rows + [(*k, "", "", "", "") for k, named in on.items() if not named], lost
 
 
 def plain(name):
@@ -186,7 +198,7 @@ def listed(y):
         got, bad = read(r["text"], by)
         lost += bad
         rows += [(x[0], *x[2:], pd.Timestamp(r["printed"]) >= day) for x in got if x[0] == day and (day, frozenset(by[a][0] for a in x[1] if a in by)) in real]
-    t = pd.DataFrame(rows, columns=["day", "team", "name", "status", "reason", "morning"])
+    t = pd.DataFrame(rows, columns=["day", "team", "name", "status", "reason", "whole", "morning"])
     waiting = t[t.status == "waiting"][["day", "team"]].drop_duplicates().assign(waiting=True)
     sent = t[["day", "team", "morning"]].drop_duplicates(["day", "team"]).merge(waiting, on=["day", "team"], how="left")
     sent = sent[sent.waiting.isna()].drop(columns="waiting")
@@ -201,7 +213,7 @@ def listed(y):
     exact["player"] = exact.player.fillna(short)
     missing = exact[exact.player.isna()]
     found = exact.dropna(subset=["player"]).astype({"player": int}).drop_duplicates(["day", "team", "player"], keep="last")
-    return found[["day", "team", "player", "group"]], sent, missing, lost
+    return found[["day", "team", "player", "group", "whole"]], sent, missing, lost
 
 
 def season(y):
@@ -214,7 +226,7 @@ def season(y):
     if y not in SEASONS:
         return t.assign(group="", morning=False)
     who, sent, *_ = listed(y)
-    t = t.merge(sent, on=["day", "team"], how="left").merge(who, on=["day", "team", "player"], how="left")
+    t = t.merge(sent, on=["day", "team"], how="left").merge(who.drop(columns="whole"), on=["day", "team", "player"], how="left")
     t["group"] = np.where(t.morning.isna(), "", t.group.fillna("not listed"))
     return t.assign(morning=t.morning.eq(True))
 

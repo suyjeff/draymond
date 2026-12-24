@@ -36,10 +36,10 @@ def test_both_layouts_are_read():
     rows, lost = injuries.read(OLD, BY)
     a, b = pd.Timestamp("2019-01-15"), pd.Timestamp("2019-01-16")
     assert not lost and [(x[0], *x[2:5]) for x in rows] == [(a, 1, "Covington, Robert", "Out"), (a, 1, "Rose, Derrick", "Available"), (b, 4, "Bradley, Avery", "Out"), (b, 3, "", "waiting"), (a, 2, "", "")]
-    assert injuries.group(*rows[2][4:]) == "g league" and injuries.group(*rows[0][4:]) == "out"
+    assert injuries.group(*rows[2][4:6]) == "g league" and injuries.group(*rows[0][4:6]) == "out"
     rows, lost = injuries.read(NEW, BY)
     assert not lost and [x[2:5] for x in rows] == [(1, "Eason, Tari", "Out"), (1, "Hinton, Nate", "Out"), (2, "Embiid, Joel", "Questionable"), (4, "", "waiting"), (3, "", "")]
-    assert [injuries.group(*x[4:]) for x in rows[:3]] == ["out", "g league", "questionable"]
+    assert [injuries.group(*x[4:6]) for x in rows[:3]] == ["out", "g league", "questionable"]
 
 
 def test_a_date_without_a_time_is_still_a_date():
@@ -86,7 +86,7 @@ def test_only_todays_games_and_teams_that_submitted_are_used(tmp_path, monkeypat
     one = {"printed": "2019-01-14 20:30:00", "published": "2019-01-14 20:30:09-05:00", "text": OLD}
     write(r={"2019-01-15": one})
     who, sent, missing, lost = injuries.listed(2018)
-    assert who.values.tolist() == [[pd.Timestamp("2019-01-15"), 1, 10, "out"], [pd.Timestamp("2019-01-15"), 1, 11, "available"]]
+    assert who.drop(columns="whole").values.tolist() == [[pd.Timestamp("2019-01-15"), 1, 10, "out"], [pd.Timestamp("2019-01-15"), 1, 11, "available"]]
     assert sorted(sent.team) == [1, 2] and not sent.morning.any() and missing.empty and not lost       # nobody listed for team 2, so all are healthy
     dead = "01/15/2019   07:00 (ET)   MIN@LAL   Minnesota Timberwolves   NOT YET SUBMITTED\n"           # postponed, but still printed
     write(r={"2019-01-15": {**one, "text": OLD + dead}})
@@ -134,3 +134,19 @@ def test_being_turned_away_isnt_saved_as_no_report(tmp_path, monkeypatch):
     monkeypatch.setattr(injuries, "report", lambda day: None if day.day == 3 else {"text": "y"})
     injuries.fetch(2023)
     assert sorted(json.loads(gzip.decompress(path.read_bytes()))) == ["2024-01-01", "2024-01-02", "2024-01-04", "2024-01-05", "2024-01-06"]
+
+
+def test_a_reason_that_is_wrapped_is_read_whole():
+    text = """                                                                                         Injury/Illness - Left Achilles Tendon;
+                                                 Wiseman, James           Out
+                                                                                         Tear
+
+                       New York Knicks                                                   Injury/Illness - Left Hamstring;
+                                                 Achiuwa, Precious        Out
+                                                                                         Strained
+
+                                                 Hart, Josh               Out            Injury/Illness - Left Knee; Bruise"""
+    lines = text.splitlines()
+    assert injuries.around(lines, 1, "Wiseman, James") == ["Injury/Illness - Left Achilles Tendon;", "Tear"]
+    assert injuries.around(lines, 5, "Achiuwa, Precious") == ["Injury/Illness - Left Hamstring;", "Strained"]
+    assert injuries.around(lines, 8, "Hart, Josh") == ["", ""]
