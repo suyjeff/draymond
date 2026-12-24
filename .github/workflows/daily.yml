@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      OMP_NUM_THREADS: 1 # with more, pyarrow 21 now and then crashes as a script closes, after its work is done
+      OMP_NUM_THREADS: 1 # fewer crashes as pyarrow closes. src/run.py avoids the rest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -36,9 +36,9 @@ jobs:
           python-version: "3.9"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python src/fetch.py --live
-      - run: python -m pytest -q tests/test_playing.py tests/test_publish.py tests/test_grade.py tests/test_sitedata.py
-      - run: python src/publish.py results/latest.json
+      - run: python src/run.py src/fetch.py --live
+      - run: python src/run.py -m pytest -q tests/test_playing.py tests/test_publish.py tests/test_grade.py tests/test_sitedata.py tests/test_run.py
+      - run: python src/run.py src/publish.py results/latest.json
       - name: Save the results
         id: save
         working-directory: results
@@ -49,8 +49,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "$(python -c "import json; d = json.load(open('latest.json')); print(d['games'], 'games, through', d['through'])")"
           git push
-      - run: python src/grade.py results --keep
-      - run: python src/grade.py results
+      - run: python src/run.py src/grade.py results --keep
+      - run: python src/run.py src/grade.py results
       - name: Save the forecasts and grades, also when grading failed
         if: ${{ !cancelled() }}
         working-directory: results
@@ -71,8 +71,8 @@ jobs:
       - name: Replace the website's data. The rest is saved already if this fails
         if: ${{ !cancelled() && steps.save.outcome == 'success' }}
         run: |
-          python src/sitedata.py results/latest.json site-data
+          python src/run.py src/sitedata.py results/latest.json site-data
           if [ -d site-data ]; then bash .github/save_site_data.sh site-data; fi # nothing is written before the season starts
       - name: Say so when an alarm rings for the first time
         if: ${{ !cancelled() }}
-        run: python src/grade.py results --ring
+        run: python src/run.py src/grade.py results --ring
