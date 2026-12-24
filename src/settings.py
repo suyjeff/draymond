@@ -382,6 +382,28 @@ TREE_PULL = 50000               # possessions of a player without a miss that ev
 # ranges held 79.6% over FORECAST but 70.0% on the exam seasons, so lately they are too narrow. The simulations are used, and that is
 # said next to the ranges. A first run matched seasons with the wrong ratings when it chose LASTING and OFF_BY, and gave 86.1% and
 # 81.9%. That was a bug, so only the second run counts. Nothing else about the test changed.
+# Stage 18, checking the simulations (checks.py). Written down before any of it was run, but after stage 17's results were known: the
+# 80% ranges held 80% over FORECAST and 70% on the exam seasons. The ratings don't change, whatever comes out.
+#   Is it built right?
+#   1. In every run the wins add up to the games played. A second, plain version, written apart from the first, gives the same average
+#      wins (within 0.3) and the same spread (within 5%).
+#   2. Changing every result and box score after the starting day changes nothing in the forecast.
+#   3. The season being played goes through the same code as the past seasons it was tested on, and gives the same answer from the same files.
+#   4. Another set of 2,000 runs moves no team by more than 0.5 wins or 4 points of playoff chance.
+#   Is it right about basketball? From the start of the weeks in SEASON_FROM, FORECAST and exam seasons together, because playoff
+#   places are few. Margins of error come from redrawing whole seasons.
+#   5. Win chances: the Brier score is better than with each team's margin so far in place of our strengths, and the chances are neither
+#      too bold nor too timid: the slope of what happened on what we said is within BAR margins of error of 1.
+#   6. Playoff chances: the same two questions. Until 2019-20 the first eight of each conference went, since then the first six and two
+#      from the play-in games.
+#   7. Players: the typical miss on minutes in the rest of the season is smaller than from his minutes per team game so far.
+#   8. Ranges: the share that 50%, 80% and 90% ranges hold, by season. They hold if 80% is within BAR margins of error of what they held.
+#   Whatever fails is said where it's shown, or fixed if it's a bug.
+#   One fix for the ranges is tried, whether or not 8 passes: OFF_BY is chosen from FINER so that the ranges of the seasons before held closest to
+#   80%, in place of the best score. It's used if over all seasons together the ranges hold between 75% and 85%, closer to 80% than now,
+#   and the score (crps) is no worse by more than its margin of error. The exam seasons were seen before this, so it can't be a clean
+#   pass: that takes 2026-27.
+FINER = tuple(x / 2 for x in range(13))    # points per game
 WANE = (5, 10, 20, 40, 1000)    # his own games
 AHEAD = (1, 2, 4, 8, 16, 32, 64)    # team games from now. In between, by the logarithm
 SEASON_FROM = (2, 6, 10, 15)    # weeks into the season
