@@ -1,9 +1,9 @@
-"""Do the league's injury reports tell us who plays? Usage: python src/injuries.py --fetch   (the reports: once, about 15 minutes)
+"""Do the league's injury reports tell us who plays? Usage: python src/injuries.py --fetch   (the reports: once, about 3 minutes)
                                                        python src/injuries.py           (the test, after src/playing.py)
 
 Playing time only, and nothing here is used by the forecasts we publish. The rules are in settings.py under stage 20.
-The reports are the league's own PDFs, linked from https://official.nba.com/nba-injury-report-2025-26-season/. Only the text of the one
-report a day that counts is kept, in data/raw/<season>/reports.json.gz. Reading them needs `pdftotext`, from poppler.
+The reports are the league's own PDFs, at URL below. Only the text of the one report a day that counts is kept, in
+data/raw/<season>/reports.json.gz (1.4 MB for all seasons). Reading them needs `pdftotext`, from poppler. --look shows how well they were read.
 """
 import gzip
 import json
@@ -242,10 +242,11 @@ def tonight(t, fit, says):
     use = (t.group != "").to_numpy() & t.known.to_numpy() & ~first
     out["listed"] = np.where(use, norm.cdf(new) * usual, out.stage16)
     out["limits"] = np.where(use, out.listed * ratio, out.listed)
+    out["limits alone"] = np.where(use, out.stage16 * ratio, out.stage16)
     return out.assign(group=t.group, morning=t.morning, known=t.known, before=norm.cdf(z), after=norm.cdf(new))
 
 
-STEPS = ["stage16", "listed", "limits"]
+STEPS = ["stage16", "listed", "limits", "limits alone"]                      # the last is what `limits` means if `listed` fails
 
 
 def misses(x, times, w, g, y):
@@ -262,16 +263,24 @@ def misses(x, times, w, g, y):
     return P.assign(morning=P.game.map(morning).eq(True)), G.assign(morning=G.game.map(morning).eq(True))
 
 
+def judged(P, M, a, b, spans):
+    """playing.judge() for minutes and for games, every span on its own core."""
+    jobs = [(t[t.season.isin(s)][["season", a, b, *sides]], a, b, sides, [(n, s)]) for t, sides in ((P, ["team"]), (M, ["home", "away"])) for n, s in spans]
+    with ProcessPoolExecutor(4) as ex:
+        out = list(ex.map(playing.judge, *zip(*jobs)))
+    return pd.concat(out[:len(spans)]), pd.concat(out[len(spans):])
+
+
 def verdict(P, M, G, a, b):
     """The rule for step `a` against `b`."""
-    spans = [("2019-20 to 2022-23", settings.REPORTED), ("exam seasons", settings.EXAM), *((f"{y}-{(y + 1) % 100}", [y]) for y in [*settings.REPORTED, *settings.EXAM])]
-    minutes, games = playing.judge(P, a, b, ["team"], spans), playing.judge(M, a, b, ["home", "away"], spans)
+    spans = [("2019-20 to 2022-23", settings.REPORTED), ("exam seasons", settings.EXAM), ("all seven, no say", [*settings.REPORTED, *settings.EXAM]), *((f"{y}-{(y + 1) % 100}", [y]) for y in [*settings.REPORTED, *settings.EXAM])]
+    minutes, games = judged(P, M, a, b, spans)
     late = G[G.season.isin(odds.SEASONS)]
     gain, sure = odds.closer(late, f"{a} chance", f"{b} chance")
     print(f"\n===== {a} against {b}\nTypical miss: minutes per player\n{minutes.round(4).to_string()}\n\nTypical miss: game margin\n{games.round(4).to_string()}\n\nBrier score, 2021-22 to 2025-26: gain {gain:.4f} ± {sure:.4f}")
     m, g = minutes.iloc[0], games.iloc[0]
     exam = minutes.gain.iloc[1] >= 0 and games.gain.iloc[1] >= 0
-    if a == "listed":
+    if a == "listed":                                                       # the two steps have rules of their own
         ok = {"both misses fall": m.gain > settings.BAR * m["give or take"] and g.gain > settings.BAR * g["give or take"], "holds on the exam seasons": exam, "Brier score no worse": gain >= 0}
     else:
         ok = {"minutes gain": m.gain > settings.BAR * m["give or take"], "games no worse": g.gain >= -g["give or take"], "holds on the exam seasons": exam}
@@ -310,7 +319,7 @@ if __name__ == "__main__":
         for y in SEASONS:
             fetch(y)
         raise SystemExit
-    every = [y for y in range(settings.TUNE[0], settings.TRACKED + 1)]
+    every = range(settings.TUNE[0], settings.TRACKED + 1)
     if "--look" in sys.argv:                                                # what was read, without any forecast
         for y in SEASONS:
             who, sent, missing, lost = listed(y)
@@ -338,11 +347,14 @@ if __name__ == "__main__":
             G.loc[now, f"{c} chance"] = norm.cdf(G.loc[now, c] * odds.probit(old[[c]], old.won.to_numpy())[0])
     M = G.assign(**{c: G[c] - (G.home_pts - G.away_pts) for c in STEPS})
     first = verdict(P, M, G, "listed", "stage16")
-    verdict(P, M, G, "limits", "listed" if first else "stage16")
+    print("\n`limits`, on top of what was kept" + ("" if first else ", which is stage 16. For information, also on top of `listed`"))
+    verdict(P, M, G, *(("limits", "listed") if first else ("limits alone", "stage16")))
+    if not first:
+        verdict(P, M, G, "limits", "listed")
     print("\nBrier score")
     odds.report(G[G.season.isin(odds.SEASONS)], [f"{c} chance" for c in STEPS])
     m = [("2019-20 to 2022-23", settings.REPORTED), ("exam seasons", settings.EXAM)]
-    print("\nOnly games with a morning report\n" + pd.concat([playing.judge(P[P.morning], "listed", "stage16", ["team"], m), playing.judge(M[M.morning], "listed", "stage16", ["home", "away"], m)]).round(4).to_string())
+    print("\nOnly games with a morning report\n" + pd.concat(judged(P[P.morning], M[M.morning], "listed", "stage16", m)).round(4).to_string())
     X = X[X.known & (X.group != "") & (X.season >= settings.REPORTED[0])]
     X["did"] = (X.minutes_played > 0).astype(float)
     X["span"] = np.where(X.season.isin(settings.EXAM), "exam", "2019-22")
