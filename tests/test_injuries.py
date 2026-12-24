@@ -86,7 +86,7 @@ def test_only_todays_games_and_teams_that_submitted_are_used(tmp_path, monkeypat
     one = {"printed": "2019-01-14 20:30:00", "published": "2019-01-14 20:30:09-05:00", "text": OLD}
     write(r={"2019-01-15": one})
     who, sent, missing, lost = injuries.listed(2018)
-    assert who.values.tolist() == [[pd.Timestamp("2019-01-15"), 1, 10, "out"], [pd.Timestamp("2019-01-15"), 1, 11, "available"]]
+    assert who.drop(columns="reason").values.tolist() == [[pd.Timestamp("2019-01-15"), 1, 10, "out"], [pd.Timestamp("2019-01-15"), 1, 11, "available"]]
     assert sorted(sent.team) == [1, 2] and not sent.morning.any() and missing.empty and not lost       # nobody listed for team 2, so all are healthy
     dead = "01/15/2019   07:00 (ET)   MIN@LAL   Minnesota Timberwolves   NOT YET SUBMITTED\n"           # postponed, but still printed
     write(r={"2019-01-15": {**one, "text": OLD + dead}})

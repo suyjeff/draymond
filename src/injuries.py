@@ -201,7 +201,7 @@ def listed(y):
     exact["player"] = exact.player.fillna(short)
     missing = exact[exact.player.isna()]
     found = exact.dropna(subset=["player"]).astype({"player": int}).drop_duplicates(["day", "team", "player"], keep="last")
-    return found[["day", "team", "player", "group"]], sent, missing, lost
+    return found[["day", "team", "player", "group", "reason"]], sent, missing, lost
 
 
 def season(y):
@@ -214,7 +214,7 @@ def season(y):
     if y not in SEASONS:
         return t.assign(group="", morning=False)
     who, sent, *_ = listed(y)
-    t = t.merge(sent, on=["day", "team"], how="left").merge(who, on=["day", "team", "player"], how="left")
+    t = t.merge(sent, on=["day", "team"], how="left").merge(who.drop(columns="reason"), on=["day", "team", "player"], how="left")
     t["group"] = np.where(t.morning.isna(), "", t.group.fillna("not listed"))
     return t.assign(morning=t.morning.eq(True))
 
