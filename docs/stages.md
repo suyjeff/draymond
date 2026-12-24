@@ -601,6 +601,27 @@ Playoff chances and win totals set against outside forecasts made on the same da
 - **December 24, 2026, next to three others.** Average distance in projected wins: 1.5 from [TeamRankings](https://www.teamrankings.com/nba/projections/standings/), 1.7 from [Crafted NBA](https://craftednba.com/season-projections), 1.5 from Kalshi's win totals. They are 1.1 to 1.6 from each other. The spread Kalshi's prices imply is about a tenth wider than ours. The biggest gaps in playoff chances: Indiana (ours 28%, TeamRankings 62%, Kalshi 40%), Orlando (86%, 63%, 67%) and Golden State (28%, 17%, 50%).
 - **Return dates would matter for few teams.** Putting in [ESPN's estimated return dates](https://www.espn.com/nba/injuries) for 33 players out into January or later, with a flat 80% chance to play after that, moves a team by about a quarter of a win on average. The exception is a regular lost for the season: Goga Bitadze is, we still give him 35 games, and Orlando falls from 87% to 79% (games through December 22). They don't explain Indiana or Golden State.
 
+## Stage 22: players who are out for the season
+
+```bash
+.venv/bin/python src/ruled_out.py          # the test (about 2 minutes, after src/playing.py and src/injuries.py --fetch)
+```
+
+Do the simulations get better if someone who is out for the season gets no more minutes? Stage 21 showed Orlando losing 8 points of playoff chance that way. **It fails its rule and is dropped.** The rule was committed before any score, and it asked for a gain of two margins of error in wins.
+
+| Gain, 2018-19 to 2025-26 | Teams touched | Wins, typical miss | Playoff chances, Brier score |
+|---|---|---|---|
+| Ruled out by the league's reports | 38 | 0.011 ± 0.120 (4.539 to 4.529) | 0.00015 ± 0.00021 |
+| The ceiling: everyone who had stopped playing for good | 435 | 0.054 ± 0.067 (5.226 to 5.171) | 0.00108 ± 0.00062 |
+
+- **Who counts as out.** The reports never say it, so the diagnosis does: a hurt ACL, or an Achilles tendon that is torn or was operated on, for someone who had already played that season. That finds 28 men in eight seasons, and none of them played again.
+- **Why it does so little.** Stage 16 already gives them few games, 14 of the ones left on average, and most of them are average players. The simulated wins of their teams move by 0.24, next to a typical miss of 4.5.
+- **The ceiling isn't much higher.** It uses what nobody could know: who, of all those who missed the latest game, never came back. So a better list of injuries wouldn't change much, and this isn't only a lack of cases.
+- **It can still matter for one team.** The largest change in a playoff chance was 9 points. Orlando this season is like that, and stays a known gap.
+- **A source that couldn't be used.** Pro Sports Transactions' archive, [as copied on Kaggle](https://www.kaggle.com/datasets/loganlauton/nba-injury-stats-1951-2023), does say "out for season", but next to the day someone was first hurt. Mike Conley has it on November 15, 2017, for a sore Achilles tendon. Apart from the summer of 2020, 1 of the 201 men with more than three weeks left played again. Testing with it would have been peeking.
+- **One correction after a first look.** The ceiling had left out players who drop off the box score and showed 0.097 ± 0.125 wins. It has no say in the rule, and the rest didn't change.
+- Every season was played with this season's settings, as in stage 21's look back.
+
 ## The daily job
 
 `.github/workflows/daily.yml` runs at 15:37, 16:17 and 20:17 UTC from October to April. Our source posts the games of the night before around 15:20. [GitHub says](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) runs can start late or be dropped when it is busy: on December 24, 2026 the 16:17 one hadn't started more than an hour later. Every run saves the forecasts for that day and the next, so an evening run covers the next day if the morning ones come after noon. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it. Then it saves the forecasts, grades the earlier ones and keeps the inputs (stage 19).
@@ -676,6 +697,7 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 
 ## Known gaps
 
+- Players who are out for the season keep a chance to play in the simulations. Over many teams it hardly matters (stage 22), but one team can be off by 8 or 9 points of playoff chance.
 - Older on-court and matchup evidence is averaged by how much it still counts, but never divided by less than one possession. For someone away for years that shrinks it toward average, which the write-up in `reference/spec.md` doesn't say. It touches a few players a season, by up to 0.35 points per 100.
 - Birthdates come from every roster we have, so 1 to 11 players a season have one that wasn't on file yet at the time. It changes misses by 0.001 or less, but fixing it would shift this season's saved forecast, so it waits until next season's.
 - 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19 and 2021-22.

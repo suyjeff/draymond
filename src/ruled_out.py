@@ -1,6 +1,7 @@
 """Would the simulations get better if players who are out for the season were left out of them? Usage: python src/ruled_out.py
 (about a minute, after src/playing.py and src/injuries.py --fetch). The rule is in settings.py under stage 22. Nothing here is used by what we publish.
 """
+import re
 from concurrent.futures import ProcessPoolExecutor
 from types import SimpleNamespace
 
@@ -15,25 +16,30 @@ import settings
 import simulate
 
 SEASONS = range(2018, settings.LAST + 1)                                    # those with reports
+REGULAR = 20                                                                # usual minutes of a man who matters, to show the results for their teams apart
 
 
-def over(reason):
-    """Does a reason on a report mean his season is over? "Sprain; ACL" doesn't, in any order."""
-    return pd.Series(reason, dtype=str).str.contains(r"^(?!.*(?:sprain|sore|manage).*\bACL\b)" + f".*(?:{settings.SEASON_OVER})", case=False, regex=True).to_numpy()
+def over(reasons):
+    """Does a reason on a report mean his season is over? It can name several injuries, each starting with its side."""
+    def one(r):
+        for part in re.split(r"[;,/-]\s*(?=(?:left|right|bilateral)\b)", r.lower()):
+            torn = re.search(settings.TORN, part)
+            if re.search(r"\bacl\b|anterior cruciate", part) and (torn or not re.search(settings.MILD, part)) or "achil" in part and torn:
+                return True
+        return False
+    return np.array([one(r) for r in reasons], bool)
 
 
 def ruled(listed, played):
-    """Everyone with such a diagnosis: player and the first day it was on a report after he had played this season. `listed` is from
+    """Every time a report gave someone such a diagnosis after he had played this season: player and day. `listed` is from
     injuries.listed(), `played` has a player and day for every time someone played."""
-    t = listed[(listed.group == "out") & over(listed.reason)]
-    first = played.groupby("player").day.min()
-    t = t[t.player.map(first) < t.day]                                      # NaT, for someone who never played, is never earlier
-    return t.groupby("player").day.min()
+    t = listed[(listed.group == "out").to_numpy() & over(listed.whole)]
+    return t.loc[(t.player.map(played.groupby("player").day.min()) < t.day), ["player", "day"]]      # someone who never played is never earlier
 
 
-def gone(since, played, day):
-    """Who is out for the season on the morning of `day`: ruled out by then, and not seen on the floor since."""
-    who = since[since <= day]
+def gone(t, played, day):
+    """Who is out for the season on the morning of `day`: ruled out by then, and not seen on the floor since. `t` is from ruled()."""
+    who = t[t.day <= day].groupby("player").day.max()
     last = played[played.day < day].groupby("player").day.max().reindex(who.index)
     return set(who.index[(last < who).to_numpy()])
 
@@ -49,10 +55,9 @@ def one(y, w, fit, sd):
         x, r, day = simulate.picture(y, week=week), np.random.default_rng, monday + pd.Timedelta(weeks=week)
         rating = lambda p: w.rating(p, np.full(len(p), min(week, w.table.shape[1] - 1)))
         won = (res.home_pts > res.away_pts).reindex(x.g.game).to_numpy()
-        latest = x.b.assign(day=x.b.game.map(days)).sort_values("day").groupby("player").last()
-        absent = x.t.player.map(latest.played.eq(0) & latest.why.eq("hurt")).to_numpy(bool)
-        never = absent & (x.t.player.map(last).fillna(pd.Timestamp.min) < day).to_numpy()
-        sets = {"now": np.zeros(len(x.t), bool), "ruled": x.t.player.isin(gone(since, played, day)).to_numpy(), "never": never}
+        ruled_by_now = x.t.player.isin(gone(since, played, day)).to_numpy()
+        never = ((x.t.run > 0) & (x.t.player.map(last).fillna(pd.Timestamp.min) < day)).to_numpy() | ruled_by_now
+        sets = {"now": np.zeros(len(x.t), bool), "ruled": ruled_by_now, "never": never}
         row = pd.DataFrame({"season": y, "week": week, "team": x.teams, "wins": simulate.tally(x.g, won[None].astype(float), x.teams)[0], "went": [k in went for k in x.teams]})
         for name, m in sets.items():
             t = x.t.assign(**{f"usual_{fit[0]}": x.t[f"usual_{fit[0]}"].where(~m, 0)})     # no minutes, and everyone else's luck stays the same
@@ -62,18 +67,20 @@ def one(y, w, fit, sd):
             row[name] = o.wins.mean(0)
             row[f"playoffs {name}"] = made if y >= season_check.PLAY_IN else sum(np.bincount(e[:, :8].ravel(), minlength=len(x.teams)) for e in o.seed) / settings.SIMS
             row[f"has {name}"] = np.isin(x.teams, x.t.team[m])
+            row[f"regular {name}"] = np.isin(x.teams, x.t.team[m & (x.t[f"usual_{fit[0]}"] >= REGULAR).to_numpy()])
             if name == "now":
                 games = n.mean(1)
         out.append(row)
         men.append(pd.DataFrame({"season": y, "week": week, "player": x.t.player, "rating": rating(x.t.player), "usual": x.t[f"usual_{fit[0]}"], "games": games, "back": (x.t.player.map(last) >= day).to_numpy(), "ruled": sets["ruled"], "never": never}))
-    back = pd.DataFrame({"season": y, "player": since.index, "day": since.to_numpy(), "back": (last.reindex(since.index) >= since).to_numpy()})
+    first = since.groupby("player").day.min()
+    back = pd.DataFrame({"season": y, "player": first.index, "day": first.to_numpy(), "back": (last.reindex(first.index) >= first).to_numpy()})
     return pd.concat(out), pd.concat(men), back
 
 
-def gains(t, a):
-    """How much closer `a` is than now: wins over the teams it touches, and playoff chances over all teams, each with its margin of error."""
+def gains(t, a, teams="has"):
+    """How much closer `a` is than now: wins over the teams it touches (or `regular`: that lose such a man), and playoff chances over all teams, each with its margin of error."""
     rms = lambda k, m: lambda w: np.average((t[k] - t.wins)[m] ** 2, weights=w[m]) ** .5 if w[m].sum() else np.nan
-    m, y = t[f"has {a}"].to_numpy(), t.went.to_numpy(float)
+    m, y = t[f"{teams} {a}"].to_numpy(), t.went.to_numpy(float)
     draws = lambda w: rms("now", m)(w) - rms(a, m)(w)
     e = ((t["playoffs now"] - y) ** 2 - (t[f"playoffs {a}"] - y) ** 2).to_numpy()
     return SimpleNamespace(n=int(m.sum()), now=rms("now", m)(np.ones(len(t))), then=rms(a, m)(np.ones(len(t))), wins=season_check.sure(t.season, draws), brier=((t["playoffs now"] - y) ** 2).mean(), playoffs=season_check.sure(t.season, lambda w: np.average(e, weights=w)))
@@ -92,6 +99,7 @@ def main():
     for a, name in (("ruled", "Ruled out by the reports"), ("never", "The ceiling: everyone who never came back")):
         k, v = men[men[a]], g[a]
         print(f"\n{name}: {len(k)} man-starts, given {k.games.mean():.1f} games each on average, rated {k.rating.mean():+.1f}\n  wins, {v.n} team-starts: miss {v.now:.3f} -> {v.then:.3f}, gain {v.wins[0]:.3f} ± {v.wins[1]:.3f}"
+              f"\n  of them, {(u := gains(t, a, 'regular')).n} that lose a man of {REGULAR} minutes or more: gain {u.wins[0]:.3f} ± {u.wins[1]:.3f}"
               f"\n  playoff chances, all teams: Brier {v.brier:.4f}, gain {v.playoffs[0]:.5f} ± {v.playoffs[1]:.5f}")
     r = g["ruled"]
     ok = {"rarely play again": back.back.mean() <= settings.MAY_RETURN, "wins closer": r.wins[0] > settings.BAR * r.wins[1], "playoffs no worse": r.playoffs[0] >= 0}

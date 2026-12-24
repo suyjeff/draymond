@@ -527,8 +527,8 @@ RETEST_FROM = "2026-12-24"
 # The league's reports never say "out for the season". A public archive of injuries does (Pro Sports Transactions), but it writes that next to the
 # day someone was first hurt, also when it was decided weeks later. That is knowing the future, so it isn't used. What is left is the
 # diagnosis. Someone is out for the season from the day a report that counts (stage 20's, before noon) lists him as out with
-#   - a hurt ACL, whatever the words, unless it is only a sprain, sore, or being managed, or
-#   - an Achilles tendon that is torn or ruptured, or was repaired or operated on,
+#   - a hurt ACL, whatever the words, unless it is only a sprain, sore, or being managed (MILD), or
+#   - an Achilles tendon that is torn or ruptured, or was repaired or operated on (TORN),
 # if he has played this season before that day. Whoever hasn't may be coming back from last year's injury. If he plays again, it is off.
 # From then on he gets no minutes in the simulations and his team's others share them. Nothing is learned or tuned.
 # Judged from the start of the weeks in SEASON_FROM, 2018-19 to 2025-26, exam seasons included because nothing is chosen, every season with the
@@ -538,8 +538,12 @@ RETEST_FROM = "2026-12-24"
 #   3. the Brier score of playoff chances, over all teams, is no worse.
 # If only 2 fails, with a gain between one and BAR margins of error, it is watched for another year. Otherwise it is dropped.
 # Few men will qualify, so 2 may fail for lack of cases. To tell that apart from an idea worth nothing, one ceiling is shown, with no say:
-# the same for everyone who missed his team's latest game hurt and never played again that season, whoever knew. No feed can beat it.
-SEASON_OVER = r"(?:\bACL\b|anterior cruciate)(?!.*(?:sprain|sore|manage))|achil.*(?:tear|torn|rupture|repair|surgery)"
+# the same for everyone who missed his team's latest game hurt and never played again that season, whoever knew. That is about the most any list of injuries could do.
+# Correction to the ceiling, after a first look at the scores: it now takes everyone who missed that game for whatever reason, because players who
+# are out for long often drop off the box score and it had caught only 9 of the 38 who were ruled out. It had shown a gain of 0.097 ± 0.125 wins.
+# Outcome: dropped. None of the 28 men ruled out played again that season, but the 38 teams that had one get only 0.011 ± 0.120 wins closer, and
+# playoff chances 0.00015 ± 0.00021. The ceiling is 0.054 ± 0.067 wins and 0.00108 ± 0.00062, so a better list wouldn't change much either.
+TORN, MILD = r"tear|torn|rupture|repair|surg", r"sprain|sore|manage"
 MAY_RETURN = 1 / 20
 REPORTED = range(2019, 2023)
 CUTOFF = 11                     # o'clock in New York
