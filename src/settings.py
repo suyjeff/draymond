@@ -503,6 +503,18 @@ PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
 # Two corrections to the code, both made after a first look at the scores. `limits` had been tried on top of the failed `listed` and not of
 # stage 16, as the rule says. And a review found five mistakes in reading the reports, mainly teams with nobody to list taken for teams
 # without a report, about 240 team games. `listed` had 0.741 ± 0.025 and 0.053 ± 0.035 before them. No verdict changed.
+# The retest, written down on 2026-12-24 after Jeff chose to test once more. It runs once, when the regular season of 2026-27 is over.
+#   - Only `listed`, against stage 16, with the same code, groups, cutoff and judge. What it learns for 2026-27 comes from the seasons before.
+#     `limits` is dropped: it adds nothing on top.
+#   - Clean games are those from RETEST_FROM on. The 436 before were scored on 2026-12-24, so they are shown but have no say in part 1.
+#   - It passes if
+#       1. over the clean games minutes gain more than BAR margins of error, and neither game margins nor the Brier score get worse, and
+#       2. over 2019-20 to 2026-27 together, clean games only for the last, game margins gain more than BAR margins of error.
+#   - Known beforehand: part 2 stands at 0.061 ± 0.028 without the new games, so it would pass today, and part 1 is the real test. One season
+#     moves margins by about 0.08 either way from luck alone. An idea worth nothing would still pass part 1's margins about half the time, and
+#     one worth 0.06 would fail them about one time in four. So a pass is modest evidence.
+#   - A pass means it can be switched on for 2027-28, if Jeff says so then. A fail means it is dropped. There is no third test.
+RETEST_FROM = "2026-12-24"
 REPORTED = range(2019, 2023)
 CUTOFF = 11                     # o'clock in New York
 SEEN = 50

@@ -580,6 +580,7 @@ Does the league's injury report improve stage 16's forecast of who plays and how
 - **All seven seasons together** margins gain 0.061 ± 0.028, a little over two margins of error. That wasn't the rule, so it's only a lead.
 - **Two corrections after a first look at the scores.** The second step had been tried on top of the failed first one, not on stage 16 as the rule says. And the review found five mistakes in reading the reports, about 240 team games, mainly teams with nobody hurt taken for teams without a report. No verdict changed. The first step had gained 0.741 and 0.053 before.
 - **Not seen:** a player traded away stays with his old team until he turns up elsewhere, as in stage 16. When the first reports were learned from, there was only half a season of them.
+- **One retest, after the regular season of 2026-27.** The rule is in `src/settings.py`, written on December 24, 2026. Only games from that day on count as new. Minutes have to gain more than two margins of error there with margins and win chances no worse, and margins over all eight seasons have to gain more than two. If it fails, the idea is dropped.
 - **If it is ever used:** the daily job starts at 11:17 in winter, in time for the 11:00 report, but at 12:17 while New York is on summer time. It would have to start an hour earlier then, and to install poppler.
 
 ## The daily job
