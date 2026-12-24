@@ -350,3 +350,35 @@ TREES = (25, 50, 100, 200, 400)
 TREE_STEP, TREE_DEPTH = .05, 3
 TREE_LEAF = 100000              # possessions a leaf needs, and
 TREE_PULL = 50000               # possessions of a player without a miss that every leaf is mixed with
+
+# Stage 16, playing time (playing.py), and stage 17, simulations (simulate.py). Neither touches the ratings. Written down before
+# anything below was run. The designs are our own.
+# Stage 16. Who plays tonight, and how much? Until now the blind forecast expects the players of the last game again (odds.blind).
+# The new one knows, for everyone a team has had in a box score and who hasn't turned up elsewhere since:
+#   minutes    his average when he plays, last season's counted as USUAL games, recent games counting more (half-life from WANE)
+#   chance     that he plays, 1 to 64 team games from now (AHEAD), from whether he played lately, how many games in a row he has
+#              missed and why, his usual minutes, back-to-backs and how far along the season is, through a bell curve
+# Everything for a season is learned from the seasons before it. Someone's first game for a team can't be seen coming.
+# Known beforehand: knowing exactly who played is worth 0.0048 of Brier score over the blind forecast, so that is about all there is to gain.
+# It replaces the blind forecast if
+#   1. over FORECAST the typical miss on players' minutes and the typical miss on game margins both fall by more than BAR margins of error,
+#   2. neither gets worse on the exam seasons, and
+#   3. its Brier score over 2021-22 to 2025-26 is no worse than the blind forecast's.
+# Stage 17. The rest of a season is played out SIMS times from the start of the weeks in SEASON_FROM, with the ratings as of then:
+#   - each man plays or not by his chance for that game. Absences last: his luck in one game carries over to the next (LASTING)
+#   - each team is off by a fixed amount for the rest of the season (OFF_BY), and every game has luck of its own
+#   LASTING and OFF_BY are chosen for each season from the seasons before it.
+# Judged on how many games each team wins from then on, over all four weeks together:
+#   1. over FORECAST the typical miss is more than BAR margins of error smaller than from each team's average margin so far (pulled
+#      toward zero by an amount learned earlier, with the same home edge and schedule), and it is no worse on the exam seasons.
+#   2. the 80% ranges hold between 75% and 85% of the time in both spans. A result on the edge of a range counts for the part of it inside.
+#   If 1 fails, the simulations aren't used. If only 2 fails, they are, and it is said wherever a range is shown.
+#   Also shown, without a rule: the same with the players of the last game all season, to see what stage 16 is worth here.
+#   Trades, signings and returns of players who haven't played yet for a team this season aren't foreseen. 2019-20 is played on the
+#   games that were in fact played.
+WANE = (5, 10, 20, 40, 1000)    # his own games
+AHEAD = (1, 2, 4, 8, 16, 32, 64)    # team games from now. In between, by the logarithm
+SEASON_FROM = (2, 6, 10, 15)    # weeks into the season
+SIMS = 2000
+LASTING = (.8, .9, .95, .98)
+OFF_BY = (0., 1., 2., 3., 4.)   # points per game
