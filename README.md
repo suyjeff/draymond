@@ -34,6 +34,8 @@ Typical miss when forecasting 2023-24 to 2025-26, in points. Smaller is better.
 
 During the season, a [daily job](.github/workflows/daily.yml) saves every rating, projected wins, playoff chances and the next games in one file, [latest.json](https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json). Its history is on the [`results` branch](https://github.com/suyjeff/draymond/commits/results).
 
+The same job saves every game forecast before it is played (`forecasts.csv`) and grades the earlier ones (`grades.json`). Two alarms watch for changes in the league: the home edge and scoring.
+
 ## Run it
 
 You need Python 3.9 to 3.12. Seasons are named by the year they start.
@@ -65,6 +67,7 @@ for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
 | `src/today.py`, `update.py`, `live_season.py` | Ratings during the season |
 | `src/playing.py`, `simulate.py`, `season_check.py` | Playing time, season simulations and their tests |
 | `src/publish.py`, `.github/workflows/daily.yml` | The daily results file |
+| `src/grade.py`, `alarms.py` | Grades for the live forecasts, and alarms |
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
 | `reference/levers/` | Forecasts saved for 2026-27 |
 

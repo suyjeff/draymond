@@ -34,7 +34,7 @@ def played(x):
 
 def upcoming(x):
     """The games of the next day there are any. One that was postponed keeps its old date for a while, and isn't next."""
-    g = x.g[x.g.day > played(x)]
+    g = x.g[(x.g.game.map(x.dates) > played(x)).to_numpy()]
     return g[g.day == g.day.min()]
 
 

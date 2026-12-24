@@ -37,8 +37,9 @@ def picture(y, folder=None, week=None):
     lead = ahead[~left].groupby(games.team[~left])                          # each team's margins so far
     b = playing.boxes(y, folder)
     b = b[b.game.isin(games.game[~left])]
+    dates = games.drop_duplicates("game").set_index("game").day             # as_of_now() moves postponed games
     games, left = playing.as_of_now(games, left, b)
-    return SimpleNamespace(teams=teams, games=games, rest=games[left], g=pairs(games[left]), b=b, t=ready(b, games, playing.before(y), left), lead=lead,
+    return SimpleNamespace(dates=dates, teams=teams, games=games, rest=games[left], g=pairs(games[left]), b=b, t=ready(b, games, playing.before(y), left), lead=lead,
                            won=lead.agg(lambda x: (x > 0).sum()).reindex(teams).fillna(0).to_numpy(int))
 
 
@@ -200,7 +201,8 @@ def season():
     if len(S) < len(x.teams):                                               # a team that is done is as strong as the men of its last game
         S = {k: S[k] if k in S else np.full((RUNS, 1), v) for k, v in last_lineup(x, n.rating).items()}
     o = outlook(x, S, n.edge, c, r)
-    return SimpleNamespace(n=n, x=x, name=name, home=o.home.mean(0), teams=standings(x, o, S, n.edge, c.sd, r, name), players=value(x, n, games, minutes, name))
+    lead = np.array([S[h][:, i].mean() - S[a][:, j].mean() for h, a, i, j in zip(x.g.home, x.g.away, x.g.i, x.g.j)]) + 2 * n.edge
+    return SimpleNamespace(n=n, x=x, name=name, home=o.home.mean(0), lead=lead, teams=standings(x, o, S, n.edge, c.sd, r, name), players=value(x, n, games, minutes, name))
 
 
 def main():

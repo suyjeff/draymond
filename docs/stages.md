@@ -513,6 +513,47 @@ A slope of 1 means chances are as bold as they should be. Below 1 they are a lit
 - **Opening week:** it now stops with a message until every team has a box score. On the second day of this season it was worse than a coin flip, because it knew nobody on most teams.
 - **Known limits.** Nobody leaves a team until another one lists him, so players who were waived or are out for the year keep a small chance to play. About 1 in 110 player-games gets more than 48 minutes, when few are available. Ties are settled by lot. Neutral games get a home edge. Players are expected in about 2 more of the 50 games left than they play, two weeks in.
 
+## Stage 19: grading the live model
+
+```bash
+.venv/bin/python src/alarms.py             # set the alarms on past seasons and test them (20 seconds, after src/playing.py)
+.venv/bin/python src/grade.py results      # save today's forecasts and grade the earlier ones (the daily job does this)
+```
+
+Until now nothing scored the forecasts we publish. The rules were committed before any alarm was computed and before this season was scored. No rating changes.
+
+**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start on December 24, 2026.
+
+**This season so far, replayed: 436 games.** The settings were learned from earlier seasons, but the code was written in December, so this is a check and not proof.
+
+| | Ours | Each team's margin so far | Only who is at home |
+|---|---|---|---|
+| Brier score | 0.2137 | 0.2327 | 0.2536 |
+| Our gain | | 0.019 ± 0.007 | 0.040 ± 0.015 |
+
+- The typical miss on a margin is 14.0 points, and the slope of our chances is 1.01, where 1 is perfect. Forecasts lean 0.9 points toward the home team, which is within luck.
+- Of the Brier score, 0.012 is lost because chances are the wrong size. That part is never below 0 and shrinks with more games, so it says little yet. The split is [George Berry's](https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba).
+
+**Alarms.** Each adds up misses that lean one way and rings past a limit ([CUSUM](https://en.wikipedia.org/wiki/CUSUM)). An alarm means look at the data, then at the league. It never changes the model.
+
+| Alarm | Planted fault | Found in | Real seasons it rang in, of 11 | Used |
+|---|---|---|---|---|
+| Home edge | 3 points off | 99.8%, after about 270 games | 2020-21 (few fans) | Yes |
+| Scoring | 3 points per 100 lower | 84%, after about 470 games | 2021-22, 2023-24 (fouls called less from February), 2024-25, 2025-26 | Yes |
+| Size of misses | 15% bigger | 59% | None | No |
+| Too bold or too timid | Slope of 0.7 | 50% | 2017-18 | No |
+
+- **The first version was useless.** It found every planted fault, but rang in 8 of 11 real seasons without a known reason. It treated ordinary differences between seasons as faults. One correction was written down, committed and run. There is no third version.
+- **Scoring still rings too often.** Three seasons rang without a known reason, and the rule allowed two. So an alarm there is a reason to look, and no more.
+- **What they can't see.** The two that failed are shown without ringing. Forecasts matched with the wrong games would go unnoticed by the two that are left, in 96% of made-up seasons. The gain over the plain forecasts would show it.
+- **Both take a while:** a month and a half to two and a half months of games for changes this big. The real seasons were seen before the correction, so 2026-27 is the first clean test.
+
+**What the daily job now keeps:** `forecasts.csv` (games of the next two days), `wins.csv` (each team's range, once a week, graded in April), `grades.json`, and a copy of the downloaded inputs under Releases, about 2 MB a run. The run shows as failed the first day an alarm rings, so GitHub sends an email.
+
+- **Replaying doesn't peek:** scrambling every result and box score from December 7 on changed no earlier forecast. The first try did change some, by up to 0.2 points: someone who hadn't played yet was rated as a newcomer. That's fixed. `odds.Weekly` treats past seasons that way still.
+- **Found on the way:** a postponed game without a new date was published as one of the next games. Fixed.
+- **Missing: closing odds and DARKO.** Our odds file ends in March 2026 and nothing free and automatic has been connected yet. DARKO's files are saved by hand, so that comparison stays a yearly one.
+
 ## The daily job
 
 `.github/workflows/daily.yml` runs at 16:17 UTC from October to April, about an hour after our source posts the games of the night before, and again at 20:17 in case the first run was late or dropped. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it.

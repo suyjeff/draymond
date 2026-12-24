@@ -427,7 +427,7 @@ OFF_BY = (0., 1., 2., 3., 4.)   # points per game
 #              game counts, so none can know a result. Only these are proof.
 #   replayed   every game of the season forecast again with the ratings at the start of its week, as past seasons were tested. The
 #              alarms watch these, because their limits come from past seasons forecast the same way.
-# Four alarms, each a CUSUM (E. S. Page, 1954): a sum that grows when misses keep leaning one way, and rings past a limit.
+# Four alarms, each a CUSUM (https://en.wikipedia.org/wiki/CUSUM): a sum that grows when misses keep leaning one way, and rings past a limit.
 # r is (real margin - forecast) / the usual miss, learned from the seasons before.
 #   misses     r squared, less 1: are misses getting bigger? Upward only
 #   home       r: is the home edge off?
@@ -455,6 +455,13 @@ OFF_BY = (0., 1., 2., 3., 4.)   # points per game
 #     and how scoring climbs, as large as those seen from 2015-16 to 2022-23 once luck is taken out
 # The tests, planted faults, slack and seasons stay the same, and there is no third version: an alarm that now fails test 1 is dropped.
 # The real seasons were seen before this change, so passing test 2 now is a check, not proof. 2026-27 is the first clean season.
+# Outcome of the second version: `home` finds its fault in 99.8% of made-up seasons and `scoring` in 83.6%, so both are used. `misses` (59%)
+# and `bold` (50%) fail test 1 and are dropped: they are shown, but never ring. The two that are left ring for nothing in 4% of quiet
+# seasons. They can't see forecasts handed to the wrong games (4%), which the dropped ones could: compare the grades with the plain
+# forecasts for that. Test 2 fails by one: scoring rang without a known reason in 2021-22, 2024-25 and 2025-26, where the rule allows 2
+# seasons. Both known changes rang. So whoever sees the scoring alarm should know it rang in 4 of 11 past seasons, once for a known change.
+# A bug was fixed between two runs of the second version: 2020-21 had no games with fans to measure, which set the ordinary difference in
+# the home edge to 0. Its limit went from 41.6 to 53.5, and 2025-26 stopped ringing for it. Nothing else changed.
 YARDSTICK = 3
 SETTLE = 28                     # days
 SLACK = {"misses": .125, "home": .075, "bold": .06, "scoring": .12}
