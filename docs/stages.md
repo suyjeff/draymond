@@ -607,19 +607,21 @@ Playoff chances and win totals set against outside forecasts made on the same da
 .venv/bin/python src/ruled_out.py          # the test (about 2 minutes, after src/playing.py and src/injuries.py --fetch)
 ```
 
-Do the simulations get better if someone who is out for the season gets no more minutes? Stage 21 showed Orlando losing 8 points of playoff chance that way. **It fails its rule and is dropped.** The rule was committed before any score, and it asked for a gain of two margins of error in wins.
+Do the simulations get better if someone who is out for the season gets no more minutes? Stage 21 showed Orlando losing 8 points of playoff chance that way. **It fails its rule and is dropped.** The rule was committed before any score. It asked for a gain in wins of two margins of error, and there is none.
 
 | Gain, 2018-19 to 2025-26 | Teams touched | Wins, typical miss | Playoff chances, Brier score |
 |---|---|---|---|
-| Ruled out by the league's reports | 38 | 0.011 ± 0.120 (4.539 to 4.529) | 0.00015 ± 0.00021 |
-| The ceiling: everyone who had stopped playing for good | 435 | 0.054 ± 0.067 (5.226 to 5.171) | 0.00108 ± 0.00062 |
+| Ruled out by the league's reports | 42 | -0.002 ± 0.110 (4.901 to 4.903) | 0.00014 ± 0.00021 |
+| ... only teams losing a man of 20 minutes or more | 22 | 0.044 ± 0.250 | |
+| The ceiling: everyone who never came back | 435 | 0.052 ± 0.068 (5.226 to 5.174) | 0.00106 ± 0.00063 |
+| ... only teams losing a man of 20 minutes or more | 150 | 0.108 ± 0.201 | |
 
-- **Who counts as out.** The reports never say it, so the diagnosis does: a hurt ACL, or an Achilles tendon that is torn or was operated on, for someone who had already played that season. That finds 28 men in eight seasons, and none of them played again.
-- **Why it does so little.** Stage 16 already gives them few games, 14 of the ones left on average, and most of them are average players. The simulated wins of their teams move by 0.24, next to a typical miss of 4.5.
-- **The ceiling isn't much higher.** It uses what nobody could know: who, of all those who missed the latest game, never came back. So a better list of injuries wouldn't change much, and this isn't only a lack of cases.
+- **Who counts as out.** The reports never say it, so the diagnosis does: a hurt ACL, or an Achilles tendon that is torn or was operated on, for someone who had already played that season. That finds 32 men in eight seasons, and none of them played again.
+- **Why it does so little.** Stage 16 already expects little of them, 15 more games on average, and half of them are below average players. Their teams' simulated wins move by 0.2, next to a typical miss of 4.9.
+- **The ceiling** takes everyone who missed the latest game and never played again, which nobody could know in advance. Even that gains about 0.1 wins for teams that lose a regular, but with so few of them we can't tell a small gain from none. So a better list of injuries isn't ruled out, but there is no sign that it would help much.
 - **It can still matter for one team.** The largest change in a playoff chance was 9 points. Orlando this season is like that, and stays a known gap.
-- **A source that couldn't be used.** Pro Sports Transactions' archive, [as copied on Kaggle](https://www.kaggle.com/datasets/loganlauton/nba-injury-stats-1951-2023), does say "out for season", but next to the day someone was first hurt. Mike Conley has it on November 15, 2017, for a sore Achilles tendon. Apart from the summer of 2020, 1 of the 201 men with more than three weeks left played again. Testing with it would have been peeking.
-- **One correction after a first look.** The ceiling had left out players who drop off the box score and showed 0.097 ± 0.125 wins. It has no say in the rule, and the rest didn't change.
+- **A source that couldn't be used.** Pro Sports Transactions' archive, as copied [in this repo](https://github.com/CNSchaller/nbariskinjuryclassifier), does say "out for season", but next to the day someone was first hurt. Mike Conley has it on November 15, 2017, for a sore Achilles tendon. Apart from the summer of 2020, 1 of the 205 men with more than three weeks left played again. Testing with it would have been peeking.
+- **Corrected after a first look at the scores.** The ceiling had left out players who drop off the box score. And the review found that reasons wrapped over several lines were read cut off, which had missed 4 of the 32 men. Before that the gain was 0.011 ± 0.120 wins, and the verdict was the same. Stage 20 only uses the first part of a reason, so its groups are exactly as they were.
 - Every season was played with this season's settings, as in stage 21's look back.
 
 ## The daily job

@@ -541,8 +541,9 @@ RETEST_FROM = "2026-12-24"
 # the same for everyone who missed his team's latest game hurt and never played again that season, whoever knew. That is about the most any list of injuries could do.
 # Correction to the ceiling, after a first look at the scores: it now takes everyone who missed that game for whatever reason, because players who
 # are out for long often drop off the box score and it had caught only 9 of the 38 who were ruled out. It had shown a gain of 0.097 ± 0.125 wins.
-# Outcome: dropped. None of the 28 men ruled out played again that season, but the 38 teams that had one get only 0.011 ± 0.120 wins closer, and
-# playoff chances 0.00015 ± 0.00021. The ceiling is 0.054 ± 0.067 wins and 0.00108 ± 0.00062, so a better list wouldn't change much either.
+# Outcome: dropped. None of the 32 men ruled out played again that season, but the 42 teams that had one get -0.002 ± 0.110 wins closer, and
+# playoff chances 0.00014 ± 0.00021. The ceiling is 0.052 ± 0.068 wins and 0.00106 ± 0.00063. A review found that reasons on several lines had been
+# read cut off, missing 4 of the 32. Before that it was 0.011 ± 0.120 wins, with the same verdict.
 TORN, MILD = r"tear|torn|rupture|repair|surg", r"sprain|sore|manage"
 MAY_RETURN = 1 / 20
 REPORTED = range(2019, 2023)

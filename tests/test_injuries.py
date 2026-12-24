@@ -39,7 +39,7 @@ def test_both_layouts_are_read():
     assert injuries.group(*rows[2][4:6]) == "g league" and injuries.group(*rows[0][4:6]) == "out"
     rows, lost = injuries.read(NEW, BY)
     assert not lost and [x[2:5] for x in rows] == [(1, "Eason, Tari", "Out"), (1, "Hinton, Nate", "Out"), (2, "Embiid, Joel", "Questionable"), (4, "", "waiting"), (3, "", "")]
-    assert [injuries.group(*x[4:]) for x in rows[:3]] == ["out", "g league", "questionable"]
+    assert [injuries.group(*x[4:6]) for x in rows[:3]] == ["out", "g league", "questionable"]
 
 
 def test_a_date_without_a_time_is_still_a_date():
