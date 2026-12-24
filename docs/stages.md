@@ -583,6 +583,24 @@ Does the league's injury report improve stage 16's forecast of who plays and how
 - **One retest, after the regular season of 2026-27.** The rule is in `src/settings.py`, written on December 24, 2026. Only games from that day on count as new. Minutes have to gain more than two margins of error there with margins and win chances no worse, and margins over all eight seasons have to gain more than two. If it fails, the idea is dropped.
 - **If it is ever used:** the daily job runs at 11:17 in winter and 11:37 on summer time, both after the 11:00 report and before noon if GitHub starts them on time. It would have to install poppler.
 
+## Stage 21: are the season odds any good next to other people's?
+
+Playoff chances and win totals set against outside forecasts made on the same days. **A look, not a test: no rule was written first, and nothing in the model changes.** Four starts a season, as in stage 18, so the same team counts up to four times.
+
+**What the numbers mean.** Projected wins is the average over 10,000 runs of the rest of the season, plus the wins so far. The 80% range is the 10th to 90th percentile of those runs. Playoff chance is the share of runs in which a team ends up among the eight in its conference's bracket, through the play-in or not. Top six is the share without needing the play-in.
+
+| Playoff chances, Brier score (lower is better) | Ours | Theirs | Gain |
+|---|---|---|---|
+| [FiveThirtyEight](https://github.com/fivethirtyeight/checking-our-work-data), 2015-16 to 2021-22, 840 forecasts | 0.1112 | 0.1067 | -0.0046 ± 0.0058 |
+| [Kalshi](https://kalshi.com) prices, 2025-26, 120 forecasts | 0.1198 | 0.1113 | -0.0085 ± 0.0117 |
+
+- **Both are ahead of us, by less than the margin of error.** Margins so far alone get 0.1385 against FiveThirtyEight's seasons. Theirs is the forecast dated the Monday we start from. The day before gives them 0.1090 and the day after 0.1068. Kalshi is the middle of bid and ask at midnight in New York as that Monday began, with a margin of error from redrawing teams, because it's one season.
+- **The highest chances have held.** Of 181 forecasts at 99% or more, from 79 different team seasons, none missed. Of 267 at 95% or more, 98.9% made it and we had said 99.0%. All three misses came two weeks into 2017-18. With 79 out of 79, the true rate could still be as low as 96%, so 99% can't be told from 97%.
+- **The middle is a little too bold:** 75% to 90% came true 76% of the time where we said 83%, and 90% to 95% came true 88% of the time.
+- **This season's setting is more careful than the one those seasons used.** A team can now be off by 3 points a game all season. With 3 in 2016-17 to 2025-26, the slope is 1.05 ± 0.06 instead of 0.91 ± 0.06, the 80% ranges hold 82% instead of 75%, and 77% instead of 70% in the last three seasons. The 3 was learned from these same seasons, so this is looking back.
+- **December 24, 2026, next to three others.** Average distance in projected wins: 1.5 from [TeamRankings](https://www.teamrankings.com/nba/projections/standings/), 1.7 from [Crafted NBA](https://craftednba.com/season-projections), 1.5 from Kalshi's win totals. They are 1.1 to 1.6 from each other. The spread Kalshi's prices imply is about a tenth wider than ours. The biggest gaps in playoff chances: Indiana (ours 28%, TeamRankings 62%, Kalshi 40%), Orlando (86%, 63%, 67%) and Golden State (28%, 17%, 50%).
+- **Return dates would matter for few teams.** Putting in [ESPN's estimated return dates](https://www.espn.com/nba/injuries) for 33 players out into January or later, with a flat 80% chance to play after that, moves a team by about a quarter of a win on average. The exception is a regular lost for the season: Goga Bitadze is, we still give him 35 games, and Orlando falls from 87% to 79% (games through December 22). They don't explain Indiana or Golden State.
+
 ## The daily job
 
 `.github/workflows/daily.yml` runs at 15:37, 16:17 and 20:17 UTC from October to April. Our source posts the games of the night before around 15:20. [GitHub says](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) runs can start late or be dropped when it is busy: on December 24, 2026 the 16:17 one hadn't started more than an hour later. Every run saves the forecasts for that day and the next, so an evening run covers the next day if the morning ones come after noon. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it. Then it saves the forecasts, grades the earlier ones and keeps the inputs (stage 19).
