@@ -4,6 +4,7 @@ Reads the files publish.py has just used, so the ratings are the published ones.
 `site-data` branch, which only ever holds the latest version:
     players.json         one row per player: who he is, box-score totals, rates, on/off, rating by week and where it comes from
     players/{id}.json    his past seasons, every game of this one and every shot
+    games.json           every game of the season with its forecast, played or not
     lineups.json         how each team's usual fives have done
     seasons/{year}.json  the same table for past seasons, named by the year they started
 Tables are {"columns": [...], "rows": [[...], ...]}, which is a third of the size of a name for every number.
@@ -15,14 +16,20 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.linalg import cho_factor, cho_solve
+from scipy.stats import norm
 
+import grade
 import levers
 import live_season
+import odds
+import playing
 import settings
+import simulate
 import today
 import update
 from fetch import RAW, SHOTS, clock, get
-from publish import label, saved
+from publish import label, played as played_to, saved
 from ratings import ROOT
 
 T = settings.TRACKED
@@ -117,7 +124,7 @@ def pulls(y):
 
 def trend(s):
     """Everyone's rating at the start of every week and now, against an average player: {end: players x weeks}. The first is
-    the forecast from before the season. Also the parts of that forecast."""
+    the forecast from before the season. Also the parts of that forecast, the day of every game, and what it was all made from."""
     v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
     v = v[v.version == settings.JOINED]
     run, day = today.live(s, v)
@@ -129,7 +136,35 @@ def trend(s):
         weeks["off"].append(level(start["off"] + b[:run.m, 0]))
         weeks["def"].append(level(start["def"] + b[run.m:2 * run.m, 0]))
     split = pd.read_csv(SPLIT).set_index("player").reindex(s.players).fillna(0)     # a newcomer has no stats and no results behind him
-    return {c: np.column_stack(x) for c, x in weeks.items()}, level(split[PARTS]), day
+    return {c: np.column_stack(x) for c, x in weeks.items()}, level(split[PARTS]), day, (run, np.r_[start["off"], start["def"]])
+
+
+def last_change(run, start, how, last):
+    """What each player's last game did to his rating: the rating now minus the one we would have if that game, with everyone in it,
+    had never been played. Nothing is approximated: the ratings are worked out again without it. `last` is a game per player, blank
+    where the ratings leave his last game out."""
+    if how.recent != 1 or how.team or how.settle or how.luck or how.unsure:
+        raise SystemExit("These settings need more than results, which last_change() doesn't take out.")
+    m, p = run.m, 2 * run.m
+    A, c, x, y, n = (sum(part) for part in zip(*run.sums))
+    A, c, x, y = A.toarray()[:p, :p], c[:p, 0], x[:p], y[0]
+    pull = np.r_[np.full(m, how.pull_off), np.full(m, how.pull_def)]
+
+    def rating(rows):
+        """Everyone's, without the possessions in `rows`."""
+        X, Y = run.X[rows][:, :p], run.miss[rows]
+        sx, k = x - np.asarray(X.sum(0)).ravel(), n - len(rows)
+        G = A - (X.T @ X).toarray() - np.outer(sx, sx) / k
+        G[np.diag_indices(p)] += pull
+        b = start + cho_solve(cho_factor(G, lower=True, overwrite_a=True), c - X.T @ Y - sx * (y - Y.sum()) / k)
+        total = b[:m] + b[m:]
+        return total - np.average(total, weights=run.s.poss - np.bincount(np.r_[run.s.o[rows].ravel(), run.s.d[rows].ravel()], minlength=m))
+
+    now, out = rating(np.arange(0)), np.full(m, np.nan)
+    for game in np.unique(last[~np.isnan(last)]):
+        who = last == game
+        out[who] = (now - rating(np.flatnonzero(run.s.game == game)))[who]
+    return out
 
 
 def comes_from(t):
@@ -184,7 +219,7 @@ def past():
     return t.drop(columns=[*PARTS, "off_before", "def_before"]).rename(columns={"off": "offense", "def": "defense", "player": "id"})
 
 
-def logs(b, day):
+def logs(b):
     """Every game of every player, the oldest first."""
     t, sched = played(b), pd.read_parquet(today.LIVE / "schedule.parquet")
     sched = sched[sched.game_id.str.startswith("002")].assign(game=lambda x: x.game_id.astype(int)).set_index("game")
@@ -201,12 +236,37 @@ def shots(games):
     return pd.DataFrame({"player": t.person_id.astype(int), "game": t.game, "period": t.period, "x": t.x_legacy / 10, "y": t.y_legacy / 10, "distance": t.shot_distance, "value": t.shot_value, "made": t.shot_result == "Made", "type": t.sub_type})
 
 
-def build(latest):
-    """{file name: what goes in it}"""
+def forecasts(season, path):
+    """Every game of the regular season with our forecast, seen from the home team. kind says when the forecast was made:
+    saved      before noon in New York on the day of the game, and kept (grade.py). The only kind that is proof
+    replayed   made again later, from the ratings at the start of that week. For games without a saved one
+    current    for a game still to come, from the ratings as they are now
+    A finished game that has neither is blank. So is the day of a postponed game without a new date."""
+    x = playing.schedule(T, today.LIVE)
+    t = x[x.home].set_index("game")[["day", "team"]].rename(columns={"team": "home"}).assign(away=x[~x.home].set_index("game").team)
+    res, sd = grade.results(), pd.read_csv(simulate.SAVED).sd.iloc[0]
+    t = t.join(odds.results(T, today.LIVE).set_index("game")[["home_pts", "away_pts"]].rename(columns={"home_pts": "home_points", "away_pts": "away_points"}))
+    final = t.index.isin(res.game)
+    t.loc[~final, ["home_points", "away_points"]] = np.nan
+    old = grade.replayed(res)
+    kinds = [old.assign(chance=norm.cdf(old.forecast / sd), kind="replayed")]
+    if path.exists():
+        kinds.append(grade.saved(path, res).assign(kind="saved"))
+    if season.home is not None:
+        kinds.append(pd.DataFrame({"game": season.x.g.game, "chance": season.home, "forecast": season.lead, "kind": "current"}))
+    f = pd.concat([k[["game", "chance", "forecast", "kind"]] for k in kinds]).drop_duplicates("game", keep="last").set_index("game")
+    t = t.join(f.rename(columns={"forecast": "margin"}))
+    t["day"] = t.day.where(final | (t.day > played_to(season.x)))              # the same line publish.py draws for the next games
+    t["home"], t["away"] = t.home.map(season.name), t.away.map(season.name)
+    return t.reset_index().sort_values(["day", "game"], ignore_index=True)[["game", "day", "home", "away", "home_points", "away_points", "chance", "margin", "kind"]]
+
+
+def build(latest, path):
+    """{file name: what goes in it}. `path` is where the saved forecasts are."""
     s, games, _, names, dropped = live_season.season()
     b = pd.read_csv(today.LIVE / "box.csv", low_memory=False)
     b = b[b.season_type_id == 2]
-    weeks, split, day = trend(s)
+    weeks, split, day, made = trend(s)
     if f"{day.max():%Y-%m-%d}" != latest["through"]:
         raise SystemExit(f"Not written: latest.json goes through {latest['through']} and these files through {day.max():%Y-%m-%d}.")
     monday = day.min() - pd.Timedelta(days=day.min().weekday())
@@ -215,14 +275,21 @@ def build(latest):
     t = pd.concat([totals(b, games.game, s.players, s.box_poss).drop(columns=["name", "team"]), pd.DataFrame(on_off(s), index=s.players), comes_from(t)], axis=1)
     t["trend"] = pd.Series(list((weeks["off"] + weeks["def"]).round(2)), s.players)
     t["trend_offense"], t["trend_defense"] = (pd.Series(list(weeks[c].round(2)), s.players) for c in ("off", "def"))
+    old, log, shot = past(), logs(b), shots(set(b.game_id))
+    end = log.groupby("player").tail(1).set_index("player")                 # his last game, also when the ratings leave it out
+    known = end.game.where(end.game.isin(games.game)).reindex(s.players).to_numpy(float)
+    t["last_game"], t["last_opponent"] = end.day, end.opponent
+    t["last_change"] = pd.Series(last_change(*made, today.how(), known), s.players)
     t = shares(P.join(t).join(bio()))
     t["age"] = ((pd.Timestamp(latest["through"]) - t.born).dt.days / 365.25).round(1)
     t["rank"] = ranked(t, live_season.GAMES / latest["games"])
     t = t.drop(columns="born").rename_axis("id").reset_index()
-    old, log, shot = past(), logs(b, day), shots(set(b.game_id))
     head = {k: latest[k] for k in ("updated", "season", "through", "games")}
     out = {"players.json": {**head, "weeks": ["before the season", *(f"{monday + pd.Timedelta(weeks=i):%Y-%m-%d}" for i in range(1, weeks["off"].shape[1] - 1)), "now"],
-                            "left_out": dropped, "players": table(t)}}
+                            "players": table(t)}}
+    g = forecasts(simulate.season(), path)
+    out["games.json"] = {**head, "forecasts": table(g)}
+    out["players.json"]["left_out"] = sorted(set(dropped) | set(g.game[g.home_points.notna()]) - set(games.game))      # also what has a score but no possessions yet
     five = lineups(s)
     name = b.drop_duplicates("team_id").set_index("team_id").team_tricode
     out["lineups.json"] = {**head, "at_least": TOGETHER, "lineups": table(five.assign(team=five.team.map(name)))}
@@ -254,6 +321,15 @@ def wrong(files, latest):
     say(sum(len(f["games"]["rows"]) for f in logs) != t.games.sum(), "the game logs don't add up to the games played")
     seen = sum(len(f["shots"]["rows"]) for f in logs)
     say(abs(seen / t.fga.sum() - 1) > MISSING, f"{seen:,} shots, where the box scores have {t.fga.sum():,}")
+    g = files["games.json"]["forecasts"]
+    g = pd.DataFrame(g["rows"], columns=g["columns"])
+    final = g.home_points.notna()
+    say(len(g) > live_season.GAMES or not g.game.is_unique or final.sum() < latest["games"], "the list of games isn't the season's")                          # about 30 have no teams until the NBA Cup's groups are done, so fewer is fine
+    say(g.chance[~final].isna().any() or (g.kind[~final] != "current").any() or (g.kind[final] == "current").any(), "a game to come has no forecast, or a finished one has today's")
+    lost = final & g.chance.isna() & ~g.game.isin(files["players.json"]["left_out"])      # a game the ratings leave out can't be replayed
+    say(lost.sum() > max(2, MISSING * final.sum()) or not g.chance.dropna().between(0, 1).all(), "forecasts of games are missing or impossible")
+    soon = g[~final & g.day.notna()].set_index(["day", "home", "away"]).chance
+    say(any(abs(soon.get((x["day"], x["home"], x["away"]), 9) - x["home_wins"]) > .002 for x in latest["next_games"]), "the next games' chances aren't the published ones")
     say(not files["lineups.json"]["lineups"]["rows"] and latest["games"] > 200, "there are no lineups")
     return out
 
@@ -283,7 +359,7 @@ if __name__ == "__main__":
         print("No ratings for this season yet.")
         raise SystemExit
     fetch()
-    files = build(latest)
+    files = build(latest, Path(sys.argv[1]).with_name("forecasts.csv"))
     if bad := wrong(files, latest):
         raise SystemExit("Not written: " + "; ".join(bad))
     write(files, Path(sys.argv[2]))
