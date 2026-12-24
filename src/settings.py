@@ -78,6 +78,8 @@ ACCURACY_PAD = {"two-point %": 100, "three-point %": 250, "free-throw %": 50}   
 #       2. over every season since 2015-16, this one included, regulars' gain is larger than its margin of error.
 #     Earlier readings are for watching. Looking often and stopping on a good day would let luck pick.
 #   - A lever is judged on its own against the model as it stands. If two pass, test them together before using both.
+#   - Added on 2026-12-24, Jeff's call: a lever that passes is switched on only if its gain in 2 is larger than BAR margins of error. With one
+#     to two it is followed for another year. The levers had been scored on 434 games by then.
 # The gravity guess isn't one of them: it learned from this season's tracked gravity, so this season can't test it.
 # "own carry-over" lets what the stats miss carry into next season at its own rate, a lead noticed after stage 4.
 LEVERS = {"position and role": dict(shape=3e6), "tracking data": dict(tracking=1e7), "own fading rates": dict(fades="other"), "own carry-over": dict(split=True)}
