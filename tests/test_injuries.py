@@ -84,7 +84,7 @@ def test_only_todays_games_and_teams_that_submitted_are_used(tmp_path, monkeypat
     (tmp_path / "2018").mkdir()
     write = lambda **k: (tmp_path / "2018" / "reports.json.gz").write_bytes(gzip.compress(json.dumps(k["r"]).encode()))
     one = {"printed": "2019-01-14 20:30:00", "published": "2019-01-14 20:30:09-05:00", "text": OLD}
-    write(r={"2019-01-15": one, "2019-01-14": None})
+    write(r={"2019-01-15": one})
     who, sent, missing, lost = injuries.listed(2018)
     assert who.values.tolist() == [[pd.Timestamp("2019-01-15"), 1, 10, "out"], [pd.Timestamp("2019-01-15"), 1, 11, "available"]]
     assert sorted(sent.team) == [1, 2] and not sent.morning.any() and missing.empty and not lost       # nobody listed for team 2, so all are healthy

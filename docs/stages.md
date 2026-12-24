@@ -555,6 +555,33 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 - **Found on the way:** a postponed game without a new date was published as one of the next games. Fixed.
 - **Missing: closing odds and DARKO.** Our odds file ends in March 2026 and nothing free and automatic has been connected yet. DARKO's files are saved by hand, so that comparison stays a yearly one.
 
+## Stage 20: injury reports
+
+```bash
+.venv/bin/python src/injuries.py --fetch   # the reports, 1.4 MB in all (about 3 minutes, needs pdftotext from poppler)
+.venv/bin/python src/injuries.py --look    # how well they were read, without any forecast
+.venv/bin/python src/injuries.py           # the test (about 3 minutes, after src/playing.py)
+```
+
+Does the league's injury report improve stage 16's forecast of who plays and how much? Playing time only. **The main step fails the rule written beforehand, so nothing changes.** It gets players' minutes much closer, but game margins gain 1.6 margins of error and the rule asks for two.
+
+| Gain on stage 16 | 2019-20 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| **Chance to play**, minutes per player | 0.744 ± 0.025 (8.46 to 7.72) | 0.865 ± 0.033 (8.48 to 7.61) |
+| Chance to play, game margin | 0.053 ± 0.034 | 0.070 ± 0.044 |
+| **Minutes if he plays**, minutes per player | 0.064 ± 0.003 | 0.105 ± 0.004 |
+| Minutes if he plays, game margin | 0.004 ± 0.004 | 0.008 ± 0.004 |
+
+- **Which reports.** The last one stamped 11:00 or earlier in New York on game day. The league's server dates every file, and all of them were out in time. The first is from December 17, 2018. Until 2020-21 most are from the night before, and since 2021-22 all are from the morning. About one team in six hasn't submitted by then, mostly on the second night of a back-to-back, and keeps stage 16's forecast.
+- **What the words mean by that hour**, 2023-24 to 2025-26: out played 0.1% of the time, doubtful 4%, questionable 50%, probable 88%, available 81%, and players not listed 75%. Stage 16 alone had given the ones who were out a 20% chance.
+- **Win chances** get better by 0.0015 ± 0.0008, to a Brier score of 0.2090. Stage 11's version that was told who played got 0.2093, with a simpler guess of minutes. So there may be little left to find here, and that is why margins gain so little.
+- **The second step passes but isn't worth using.** It changes a player's minutes by his group, mostly 25% less for players out with the G League who play after all. On its own it does a little of the first step's work. On top of the first step it gains nothing: -0.002 ± 0.002.
+- **This season so far**, 436 games replayed: minutes gain 0.687 ± 0.054, game margins -0.011 ± 0.086 and the Brier score -0.0004 ± 0.0020. That is too few games to say anything about margins.
+- **All seven seasons together** margins gain 0.061 ± 0.028, a little over two margins of error. That wasn't the rule, so it's only a lead.
+- **Two corrections after a first look at the scores.** The second step had been tried on top of the failed first one, not on stage 16 as the rule says. And the review found five mistakes in reading the reports, about 240 team games, mainly teams with nobody hurt taken for teams without a report. No verdict changed. The first step had gained 0.741 and 0.053 before.
+- **Not seen:** a player traded away stays with his old team until he turns up elsewhere, as in stage 16. When the first reports were learned from, there was only half a season of them.
+- **If it is ever used:** the daily job starts at 11:17 in winter, in time for the 11:00 report, but at 12:17 while New York is on summer time. It would have to start an hour earlier then, and to install poppler.
+
 ## The daily job
 
 `.github/workflows/daily.yml` runs at 16:17 UTC from October to April, about an hour after our source posts the games of the night before, and again at 20:17 in case the first run was late or dropped. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it. Then it saves the forecasts, grades the earlier ones and keeps the inputs (stage 19).

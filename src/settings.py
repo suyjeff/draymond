@@ -496,6 +496,13 @@ PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
 # For information, with no say: every season apart, the seven groups (how often we said they play and how often they did), games
 # with a morning report only, and 2026-27 so far, which stage 16 was never tuned on.
 # A pass means: ready to be switched on for a later season, if Jeff wants it.
+# Outcome: `listed` fails, so stage 16 stays as it is. Players' minutes gain a lot, 0.744 ± 0.025 over REPORTED and 0.865 ± 0.033 on the exam
+# seasons, but game margins gain 0.053 ± 0.034 over REPORTED, 1.6 margins of error where the rule asks for two. On the exam seasons they gain
+# 0.070 ± 0.044, and the Brier score is 0.0015 ± 0.0008 better. `limits`, on top of stage 16, passes: minutes 0.064 ± 0.003 and 0.105 ± 0.004.
+# But it only stands in for `listed`: on top of that it gains nothing (-0.002 ± 0.002). Nothing is switched on.
+# Two corrections to the code, both made after a first look at the scores. `limits` had been tried on top of the failed `listed` and not of
+# stage 16, as the rule says. And a review found five mistakes in reading the reports, mainly teams with nobody to list taken for teams
+# without a report, about 240 team games. `listed` had 0.741 ± 0.025 and 0.053 ± 0.035 before them. No verdict changed.
 REPORTED = range(2019, 2023)
 CUTOFF = 11                     # o'clock in New York
 SEEN = 50
