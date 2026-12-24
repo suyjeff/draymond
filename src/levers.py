@@ -67,6 +67,7 @@ def freeze():
     H = History(range(settings.TUNE[0], T))
     climb = Climb(H, stage3_model())                                     # the model when the season's first forecasts were saved
     pick, games, people, saved = {MAIN: climb.pick}, [], [], []
+    recent = range(settings.EXAM[0], T)                                  # every finished season not used while building
     for name, change in settings.LEVERS.items():
         # for the seasons used while building, a lever's setting comes from earlier seasons, as in stage 6
         climb.step(name, next((g for g in STEPS.values() if g.keys() == change.keys() and len(next(iter(g.values()))) > 1), {k: [v] for k, v in change.items()}), lambda table: False, forced=True)
@@ -75,8 +76,8 @@ def freeze():
     pick[settings.JOINED] = saved_options("stage7")
     climb.run((o, y) for y, o in pick[settings.JOINED].items())
     for name, p in pick.items():                                         # the one with starting points comes last
-        late = H.backtest(p[NEXT], [*settings.EXAM, T], final=True)
-        early, last = summary(H, climb.runs, p), [H.summarize(y, late[y]["miss"]) for y in settings.EXAM]
+        late = H.backtest(p[NEXT], [*recent, T], final=True)
+        early, last = summary(H, climb.runs, p), [H.summarize(y, late[y]["miss"]) for y in recent]
         G, P = (pd.concat([early[i], *(x[i] for x in last)]) for i in (0, 1))
         G, P = with_teams(G, P)
         games.append(G.assign(version=name))

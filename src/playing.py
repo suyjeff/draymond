@@ -208,7 +208,7 @@ def judge(t, a, b, sides, spans):
 SPANS = [("2015-16 to 2022-23", settings.FORECAST), ("exam seasons", settings.EXAM)]
 
 if __name__ == "__main__":
-    every = range(settings.TUNE[0], settings.EXAM[-1] + 1)
+    every = range(settings.TUNE[0], settings.LAST + 1)
     with ProcessPoolExecutor(5) as ex:
         T = dict(zip(every, ex.map(season, every)))
         fits = dict(zip(range(FIRST, settings.TRACKED + 1), ex.map(learn, [[T[y] for y in every if y < x] for x in range(FIRST, settings.TRACKED + 1)])))
@@ -217,7 +217,7 @@ if __name__ == "__main__":
     kept[kept["for"] == settings.TRACKED].to_csv(SAVED, index=False)
     W = odds.every_week()
     G, P = [], []
-    for y in range(FIRST, settings.EXAM[-1] + 1):
+    for y in range(FIRST, settings.LAST + 1):
         new = tonight(T[y], fits[y])
         times = odds.minutes(y)
         old = odds.full(odds.blind(odds.usual(times, odds.minutes(y - 1))))

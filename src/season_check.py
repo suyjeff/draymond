@@ -112,7 +112,7 @@ def chances(t, ours, plain, happened, sims):
 
 
 def main():
-    W, seasons = odds.every_week(), range(FIRST, settings.EXAM[-1] + 1)
+    W, seasons = odds.every_week(), range(FIRST, settings.LAST + 1)
     G = pd.read_parquet(OUT / "playing_games.parquet")
     sd = {y: float((G.miss[G.season < y] ** 2).mean() ** .5) if y > FIRST else settings.MARGIN for y in [*seasons, settings.TRACKED]}
     fit, every = {y: simulate.learned(y) for y in seasons}, list(product(settings.LASTING, settings.OFF_BY))

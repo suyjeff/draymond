@@ -523,7 +523,7 @@ A slope of 1 means chances are as bold as they should be. Below 1 they are a lit
 
 Until now nothing scored the forecasts we publish. The rules were committed before any alarm was computed and before this season was scored. No rating changes.
 
-**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start with the first daily run after this is merged. While New York is on summer time the first run comes after noon, so the forecast from the day before is the one that counts.
+**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start with the first daily run after this is merged. If every morning run starts after noon, the forecast from the day before is the one that counts.
 
 **This season so far, replayed: 436 games.** The settings were learned from earlier seasons, but the code was written in December, so this is a check and not proof.
 
@@ -581,16 +581,34 @@ Does the league's injury report improve stage 16's forecast of who plays and how
 - **Two corrections after a first look at the scores.** The second step had been tried on top of the failed first one, not on stage 16 as the rule says. And the review found five mistakes in reading the reports, about 240 team games, mainly teams with nobody hurt taken for teams without a report. No verdict changed. The first step had gained 0.741 and 0.053 before.
 - **Not seen:** a player traded away stays with his old team until he turns up elsewhere, as in stage 16. When the first reports were learned from, there was only half a season of them.
 - **One retest, after the regular season of 2026-27.** The rule is in `src/settings.py`, written on December 24, 2026. Only games from that day on count as new. Minutes have to gain more than two margins of error there with margins and win chances no worse, and margins over all eight seasons have to gain more than two. If it fails, the idea is dropped.
-- **If it is ever used:** the daily job starts at 11:17 in winter, in time for the 11:00 report, but at 12:17 while New York is on summer time. It would have to start an hour earlier then, and to install poppler.
+- **If it is ever used:** the daily job runs at 11:17 in winter and 11:37 on summer time, both after the 11:00 report and before noon if GitHub starts them on time. It would have to install poppler.
 
 ## The daily job
 
-`.github/workflows/daily.yml` runs at 16:17 UTC from October to April, about an hour after our source posts the games of the night before, and again at 20:17 in case the first run was late or dropped. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it. Then it saves the forecasts, grades the earlier ones and keeps the inputs (stage 19).
+`.github/workflows/daily.yml` runs at 15:37, 16:17 and 20:17 UTC from October to April. Our source posts the games of the night before around 15:20. [GitHub says](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) runs can start late or be dropped when it is busy: on December 24, 2026 the 16:17 one hadn't started more than an hour later. Every run saves the forecasts for that day and the next, so an evening run covers the next day if the morning ones come after noon. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it. Then it saves the forecasts, grades the earlier ones and keeps the inputs (stage 19).
 
 - **A page can load it directly** from `https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json`. GitHub lets any site read it and may serve a copy up to 5 minutes old.
 - **If something is off, nothing goes out.** The file stays as it was when a download fails, a number is missing or absurd, wins don't add up, it knows fewer games than the one before, or our source has fallen days behind. The run shows as failed. In opening week it waits without failing until every team has a box score. If that is still so on November 15, it fails.
+- **A crash that came and went.** On December 24, 2026 one run failed after its grades were saved. pyarrow, which reads our data files, sometimes crashes as a script closes: 68 of 500 times for a script that only reads one file, on a busy computer. With one thread it was 0 of 800, so the job uses one.
 - **After the last game** it saves the final ratings and wins, with `over` set to true and no playoff chances.
-- **Every fall, by hand:** make and save the new season's forecast, rerun `src/playing.py` and then `src/alarms.py` so the alarms learn from the finished season, move `TRACKED` in `src/settings.py`, run `src/careers.py`, and check on GitHub that the schedule is still on. It turns schedules off after 60 days without activity in a public repo.
+- **Every fall, by hand,** after the April verdicts and before October. GitHub turns schedules off after 60 days without activity in a public repo, so also check that this one is on.
+
+```bash
+export OMP_NUM_THREADS=1
+.venv/bin/python src/fetch.py 2026 --shots --tracking --again && .venv/bin/python src/rebuild.py 2026 && .venv/bin/python src/check.py 2026     # the finished season
+# then move TRACKED in src/settings.py to the new season. EXAM stays. In this order:
+.venv/bin/python src/levers.py --freeze    # the new season's forecast. Commit it before the first game
+.venv/bin/python src/today.py --freeze     # how fast ratings move during the season
+.venv/bin/python src/ranges.py             # the 80% ranges
+.venv/bin/python src/playing.py            # playing time
+.venv/bin/python src/season_check.py       # simulations, after playing.py
+.venv/bin/python src/alarms.py             # the alarms' limits, after playing.py
+.venv/bin/python src/careers.py            # past seasons for the website
+.venv/bin/python src/leads.py --freeze     # only if big leads is followed for another year
+```
+
+- **Rehearsed on December 24, 2026** in a copy, as if 2025-26 were about to start and only 2023-24 had been the exam. All of it ran, then the daily steps ran on that whole season. Fetching and rebuilding weren't part of it. It found that five scripts stopped at 2025-26, so the finished season would have been left out without a word: how players' playing time, the ranges, the simulations and the alarms are learned, and how each lever did before. They now go up to the last finished season (`LAST`). Reviewing the fix found three more traps, all closed: the weekly settings stop at 2025-26, the finished season needs its tracking files, and part of it is saved already from December, so `--again` replaces that and `check.py` stops if games are missing. Tracked gravity had also hung on the season being played, and is now fixed to 2026-27 (`GRAVITY`).
+- **Still open:** the levers' record of past seasons leaves out who was a regular or an outlier in 2026-27, because `exam.py` made that table and won't run again. It has to be added before any idea is followed through 2027-28.
 
 ## Data for the website
 
