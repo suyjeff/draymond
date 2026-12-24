@@ -517,18 +517,19 @@ A slope of 1 means chances are as bold as they should be. Below 1 they are a lit
 
 ```bash
 .venv/bin/python src/alarms.py             # set the alarms on past seasons and test them (20 seconds, after src/playing.py)
-.venv/bin/python src/grade.py results      # save today's forecasts and grade the earlier ones (the daily job does this)
+.venv/bin/python src/grade.py results --keep   # save today's forecasts (the daily job does this, and the next)
+.venv/bin/python src/grade.py results      # grade the earlier ones
 ```
 
 Until now nothing scored the forecasts we publish. The rules were committed before any alarm was computed and before this season was scored. No rating changes.
 
-**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start on December 24, 2026.
+**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start with the first daily run after this is merged. While New York is on summer time the first run comes after noon, so the forecast from the day before is the one that counts.
 
 **This season so far, replayed: 436 games.** The settings were learned from earlier seasons, but the code was written in December, so this is a check and not proof.
 
 | | Ours | Each team's margin so far | Only who is at home |
 |---|---|---|---|
-| Brier score | 0.2137 | 0.2327 | 0.2536 |
+| Brier score | 0.2137 | 0.2326 | 0.2536 |
 | Our gain | | 0.019 ± 0.007 | 0.040 ± 0.015 |
 
 - The typical miss on a margin is 14.0 points, and the slope of our chances is 1.01, where 1 is perfect. Forecasts lean 0.9 points toward the home team, which is within luck.
@@ -556,12 +557,12 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 
 ## The daily job
 
-`.github/workflows/daily.yml` runs at 16:17 UTC from October to April, about an hour after our source posts the games of the night before, and again at 20:17 in case the first run was late or dropped. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it.
+`.github/workflows/daily.yml` runs at 16:17 UTC from October to April, about an hour after our source posts the games of the night before, and again at 20:17 in case the first run was late or dropped. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it. Then it saves the forecasts, grades the earlier ones and keeps the inputs (stage 19).
 
 - **A page can load it directly** from `https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json`. GitHub lets any site read it and may serve a copy up to 5 minutes old.
 - **If something is off, nothing goes out.** The file stays as it was when a download fails, a number is missing or absurd, wins don't add up, it knows fewer games than the one before, or our source has fallen days behind. The run shows as failed. In opening week it waits without failing until every team has a box score. If that is still so on November 15, it fails.
 - **After the last game** it saves the final ratings and wins, with `over` set to true and no playoff chances.
-- **Every fall, by hand:** make and save the new season's forecast, move `TRACKED` in `src/settings.py`, and check on GitHub that the schedule is still on. It turns schedules off after 60 days without activity in a public repo.
+- **Every fall, by hand:** make and save the new season's forecast, rerun `src/playing.py` and then `src/alarms.py` so the alarms learn from the finished season, move `TRACKED` in `src/settings.py`, and check on GitHub that the schedule is still on. It turns schedules off after 60 days without activity in a public repo.
 
 ## Levers: ideas followed through 2026-27
 

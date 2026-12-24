@@ -105,3 +105,15 @@ def test_an_alarm_is_new_only_once(tmp_path):
     assert grade.write(d, path)["new_alarms"] == []
     path.write_text(json.dumps({**json.loads(path.read_text()), "season": settings.TRACKED - 1}))
     assert grade.write(d, path)["new_alarms"] == ["home"]                   # last season's alarms don't count
+
+
+def test_every_saved_forecast_of_a_finished_game_is_graded(tmp_path, monkeypatch):
+    """Also one the replay has to leave out, because its possessions are incomplete."""
+    n = 40
+    res = pd.DataFrame({"game": range(n), "day": pd.Timestamp("2027-01-10"), "week": 1, "home": np.arange(n) % 30, "away": (7 * np.arange(n) + 1) % 30, "real": np.where(np.arange(n) % 3, 5.0, -5.0), "won": (np.arange(n) % 3 > 0).astype(float)})
+    grade.add(tmp_path / "forecasts.csv", pd.DataFrame({"made": "2027-01-09T16:17:00Z", "day": "2027-01-10", "game": range(n), "home": "A", "away": "B", "chance": np.linspace(.3, .7, n), "margin": 1.0}))
+    monkeypatch.setattr(grade, "results", lambda: res)
+    monkeypatch.setattr(grade, "replayed", lambda r: r[1:].assign(forecast=1.0, points=115.0))
+    monkeypatch.setattr(grade.odds, "results", lambda *a: pd.DataFrame({"home_pts": [np.nan]}))
+    d = grade.grades(tmp_path)
+    assert d["saved"]["games"] == n and d["replayed"]["games"] == n - 1 and d["not_replayed"] == 1

@@ -42,8 +42,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "$(python -c "import json; d = json.load(open('latest.json')); print(d['games'], 'games, through', d['through'])")"
           git push
+      - run: python src/grade.py results --keep
       - run: python src/grade.py results
-      - name: Save the grades
+      - name: Save the forecasts and grades, also when grading failed
+        if: ${{ !cancelled() }}
         working-directory: results
         run: |
           git add -A
@@ -57,6 +59,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          JOB_FAILED: ${{ failure() }}
+          JOB_FAILED: ${{ job.status == 'failure' }}
         run: bash .github/keep_inputs.sh results/latest.json
-      - run: python src/grade.py results --ring
+      - name: Say so when an alarm rings for the first time
+        if: ${{ !cancelled() }}
+        run: python src/grade.py results --ring

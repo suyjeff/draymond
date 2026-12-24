@@ -1,4 +1,5 @@
-"""Keep our forecasts and grade them. Usage: python src/grade.py results          save today's forecasts, then grade (needs publish.py's files)
+"""Keep our forecasts and grade them. Usage: python src/grade.py results --keep   save today's forecasts (after publish.py)
+                                         python src/grade.py results          grade the earlier ones
                                          python src/grade.py results --ring   fail if an alarm rang for the first time today
 
 Adds to three files next to latest.json, on the `results` branch:
@@ -27,6 +28,7 @@ import playing
 import settings
 import simulate
 import today
+import update
 
 Y = settings.TRACKED
 AHEAD = pd.Timedelta(days=2)
@@ -62,8 +64,12 @@ def keep(s, folder, made):
 # ---- what is graded ----
 
 def results():
+    """Every finished game of the season: who played, the week, the real margin."""
+    t = playing.schedule(Y, today.LIVE)
+    side = lambda home: t[t.home == home].set_index("game").team
     r = odds.results(Y, today.LIVE)
-    return r[r.home_pts.notna() & r.away_pts.notna()].assign(real=lambda t: t.home_pts - t.away_pts)
+    r = r[r.home_pts.notna() & r.away_pts.notna()]
+    return r.assign(real=r.home_pts - r.away_pts, home=r.game.map(side(True)), away=r.game.map(side(False)), week=update.weeks(r.game.to_numpy(), Y, today.LIVE)).sort_values(["day", "game"], ignore_index=True)
 
 
 def saved(path, res):
@@ -99,8 +105,8 @@ def replayed(res):
     b, every = playing.boxes(Y, today.LIVE), playing.schedule(Y, today.LIVE)
     t = playing.table(b, playing.numbered(every[every.game.isin(b.game)].copy()), playing.before(Y))
     g = games[games.game.isin(w.week.index)]
-    g = g.assign(forecast=playing.scored(playing.tonight(t, simulate.learned(Y)), w, g), edge=2 * w.home, week=g.game.map(w.week), points=g.game.map(alarms.scoring(pd.DataFrame({"game": s.game, "pts": s.pts / 100}))))
-    return g.merge(res.drop(columns=["home", "away"], errors="ignore"), on="game", validate="1:1").sort_values(["day", "game"], ignore_index=True)
+    g = g.assign(forecast=playing.scored(playing.tonight(t, simulate.learned(Y)), w, g), points=g.game.map(alarms.scoring(pd.DataFrame({"game": s.game, "pts": s.pts / 100}))))
+    return g.drop(columns=["home", "away"]).merge(res, on="game", validate="1:1").sort_values(["day", "game"], ignore_index=True)
 
 
 def so_far(g):
@@ -147,8 +153,7 @@ def ranges(path, res):
     """How many teams ended inside each week's 80% range. Only once the season is over."""
     t = pd.read_csv(path)
     name = pd.read_parquet(today.LIVE / "schedule.parquet", columns=["home_team_id", "home_team_abbreviation"]).drop_duplicates().set_index("home_team_id").home_team_abbreviation
-    side = pd.read_parquet(today.LIVE / "schedule.parquet", columns=["game_id", "home_team_id", "away_team_id"]).assign(game=lambda x: x.game_id.astype(int)).merge(res[["game", "won"]], on="game")
-    wins = pd.concat([pd.Series(side.won.to_numpy(), side.home_team_id), pd.Series(1 - side.won.to_numpy(), side.away_team_id)]).groupby(level=0).sum().rename(index=name)
+    wins = pd.concat([pd.Series(res.won.to_numpy(), res.home), pd.Series(1 - res.won.to_numpy(), res.away)]).groupby(level=0).sum().rename(index=name)
     t = t[t.season == Y].assign(did=lambda x: x.team.map(wins))
     return {"teams_inside_80": float(((t.did >= t.low) & (t.did <= t.high)).mean()), "wins_miss": float(((t.wins - t.did) ** 2).mean() ** .5), "weeks": int(t.week.nunique())}
 
@@ -159,16 +164,18 @@ def tidy(x):
     return round(float(x), 4) if isinstance(x, (float, np.floating)) else x
 
 
-def grades(folder, over):
-    sd, res = pd.read_csv(simulate.SAVED).sd.iloc[0], results()
+def grades(folder):
+    c = pd.read_csv(levers.FORECASTS)
+    sd, edge = pd.read_csv(simulate.SAVED).sd.iloc[0], 2 * float(c.home[c.version == settings.JOINED].iloc[0])
+    res = results().assign(edge=edge)
+    res = res.assign(home_only=norm.cdf(res.edge / sd), margin_so_far=norm.cdf(so_far(res) / sd))
+    plain, path = ["home_only", "margin_so_far"], folder / "forecasts.csv"
     g = replayed(res)
-    g = g.assign(chance=norm.cdf(g.forecast / sd), home_only=norm.cdf(g.edge / sd), margin_so_far=norm.cdf(so_far(g) / sd))
-    plain = ["home_only", "margin_so_far"]
-    path = folder / "forecasts.csv"
-    t = saved(path, res).merge(g[["game", "home", "away", *plain]], on="game") if path.exists() else g[:0]
+    g = g.assign(chance=norm.cdf(g.forecast / sd))
+    t = saved(path, res) if path.exists() else g[:0]
     bells = alarms.report(g.assign(date=g.day, miss=g.forecast - g.real, day=(g.day - g.day.min()).dt.days))
-    out = {"through": f"{g.day.max():%Y-%m-%d}", "saved": grade(t, plain), "replayed": grade(g, plain), "alarms": bells}
-    if over and (folder / "wins.csv").exists():
+    out = {"through": f"{g.day.max():%Y-%m-%d}", "saved": grade(t, plain), "replayed": grade(g, plain), "not_replayed": len(res) - len(g), "alarms": bells}
+    if odds.results(Y, today.LIVE).home_pts.notna().all() and (folder / "wins.csv").exists():
         out["ranges"] = ranges(folder / "wins.csv", res)
     return tidy(out)
 
@@ -198,9 +205,11 @@ if __name__ == "__main__":
             raise SystemExit("New alarm: " + "; ".join(f"{k}, {d['alarms'][k]['means']}" for k in d["new_alarms"]) + ". Look at the data first, then at the league. Nothing in the model has changed.")
         raise SystemExit
     try:
-        s = simulate.season()
-        if s.home is not None:
-            keep(s, folder, datetime.now(timezone.utc))
-        show(write(grades(folder, s.home is None), folder / "grades.json"))
+        if "--keep" in sys.argv:
+            s = simulate.season()
+            if s.home is not None:
+                keep(s, folder, datetime.now(timezone.utc))
+            raise SystemExit
+        show(write(grades(folder), folder / "grades.json"))
     except live_season.NotYet as why:
         print(why)
