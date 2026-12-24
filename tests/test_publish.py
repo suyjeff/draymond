@@ -66,12 +66,14 @@ def calendar(done, left, ratings=None, boxes=None):
     day = lambda k: pd.Timestamp("2027-01-01") + pd.Timedelta(days=k)
     games = pd.DataFrame({"game": [*done, *left], "day": [day(k) for k in (*done, *left)]})
     rest = games[len(done):]
-    x = SimpleNamespace(games=games, rest=rest, g=rest.reset_index(drop=True), b=pd.DataFrame({"game": range(1 + (max(done) if boxes is None else boxes))}))
+    x = SimpleNamespace(games=games, dates=games.set_index("game").day, rest=rest, g=rest.reset_index(drop=True), b=pd.DataFrame({"game": range(1 + (max(done) if boxes is None else boxes))}))
     return SimpleNamespace(x=x, n=SimpleNamespace(day=day(max(done) if ratings is None else ratings)))
 
 
 def test_a_postponed_game_is_not_the_next_one():
     s = calendar([0, 1, 2, 4], [3, 6, 7])
+    assert publish.upcoming(s.x).game.tolist() == [6]
+    s.x.g.loc[s.x.g.game == 3, "day"] = pd.Timestamp("2027-01-06")         # where playing.as_of_now() puts it
     assert publish.upcoming(s.x).game.tolist() == [6]
     assert not publish.late(s, pd.Timestamp("2027-01-06"))
 

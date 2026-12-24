@@ -1,5 +1,6 @@
 # Every day of the season: fetch the latest games, update the ratings, play out the season, and save latest.json on the
-# `results` branch. If a run fails, the last good file stays there. GitHub turns a schedule off after 60 days without activity
+# `results` branch. Then save the forecasts, grade the earlier ones, and keep a copy of the inputs under Releases. If a run fails, the
+# last good file stays there. A run also shows as failed the first day an alarm rings (src/alarms.py). GitHub turns a schedule off after 60 days without activity
 # in a public repo, so it may need turning on again in October (Actions > Daily results > Enable workflow).
 name: Daily results
 
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # to push to the results branch
+  contents: write # to push to the results branch and add to a release
 
 concurrency: daily-results
 
@@ -30,7 +31,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python src/fetch.py --live
-      - run: python -m pytest -q tests/test_playing.py tests/test_publish.py
+      - run: python -m pytest -q tests/test_playing.py tests/test_publish.py tests/test_grade.py
       - run: python src/publish.py results/latest.json
       - name: Save the results
         working-directory: results
@@ -41,3 +42,25 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "$(python -c "import json; d = json.load(open('latest.json')); print(d['games'], 'games, through', d['through'])")"
           git push
+      - run: python src/grade.py results --keep
+      - run: python src/grade.py results
+      - name: Save the forecasts and grades, also when grading failed
+        if: ${{ !cancelled() }}
+        working-directory: results
+        run: |
+          git add -A
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Forecasts and grades"
+          git push
+      - name: Keep the inputs, also when something above failed
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          JOB_FAILED: ${{ job.status == 'failure' }}
+        run: bash .github/keep_inputs.sh results/latest.json
+      - name: Say so when an alarm rings for the first time
+        if: ${{ !cancelled() }}
+        run: python src/grade.py results --ring

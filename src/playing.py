@@ -229,7 +229,7 @@ if __name__ == "__main__":
         P.append(pd.DataFrame({"season": y, "team": p.team, "new": p.expect - p.played, "blind": p.expect_old - p.played}))
     G, P = pd.concat(G, ignore_index=True), pd.concat(P, ignore_index=True)
     real = G.home_pts - G.away_pts
-    pd.DataFrame({"season": G.season, "miss": G.new - real}).to_parquet(OUT / "playing_games.parquet")
+    pd.DataFrame({"season": G.season, "game": G.game, "date": G.day, "miss": G.new - real, "forecast": G.new, "edge": 2 * G.season.map({y: w.home for y, w in W.items()})}).to_parquet(OUT / "playing_games.parquet")
     M = G[["season", "home", "away"]].assign(new=G.new - real, blind=G.blind - real)
     print("Half-life of minutes, in games:", {y: f[0] for y, f in fits.items()})
     tables = {"minutes per player": judge(P, "new", "blind", ["team"], SPANS), "game margin": judge(M, "new", "blind", ["home", "away"], SPANS)}
