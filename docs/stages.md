@@ -549,7 +549,7 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 - **What they can't see.** The two that failed are shown without ringing. Forecasts matched with the wrong games would go unnoticed by the two that are left, in 96% of made-up seasons. The gain over the plain forecasts would show it.
 - **Both take a while:** a month and a half to two and a half months of games for changes this big. The real seasons were seen before the correction, so 2026-27 is the first clean test.
 
-**What the daily job now keeps:** `forecasts.csv` (games of the next two days), `wins.csv` (each team's range, once a week, graded in April), `grades.json`, and a copy of the downloaded inputs under Releases, about 2 MB a run. The run shows as failed the first day an alarm rings, so GitHub sends an email.
+**What the daily job now keeps:** `forecasts.csv` (games of the next two days), `wins.csv` (each team's range, once a week, graded in April), `grades.json`, and a copy of the downloaded inputs under Releases, about 2 MB now and more as the season goes on. Each copy holds the whole season so far, so old ones are cleared: all copies stay for two weeks, then only the first of each month and the newest. The run shows as failed the first day an alarm rings, so GitHub sends an email.
 
 - **Replaying doesn't peek:** scrambling every result and box score from December 7 on changed no earlier forecast. The first try did change some, by up to 0.2 points: someone who hadn't played yet was rated as a newcomer. That's fixed. `odds.Weekly` treats past seasons that way still.
 - **Found on the way:** a postponed game without a new date was published as one of the next games. Fixed.

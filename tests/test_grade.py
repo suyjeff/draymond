@@ -1,6 +1,8 @@
 """Grading: are only forecasts made before a game counted, is what was saved left alone, and do the alarms ring when they should?"""
 import json
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -117,3 +119,18 @@ def test_every_saved_forecast_of_a_finished_game_is_graded(tmp_path, monkeypatch
     monkeypatch.setattr(grade.odds, "results", lambda *a: pd.DataFrame({"home_pts": [np.nan]}))
     d = grade.grades(tmp_path)
     assert d["saved"]["games"] == n and d["replayed"]["games"] == n - 1 and d["not_replayed"] == 1
+
+
+def test_old_copies_of_the_inputs_are_cleared():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github"))
+    import old_inputs
+    days = pd.date_range("2026-12-24", "2027-04-12")
+    files = [{"name": f"{d:%Y-%m-%d}T161700Z.tar.gz", "createdAt": f"{d:%Y-%m-%d}T16:20:00Z"} for d in days]
+    files += [{"name": "failed-7.tar.gz", "createdAt": "2027-01-05T16:20:00Z"}, {"name": "failed-8.tar.gz", "createdAt": "2027-04-11T16:20:00Z"}, {"name": "notes.txt", "createdAt": "2026-12-25T00:00:00Z"}]
+    files += [{"name": "failed-5.tar.gz", "createdAt": "2026-11-05T16:20:00Z"}, {"name": "2027-01-01T000000Z.tar.gz", "createdAt": "2027-01-01T00:01:00Z", "state": "starter", "size": 0}]
+    left = lambda now: sorted({f["name"] for f in files} - set(old_inputs.old(files, now)))
+    good = lambda d: f"{d}T161700Z.tar.gz"
+    firsts = ["failed-5.tar.gz", *map(good, ["2026-12-24", "2027-01-01", "2027-02-01", "2027-03-01"])]
+    now = datetime(2027, 4, 12, 17, tzinfo=timezone.utc)
+    assert left(now) == sorted({*firsts, *(good(f"{d:%Y-%m-%d}") for d in pd.date_range("2027-03-30", "2027-04-12")), "failed-8.tar.gz", "notes.txt"})
+    assert left(now.replace(month=10)) == sorted([*firsts, good("2027-04-01"), good("2027-04-12"), "notes.txt"])
