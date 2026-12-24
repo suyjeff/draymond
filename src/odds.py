@@ -154,7 +154,8 @@ def every_week(H=None, runs=None):
         opt = runs[settings.FORECAST[0]]["options"]
         runs = {FIRST: {**H.backtest(opt, [FIRST])[FIRST], "options": opt}, **runs}
     o = pd.read_parquet(OUT / "stage10_options.parquet").set_index("season")
-    how = {T: update.How(float(o.pull_off[max(T, settings.FORECAST[0])]), float(o.pull_def[max(T, settings.FORECAST[0])])) for T in runs}
+    at = {T: min(max(T, settings.FORECAST[0]), o.index.max()) for T in runs}      # a season after the exam keeps the exam's
+    how = {T: update.How(float(o.pull_off[t]), float(o.pull_def[t])) for T, t in at.items()}
     with ThreadPoolExecutor(4) as ex:
         return dict(zip(sorted(runs), ex.map(lambda T: Weekly(H, update.past(H, runs, T), runs[T], T, how[T]), sorted(runs))))
 
@@ -163,7 +164,7 @@ def pregame(H=None, runs=None):
     """Every season's games with our margin, made before each game, and the chance it means. Without `runs`, for the model as it is."""
     W = every_week(H, runs)
     with ThreadPoolExecutor(4) as ex:
-        times = dict(zip(range(FIRST - 1, settings.EXAM[-1] + 1), ex.map(minutes, range(FIRST - 1, settings.EXAM[-1] + 1))))
+        times = dict(zip(range(FIRST - 1, settings.LAST + 1), ex.map(minutes, range(FIRST - 1, settings.LAST + 1))))
     G = pd.concat([margins(T, w, usual(times[T], times[T - 1])).merge(results(T), on="game", validate="1:1") for T, w in W.items()], ignore_index=True)
     for T in SEASONS:
         old, now = G[G.season < T], G.season == T

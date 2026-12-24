@@ -7,8 +7,11 @@ name: Daily results
 
 on:
   schedule: # in UTC. The games of the night before arrive around 15:20
+    # GitHub starts these late when it is busy, and now and then not at all. A forecast counts if it was made before noon in New York on
+    # the day of the game (src/grade.py). Every run saves two days of games, so the one in the evening covers the next day too
+    - cron: "37 15 * 1-4,10-12 *"
     - cron: "17 16 * 1-4,10-12 *"
-    - cron: "17 20 * 1-4,10-12 *" # a second try. It does nothing if the first one worked
+    - cron: "17 20 * 1-4,10-12 *"
   workflow_dispatch:
 
 permissions:

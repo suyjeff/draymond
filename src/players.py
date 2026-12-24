@@ -49,7 +49,7 @@ def with_darko(t):
     return t.merge(pd.concat(theirs), on=["season", "player"], how="left") if theirs else t
 
 
-def run_all(last=settings.EXAM[-1]):
+def run_all(last=settings.LAST):
     """Every season's forecast up to `last`, with the settings it was first forecast with. Returns the seasons and {season: result}."""
     pick = current()
     late = range(settings.EXAM[0], last + 1)

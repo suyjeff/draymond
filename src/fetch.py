@@ -46,6 +46,15 @@ def get(url, dest):
     return f"got {dest.name} {dest.stat().st_size / 1e6:.1f} MB"
 
 
+def again(url, dest):
+    """Replace the copy we have, once the new one is all there. A season fetched while it was being played has only part of its games."""
+    new = dest.with_name(f"new_{dest.name}")
+    new.unlink(missing_ok=True)
+    said = get(url, new)
+    new.replace(dest)
+    return said
+
+
 def pbp(name, y):
     d = RAW / str(y) / name
     msg = get(PBP.format(name=name, y=y), d / "archive.tar.xz")
@@ -78,17 +87,18 @@ if __name__ == "__main__":
             for j in [*jobs, ex.submit(get, BOX.format(y1=settings.TRACKED), RAW / str(settings.TRACKED - 1) / "box.csv")]:
                 print(j.result())
         if "--tracked" in sys.argv:
-            y = settings.TRACKED
+            y = settings.GRAVITY
             for j in [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for u, f in ((SHOTS, "shots.parquet"), (POSS, "possessions.parquet"), (BOX, "box.csv"))]:
                 print(j.result())
+        one = again if "--again" in sys.argv else get
         jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
-        jobs += [ex.submit(get, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
-        jobs += [ex.submit(get, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
-        jobs += [ex.submit(get, BIO.format(y1=y + 1), RAW / str(y) / "bio.parquet") for y in years]
-        jobs += [ex.submit(get, SCHEDULE.format(y1=y + 1), RAW / str(y) / "schedule.parquet") for y in years]
-        jobs += [ex.submit(get, SHOTS.format(y1=y + 1), RAW / str(y) / "shots.parquet") for y in years if "--shots" in sys.argv]
+        jobs += [ex.submit(one, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
+        jobs += [ex.submit(one, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
+        jobs += [ex.submit(one, BIO.format(y1=y + 1), RAW / str(y) / "bio.parquet") for y in years]
+        jobs += [ex.submit(one, SCHEDULE.format(y1=y + 1), RAW / str(y) / "schedule.parquet") for y in years]
+        jobs += [ex.submit(one, SHOTS.format(y1=y + 1), RAW / str(y) / "shots.parquet") for y in years if "--shots" in sys.argv]
         if "--tracking" in sys.argv:
-            jobs += [ex.submit(get, TRACKING.format(name=n, y1=y + 1), RAW / str(y) / "tracking" / f"{n}.parquet") for y in years if y >= 2013 for n in TABLES]
-            jobs += [ex.submit(get, HUSTLE.format(y1=y + 1), RAW / str(y) / "tracking" / "hustle.parquet") for y in years if y >= 2016]
+            jobs += [ex.submit(one, TRACKING.format(name=n, y1=y + 1), RAW / str(y) / "tracking" / f"{n}.parquet") for y in years if y >= 2013 for n in TABLES]
+            jobs += [ex.submit(one, HUSTLE.format(y1=y + 1), RAW / str(y) / "tracking" / "hustle.parquet") for y in years if y >= 2016]
         for j in jobs:
             print(j.result())

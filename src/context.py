@@ -74,7 +74,7 @@ def one(way):
     from model import History
     from players import current, shares
     pick = current()
-    H, first, late = History(range(settings.TUNE[0], settings.EXAM[-1] + 1), WAYS[way]), settings.FORECAST, settings.EXAM
+    H, first, late = History(range(settings.TUNE[0], settings.TRACKED), WAYS[way]), settings.FORECAST, range(settings.EXAM[0], settings.TRACKED)
     pick = {T: pick[min(T, late[0])] for T in [*first, *late]}
     out, rest, last = {"next": {}}, "rest" in WAYS[way], settings.TRACKED
     for judge, told, close in (("all", rest, False), ("close", rest, True), *([("all, not told", False, False)] if rest else [])):

@@ -27,7 +27,9 @@ STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers", "att
 # matches tracked gravity on players left out of the fit, never by forecast error, and it was fixed before its first run
 # here. That run used shot labels that changed meaning over the years, so it was fixed and run once more. The rule is
 # the same, but these seasons had been looked at before, so a pass would count for less.
-TRACKED = 2026                  # the season with tracked gravity to learn from. Not an exam season
+TRACKED = 2026                  # the season being played. It moves every fall
+LAST = TRACKED - 1              # the last finished season. Everything learned for the season being played goes up to here
+GRAVITY = 2026                  # the season with tracked gravity to learn from. Not an exam season. It stays
 
 # Stage 5, the final exam, written down before any exam season was forecast. The model is frozen: all three exam seasons
 # use the settings stage 3 chose for 2023-24, from earlier seasons only. Weights, aging and carry-over are still learned

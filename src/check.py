@@ -28,6 +28,12 @@ def check(y):
     return g, m, pos
 
 
+def played(y):
+    """Every regular-season game on the schedule."""
+    t = pd.read_parquet(ROOT / "data" / "raw" / str(y) / "schedule.parquet", columns=["game_id"]).game_id.astype(str).str.zfill(10)
+    return t[t.str.startswith("002")].unique()
+
+
 if __name__ == "__main__":
     y = int(sys.argv[1])
     g, m, pos = check(y)
@@ -39,3 +45,5 @@ if __name__ == "__main__":
     print("clean on everything  ", g.clean.sum())
     print("player rows exact: seconds", round((m.dsec.abs() <= 2).mean() * 100, 2), "%, plus-minus", round((m.dpm == 0).mean() * 100, 2), "%")
     print("games with inferred starters", (g.inferred > 0).sum(), "slots", g.inferred.sum(), "| subs that didn't fit", g.bad_subs.sum())
+    if (missing := len(played(y)) - n) > 10:
+        raise SystemExit(f"{missing} games of the season aren't here. Fetch it again with --again, then rebuild it.")

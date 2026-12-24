@@ -37,7 +37,7 @@ def looks(y, order=None):
     """Every regular-season shot of season y, with the half of the season its game belongs to."""
     path = RAW / str(y) / "shots.parquet"
     if not path.exists():
-        raise FileNotFoundError(f"{path}: run src/fetch.py {'--tracked' if y == settings.TRACKED else f'{y} --shots'}")
+        raise FileNotFoundError(f"{path}: run src/fetch.py {'--tracked' if y == settings.GRAVITY else f'{y} --shots'}")
     t = pd.read_parquet(path, columns=["game_id", "season_type_id", "person_id", "sub_type", "shot_result", "shot_value", "shot_distance", "description"])
     t = t[t.season_type_id.astype(int) == 2]
     game = t.game_id.astype(int)
@@ -64,7 +64,7 @@ def facts(box, poss, players, shots, before):
 
 def answers():
     """The season with tracked gravity: the clues, the players and their tracked numbers in standard deviations."""
-    y = settings.TRACKED
+    y = settings.GRAVITY
     pos = pd.read_parquet(RAW / str(y) / "possessions.parquet", columns=["game_id", "count_as_possession"] + [f"{a}_player_{i}" for a in ("off", "def") for i in range(1, 6)])
     pos = pos[pos.count_as_possession].dropna()
     games = pos.game_id.astype(int)
