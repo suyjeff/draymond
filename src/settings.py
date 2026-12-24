@@ -445,6 +445,17 @@ OFF_BY = (0., 1., 2., 3., 4.)   # points per game
 #      home edge in 2020-21 and scoring in 2023-24, when fouls were called less from February on. Those two should ring.
 #   An alarm that fails 1 for its own fault isn't used. If 2 fails, the alarms are shown, with how often they rang.
 # An alarm means: look. First at the data, then at the league. It never changes the model by itself, and neither does a season of silence.
+# Outcome of the first version: test 1 passed (every planted fault found in 96% to 100% of made-up seasons, 11% of quiet ones rang), and
+# test 2 failed badly: 8 of 11 real seasons rang without a known reason, misses in 6 and scoring in 3 of them.
+# Why: real seasons differ from one another by more than the made-up ones did. Misses have been bigger since 2020-21 than in the years
+# before, and scoring climbs 1 point in some seasons and 5 in others. With each season's own drift taken out, the limits took that for a fault.
+# Changed after seeing that, written down before running it, and before this season was scored:
+#   - the usual miss comes from the last YARDSTICK seasons, not all of them
+#   - every made-up season gets an ordinary difference of its own in all four: how big misses are, the home edge, how bold forecasts are
+#     and how scoring climbs, as large as those seen from 2015-16 to 2022-23 once luck is taken out
+# The tests, planted faults, slack and seasons stay the same, and there is no third version: an alarm that now fails test 1 is dropped.
+# The real seasons were seen before this change, so passing test 2 now is a check, not proof. 2026-27 is the first clean season.
+YARDSTICK = 3
 SETTLE = 28                     # days
 SLACK = {"misses": .125, "home": .075, "bold": .06, "scoring": .12}
 FAKE_SEASONS = 4000
