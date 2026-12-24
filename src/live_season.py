@@ -19,6 +19,10 @@ from ratings import DEF, OFF
 GAMES = 1230                    # in a full regular season
 
 
+class NotYet(SystemExit):
+    """There is nothing to say yet, and nothing is wrong."""
+
+
 def fetch(y=settings.TRACKED):
     """Replace the saved copy with today's. It is kept apart from the files gravity.py learned from."""
     folder = RAW / str(y) / "live"
@@ -43,7 +47,7 @@ def season(y=settings.TRACKED, folder=None):
     right = (score == official.reindex(score.index)).groupby("game").all() & (score.groupby("game").size() == 2) & ~gaps
     dropped = sorted(right.index[~right])                               # still being filled in, or misread
     if not right.any():
-        raise SystemExit(f"No finished games of {y}-{(y + 1) % 100} yet.")
+        raise NotYet(f"No finished games of {y}-{(y + 1) % 100} yet.")
     p, b = p[~p.game.isin(dropped)].sort_values(["game", "possession_number"], ignore_index=True), b[b.game_id.isin(right.index[right])]
     p[OFF + DEF] = p[OFF + DEF].astype(int)
     p = mark(p, set(zip(b.game_id[b.position.notna()], b.person_id[b.position.notna()])))

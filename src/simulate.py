@@ -1,7 +1,7 @@
 """Play out the rest of the season. Usage: python src/simulate.py   (fetches the latest games first)
 
 Every player's rating as of now, times how much he should play (playing.py), gives each team's strength in each game left. The
-games are then played SIMS times with luck of their own. season_check.py tests all this on past seasons.
+games are then played RUNS times with luck of their own. season_check.py tests all this on past seasons.
 """
 from types import SimpleNamespace
 
@@ -55,7 +55,7 @@ def strengths(t, rest, rating, fit, lasting, sims, r):
     wane, weights = fit
     usual, rate = t[f"usual_{wane}"].to_numpy(), rating(t.player)
     if not rest.team.isin(t.team).all():                                    # opening week: we don't know who plays for them
-        raise SystemExit("Not every team has a box score yet. The simulations start once they do.")
+        raise live_season.NotYet("Not every team has a box score yet. The simulations start once they do.")
     out, games, minutes = {}, np.zeros((len(t), sims), dtype=np.int16), np.zeros(len(t))
     for team, g in rest.groupby("team"):
         i, k = np.flatnonzero(t.team == team), len(g)
@@ -152,24 +152,25 @@ def outlook(x, S, edge, c, r):
     return SimpleNamespace(home=home, wins=wins, seed=seeds(wins + x.won, total, x.teams, r))
 
 
-def now(y=settings.TRACKED):
-    """Ratings as of the latest games, by player, with the names, the possessions so far and the games the ratings leave out."""
-    s, _, _, names, dropped = live_season.season()
+def now():
+    """Ratings as of the latest games, by player, with today.py's table, the possessions so far and the games the ratings leave out."""
+    s, _, who, names, dropped = live_season.season()
     v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
     v = v[v.version == settings.JOINED].set_index("player")
-    run, _ = today.live(s, v.reset_index())
-    change = list(run.states(today.how()))[-1][1][:, 0]
+    (run, day), how = today.live(s, v.reset_index()), today.how()
+    change = list(run.states(how))[-1][1][:, 0]
     rate = (v["off"] + v["def"]).reindex(np.union1d(v.index, s.players)).fillna(v["off"][0] + v["def"][0])
     rate[s.players] += change[:run.m] + change[run.m:2 * run.m]
     average = np.average(rate[s.players], weights=s.poss)
-    return SimpleNamespace(rating=lambda p: rate.reindex(p).fillna(rate[0]).to_numpy() - average, edge=float(v.home.iloc[0]), names=names, poss=pd.Series(s.poss / 2, s.players), dropped=dropped)
+    return SimpleNamespace(rating=lambda p: rate.reindex(p).fillna(rate[0]).to_numpy() - average, edge=float(v.home.iloc[0]), names=names, poss=pd.Series(s.poss / 2, s.players), dropped=dropped,
+                           day=day.max(), table=today.table(run, how, v.reset_index(), who, names))
 
 
 def standings(x, o, S, edge, sd, r, name):
     """One row per team, East first."""
     top, made = playoffs(o.seed, S, x.teams, edge, sd, r)
     low, high = np.quantile(o.wins + x.won, [.1, .9], axis=0)
-    t = pd.DataFrame({"team": name[x.teams].to_numpy(), "side": np.where([k in EAST for k in x.teams], "East", "West"), "won": x.won, "wins": (o.wins + x.won).mean(0), "low": low, "high": high, "top six": top, "playoffs": made})
+    t = pd.DataFrame({"team": name[x.teams].to_numpy(), "side": np.where([k in EAST for k in x.teams], "East", "West"), "won": x.won, "lost": x.lead.size().to_numpy() - x.won, "wins": (o.wins + x.won).mean(0), "low": low, "high": high, "top six": top, "playoffs": made})
     return t.sort_values(["side", "wins"], ascending=[True, False], ignore_index=True)
 
 
@@ -186,18 +187,28 @@ def value(x, n, games, minutes, name):
     return p.assign(season=p["so far"] + p["to come"]).sort_values("season", ascending=False, ignore_index=True)
 
 
-def main():
-    live_season.fetch()
+def season():
+    """Everything there is to say about the season being played, from the files live_season.fetch() saved. Once no games are left,
+    `teams` has the final wins and nothing is simulated."""
     c, n, x, r = pd.read_csv(SAVED).iloc[0], now(), picture(settings.TRACKED, today.LIVE), np.random.default_rng(0)
+    t = pd.read_parquet(today.LIVE / "schedule.parquet")
+    name = pd.Series(np.r_[t.home_team_abbreviation, t.away_team_abbreviation], np.r_[t.home_team_id, t.away_team_id]).groupby(level=0).last()
     if not len(x.rest):
-        raise SystemExit("The regular season is over.")
+        teams = pd.DataFrame({"team": name[x.teams].to_numpy(), "side": np.where([k in EAST for k in x.teams], "East", "West"), "won": x.won, "lost": x.lead.size().to_numpy() - x.won, "wins": x.won, "low": x.won, "high": x.won})
+        return SimpleNamespace(n=n, x=x, name=name, home=None, teams=teams, players=value(x, n, np.zeros((0, 1)), np.zeros(0), name))
     S, games, minutes = strengths(x.t, x.rest, n.rating, learned(settings.TRACKED), c.lasting, RUNS, r)
     if len(S) < len(x.teams):                                               # a team that is done is as strong as the men of its last game
         S = {k: S[k] if k in S else np.full((RUNS, 1), v) for k, v in last_lineup(x, n.rating).items()}
     o = outlook(x, S, n.edge, c, r)
-    t = pd.read_parquet(today.LIVE / "schedule.parquet")
-    name = pd.Series(np.r_[t.home_team_abbreviation, t.away_team_abbreviation], np.r_[t.home_team_id, t.away_team_id]).groupby(level=0).last()
-    t, p = standings(x, o, S, n.edge, c.sd, r, name), value(x, n, games, minutes, name)
+    return SimpleNamespace(n=n, x=x, name=name, home=o.home.mean(0), teams=standings(x, o, S, n.edge, c.sd, r, name), players=value(x, n, games, minutes, name))
+
+
+def main():
+    live_season.fetch()
+    s = season()
+    x, t, p, name = s.x, s.teams, s.players, s.name
+    if not len(x.rest):
+        raise SystemExit("The regular season is over.")
     OUT.mkdir(parents=True, exist_ok=True)
     t.to_csv(OUT / "standings.csv", index=False, float_format="%.3f")
     p.to_csv(OUT / "season.csv", index=False, float_format="%.3f")
@@ -210,10 +221,10 @@ def main():
         print(f"\n{side}\n" + grid(t.loc[t.side == side, ["team", "won", "wins", "80% range", "top six", "playoffs"]]))
     print(NOTE)
     first = x.g[x.g.day == x.g.day.min()]
-    print(f"\nNext games, {first.day.iloc[0]:%B} {first.day.iloc[0].day}\n" + grid(pd.DataFrame({"home": name[first.home].to_numpy(), "away": name[first.away].to_numpy(), "home wins": [f"{v:.0%}" for v in o.home[:, first.index].mean(0)]})))
+    print(f"\nNext games, {first.day.iloc[0]:%B} {first.day.iloc[0].day}\n" + grid(pd.DataFrame({"home": name[first.home].to_numpy(), "away": name[first.away].to_numpy(), "home wins": [f"{v:.0%}" for v in s.home[first.index]]})))
     print("\nMost points added over the season, against an average player in the same minutes\n" + grid(p.drop(columns="player")[:15]))
-    if n.dropped:
-        print(f"Games left out of the ratings because their data is incomplete: {n.dropped}")
+    if s.n.dropped:
+        print(f"Games left out of the ratings because their data is incomplete: {s.n.dropped}")
 
 
 if __name__ == "__main__":

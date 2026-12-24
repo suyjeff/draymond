@@ -30,6 +30,10 @@ Typical miss when forecasting 2023-24 to 2025-26, in points. Smaller is better.
 - Closing betting odds still pick winners better.
 - Simulated win totals typically miss by 6.4 over the rest of a season, against 6.8 from each team's margin so far. Playoff chances were about right on past seasons. The 80% ranges for wins held 70% of the time, so treat them as too narrow.
 
+## Daily results
+
+During the season, a [daily job](.github/workflows/daily.yml) saves every rating, projected wins, playoff chances and the next games in one file, [latest.json](https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json). Its history is on the [`results` branch](https://github.com/suyjeff/draymond/commits/results).
+
 ## Run it
 
 You need Python 3.9 to 3.12. Seasons are named by the year they start.
@@ -60,6 +64,7 @@ for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
 | `src/fetch.py`, `rebuild.py`, `live.py` | Raw data to possessions |
 | `src/today.py`, `update.py`, `live_season.py` | Ratings during the season |
 | `src/playing.py`, `simulate.py`, `season_check.py` | Playing time, season simulations and their tests |
+| `src/publish.py`, `.github/workflows/daily.yml` | The daily results file |
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
 | `reference/levers/` | Forecasts saved for 2026-27 |
 

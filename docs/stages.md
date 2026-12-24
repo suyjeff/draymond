@@ -513,6 +513,15 @@ A slope of 1 means chances are as bold as they should be. Below 1 they are a lit
 - **Opening week:** it now stops with a message until every team has a box score. On the second day of this season it was worse than a coin flip, because it knew nobody on most teams.
 - **Known limits.** Nobody leaves a team until another one lists him, so players who were waived or are out for the year keep a small chance to play. About 1 in 110 player-games gets more than 48 minutes, when few are available. Ties are settled by lot. Neutral games get a home edge. Players are expected in about 2 more of the 50 games left than they play, two weeks in.
 
+## The daily job
+
+`.github/workflows/daily.yml` runs at 16:17 UTC from October to April, about an hour after our source posts the games of the night before, and again at 20:17 in case the first run was late or dropped. It runs `src/publish.py`, which writes `latest.json` on the `results` branch: about 115 KB, or 27 KB as a browser downloads it.
+
+- **A page can load it directly** from `https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json`. GitHub lets any site read it and may serve a copy up to 5 minutes old.
+- **If something is off, nothing goes out.** The file stays as it was when a download fails, a number is missing or absurd, wins don't add up, it knows fewer games than the one before, or our source has fallen days behind. The run shows as failed. In opening week it waits without failing until every team has a box score. If that is still so on November 15, it fails.
+- **After the last game** it saves the final ratings and wins, with `over` set to true and no playoff chances.
+- **Every fall, by hand:** make and save the new season's forecast, move `TRACKED` in `src/settings.py`, and check on GitHub that the schedule is still on. It turns schedules off after 60 days without activity in a public repo.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash
