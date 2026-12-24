@@ -376,6 +376,12 @@ TREE_PULL = 50000               # possessions of a player without a miss that ev
 #   Also shown, without a rule: the same with the players of the last game all season, to see what stage 16 is worth here.
 #   Trades, signings and returns of players who haven't played yet for a team this season aren't foreseen. 2019-20 is played on the
 #   games that were in fact played.
+# Outcome of stage 16: it passes and is in. Minutes 0.714 ± 0.019 closer over FORECAST and 0.909 ± 0.030 on the exam seasons, game
+# margins 0.079 ± 0.024 and 0.084 ± 0.044, Brier score 0.0016 ± 0.0008 better.
+# Outcome of stage 17: part 1 passes, 0.99 ± 0.18 wins closer over FORECAST and 0.34 ± 0.30 on the exam seasons. Part 2 fails: the 80%
+# ranges held 79.6% over FORECAST but 70.0% on the exam seasons, so lately they are too narrow. The simulations are used, and that is
+# said next to the ranges. A first run matched seasons with the wrong ratings when it chose LASTING and OFF_BY, and gave 86.1% and
+# 81.9%. That was a bug, so only the second run counts. Nothing else about the test changed.
 WANE = (5, 10, 20, 40, 1000)    # his own games
 AHEAD = (1, 2, 4, 8, 16, 32, 64)    # team games from now. In between, by the logarithm
 SEASON_FROM = (2, 6, 10, 15)    # weeks into the season

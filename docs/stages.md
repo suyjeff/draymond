@@ -447,6 +447,48 @@ Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets)
 - **Already here:** pulling small samples to the average, box scores first and on-court results later, starting points from draft slot, age and height. **Tried before:** a memory for each stat (stage 6), movers (4), lopsided games (14), recent weeks (10).
 - The planted effects and the wider settings were one-off checks, and their scripts aren't kept.
 
+## Stage 16: who plays, and how much
+
+```bash
+.venv/bin/python src/playing.py            # test it on past seasons (about 2 minutes, after src/update.py)
+```
+
+For every game, each player's chance to play and his minutes if he does. It uses his recent minutes, whether he has been playing, how many games in a row he has missed and why, back-to-backs and how far along the season is. Until now a forecast made before the game expected the players of the last one again. **It passes the rule written beforehand, and it's in.** It doesn't touch the ratings.
+
+| Typical miss | Before | Now | Gain |
+|---|---|---|---|
+| Minutes per player, 2015-16 to 2022-23 | 8.91 | 8.20 | 0.714 ± 0.019 |
+| Minutes per player, 2023-24 to 2025-26 | 9.39 | 8.48 | 0.909 ± 0.030 |
+| Game margin, 2015-16 to 2022-23 | 13.00 | 12.92 | 0.079 ± 0.024 |
+| Game margin, 2023-24 to 2025-26 | 14.13 | 14.05 | 0.084 ± 0.044 |
+
+- **Win chances** get a little better too: a Brier score of 0.2105 against 0.2121 over 2021-22 to 2025-26. Knowing exactly who played was worth 0.0048 there, so this finds about a third of what there is to find.
+- **It can't see** a trade, a signing, or the return of someone who hasn't been listed with his team yet this season.
+
+## Stage 17: playing out the season
+
+```bash
+.venv/bin/python src/simulate.py           # the season being played (a few seconds)
+.venv/bin/python src/simulate.py --test    # test it on past seasons (about 2 minutes, after src/playing.py)
+```
+
+The rest of the season is played 2,000 times with today's ratings and the playing times of stage 16. Absences last, each team can be better or worse than we think all season, and every game has luck of its own. **The win totals pass the rule. The 80% ranges fail it: lately they are too narrow.** By the rule we use the simulations and say so next to the ranges.
+
+Typical miss on each team's wins in the rest of the season, forecast 2, 6, 10 and 15 weeks in:
+
+| | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| Simulated | 5.37 | 6.43 |
+| From each team's average margin so far | 6.37 | 6.76 |
+| Last game's players all season | 5.86 | 6.88 |
+| Gain on the margin so far | 0.994 ± 0.175 | 0.336 ± 0.299 |
+| 80% ranges held | 79.6% | 70.0% |
+
+- **Most of the gain comes early.** Two weeks in, the miss is 7.5 wins against 9.3. After 15 weeks it's 3.4 against 3.5.
+- **The first run didn't count.** It chose two settings from seasons matched with the wrong ratings, and its ranges held 86.1% and 81.9%. The bug was fixed and the test run again, with nothing else changed. The second run is the one above.
+- **Not tested:** the playoff chances. Teams with the same record are ordered by lot, where the league looks at their games against each other.
+- 2019-20 is played on the games that did take place.
+
 ## Levers: ideas followed through 2026-27
 
 ```bash

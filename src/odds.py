@@ -62,21 +62,33 @@ def blind(t):
     return pd.concat([first, before])[["game", "team", "player", "expect"]]
 
 
-def margins(H, run, r, T, how, times):
+class Weekly:
+    """Everyone's rating at the start of each week of a season, from the games before it."""
+
+    def __init__(self, H, run, r, T, how):
+        s, m = run.s, run.m
+        base = np.column_stack(shares(H, T, r["options"], r["coef"]))
+        rating = {0: base.sum(1), **{w: base.sum(1) + b[:m, 0] + b[m:2 * m, 0] for w, b in run.states(how)}}
+        self.players, self.week = s.players, pd.Series(run.week).groupby(s.game).first()
+        self.table = np.column_stack([rating[k] for k in range(run.last + 2)])          # the last column is after every game
+        self.home, self.new = r["coef"][0], r["coef"][3] + r["coef"][6]                 # the home edge, and what someone never seen is worth
+
+    def rating(self, player, week):
+        """Points per 100 possessions. Someone who hasn't been in a game we use is rated like anyone never seen."""
+        i = np.searchsorted(self.players, player).clip(max=len(self.players) - 1)
+        return np.where(self.players[i] == player, self.table[i, week], self.new)
+
+
+def margins(T, w, times):
     """Our forecast of every game's margin, home minus away, made before the game: knowing who played, and blind."""
-    s, m = run.s, run.m
-    base = np.column_stack(shares(H, T, r["options"], r["coef"]))
-    rating = {0: base.sum(1), **{w: base.sum(1) + b[:m, 0] + b[m:2 * m, 0] for w, b in run.states(how)}}
-    week = pd.Series(run.week).groupby(s.game).first()
-    table = np.column_stack([rating[k] for k in range(run.last + 1)])
     g = pd.read_parquet(ROOT / "data" / "built" / str(T) / "games.parquet")[["game", "home", "away"]]
-    g = g[g.game.isin(week.index)]
+    g = g[g.game.isin(w.week.index)]
     for name, t in (("margin", times[times.expect >= settings.BENCH]), ("blind margin", blind(times))):
-        t = full(t[t.game.isin(week.index) & t.player.isin(s.players)])
-        points = t.expect / 48 * table[np.searchsorted(s.players, t.player), t.game.map(week).to_numpy()]
+        t = full(t[t.game.isin(w.week.index) & t.player.isin(w.players)])
+        points = t.expect / 48 * w.rating(t.player, t.game.map(w.week))
         team = points.groupby([t.game, t.team]).sum()
         side = lambda c: team.reindex(pd.MultiIndex.from_frame(g[["game", c]])).to_numpy()
-        g[name] = side("home") - side("away") + 2 * r["coef"][0]
+        g[name] = side("home") - side("away") + 2 * w.home
     return g.assign(season=T)
 
 
@@ -136,8 +148,8 @@ def together(t, names, reps=400):
     return probit(X, won), np.std([probit(X, won, w) for w in redraws(t, reps)], axis=0)
 
 
-def pregame(H=None, runs=None):
-    """Every season's games with our margin, made before each game, and the chance it means. Without `runs`, for the model as it is."""
+def every_week(H=None, runs=None):
+    """{season: Weekly}, from 2014-15 on. Without `runs`, for the model as it is."""
     if runs is None:
         H, runs = run_all()
         opt = runs[settings.FORECAST[0]]["options"]
@@ -145,9 +157,15 @@ def pregame(H=None, runs=None):
     o = pd.read_parquet(OUT / "stage10_options.parquet").set_index("season")
     how = {T: update.How(float(o.pull_off[max(T, settings.FORECAST[0])]), float(o.pull_def[max(T, settings.FORECAST[0])])) for T in runs}
     with ThreadPoolExecutor(4) as ex:
+        return dict(zip(sorted(runs), ex.map(lambda T: Weekly(H, update.past(H, runs, T), runs[T], T, how[T]), sorted(runs))))
+
+
+def pregame(H=None, runs=None):
+    """Every season's games with our margin, made before each game, and the chance it means. Without `runs`, for the model as it is."""
+    W = every_week(H, runs)
+    with ThreadPoolExecutor(4) as ex:
         times = dict(zip(range(FIRST - 1, settings.EXAM[-1] + 1), ex.map(minutes, range(FIRST - 1, settings.EXAM[-1] + 1))))
-        make = lambda T: margins(H, update.past(H, runs, T), runs[T], T, how[T], usual(times[T], times[T - 1])).merge(results(T), on="game", validate="1:1")
-        G = pd.concat(ex.map(make, runs), ignore_index=True)
+    G = pd.concat([margins(T, w, usual(times[T], times[T - 1])).merge(results(T), on="game", validate="1:1") for T, w in W.items()], ignore_index=True)
     for T in SEASONS:
         old, now = G[G.season < T], G.season == T
         for name, c in OURS.items():
