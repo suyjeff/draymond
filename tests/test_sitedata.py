@@ -116,7 +116,7 @@ def test_an_odd_schedule_is_fine_and_lost_forecasts_are_not():
     for i in range(10, 34):
         rows[i][4:] = [100, 90, None, None, None]
     assert sitedata.wrong(files, {**latest, "games": 25})
-    files["players.json"]["left_out"] = list(range(24))
+    files["players.json"]["left_out"] = [r[0] for r in rows[10:34]]
     assert sitedata.wrong(files, {**latest, "games": 25}) == []
 
 
@@ -142,13 +142,14 @@ def test_last_change_is_the_season_played_without_that_game(s):
 
 def test_which_forecast_a_game_gets(tmp_path, monkeypatch):
     """1 was saved in the morning, 2 only after noon, 3 was never forecast, 4 is postponed without a new date, 5 is still to come."""
-    day = pd.to_datetime(["2026-12-23", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-24"])
+    day = pd.to_datetime(["2026-12-23", "2026-12-23", "2026-12-23", "2026-12-23", "2026-12-24"])
     side = lambda home: pd.DataFrame({"game": range(1, 6), "team": 10 if home else 20, "day": day, "home": home})
     res = pd.DataFrame({"game": range(1, 6), "home_pts": [100, 101, 102, np.nan, np.nan], "away_pts": [90, 91, 92, np.nan, np.nan]})
     monkeypatch.setattr(sitedata.playing, "schedule", lambda *_: pd.concat([side(True), side(False)]))
     monkeypatch.setattr(sitedata.odds, "results", lambda *_: res)
     monkeypatch.setattr(sitedata.grade, "results", lambda: res[:3].assign(day=day[:3]))
     monkeypatch.setattr(sitedata.grade, "replayed", lambda r: r[:2].assign(forecast=0.0))
+    monkeypatch.setattr(sitedata, "played_to", lambda x: day[0])
     path = tmp_path / "forecasts.csv"
     path.write_text("made,day,game,home,away,chance,margin\n2026-12-23T16:20:00Z,2026-12-23,1,A,B,0.7,6\n2026-12-24T04:14:00Z,2026-12-23,2,A,B,0.8,9\n")
     season = SimpleNamespace(home=np.array([.4, .3]), lead=np.array([-3.0, -5.0]), name=pd.Series({10: "A", 20: "B"}), x=SimpleNamespace(g=pd.DataFrame({"game": [4, 5]})))

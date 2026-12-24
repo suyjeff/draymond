@@ -29,7 +29,7 @@ import simulate
 import today
 import update
 from fetch import RAW, SHOTS, clock, get
-from publish import label, saved
+from publish import label, played as played_to, saved
 from ratings import ROOT
 
 T = settings.TRACKED
@@ -256,7 +256,7 @@ def forecasts(season, path):
         kinds.append(pd.DataFrame({"game": season.x.g.game, "chance": season.home, "forecast": season.lead, "kind": "current"}))
     f = pd.concat([k[["game", "chance", "forecast", "kind"]] for k in kinds]).drop_duplicates("game", keep="last").set_index("game")
     t = t.join(f.rename(columns={"forecast": "margin"}))
-    t["day"] = t.day.where(final | (t.day >= t.day[final].max()))
+    t["day"] = t.day.where(final | (t.day > played_to(season.x)))              # the same line publish.py draws for the next games
     t["home"], t["away"] = t.home.map(season.name), t.away.map(season.name)
     return t.reset_index().sort_values(["day", "game"], ignore_index=True)[["game", "day", "home", "away", "home_points", "away_points", "chance", "margin", "kind"]]
 
@@ -286,8 +286,10 @@ def build(latest, path):
     t = t.drop(columns="born").rename_axis("id").reset_index()
     head = {k: latest[k] for k in ("updated", "season", "through", "games")}
     out = {"players.json": {**head, "weeks": ["before the season", *(f"{monday + pd.Timedelta(weeks=i):%Y-%m-%d}" for i in range(1, weeks["off"].shape[1] - 1)), "now"],
-                            "left_out": dropped, "players": table(t)}}
-    out["games.json"] = {**head, "forecasts": table(forecasts(simulate.season(), path))}
+                            "players": table(t)}}
+    g = forecasts(simulate.season(), path)
+    out["games.json"] = {**head, "forecasts": table(g)}
+    out["players.json"]["left_out"] = sorted(set(dropped) | set(g.game[g.home_points.notna()]) - set(games.game))      # also what has a score but no possessions yet
     five = lineups(s)
     name = b.drop_duplicates("team_id").set_index("team_id").team_tricode
     out["lineups.json"] = {**head, "at_least": TOGETHER, "lineups": table(five.assign(team=five.team.map(name)))}
@@ -324,8 +326,8 @@ def wrong(files, latest):
     final = g.home_points.notna()
     say(len(g) > live_season.GAMES or not g.game.is_unique or final.sum() < latest["games"], "the list of games isn't the season's")                          # about 30 have no teams until the NBA Cup's groups are done, so fewer is fine
     say(g.chance[~final].isna().any() or (g.kind[~final] != "current").any() or (g.kind[final] == "current").any(), "a game to come has no forecast, or a finished one has today's")
-    known = len(files["players.json"]["left_out"]) + final.sum() - latest["games"]      # games we can't replay: possessions or box score incomplete
-    say(g.chance[final].isna().sum() > known + max(2, MISSING * final.sum()) or not g.chance.dropna().between(0, 1).all(), "forecasts of games are missing or impossible")
+    lost = final & g.chance.isna() & ~g.game.isin(files["players.json"]["left_out"])      # a game the ratings leave out can't be replayed
+    say(lost.sum() > max(2, MISSING * final.sum()) or not g.chance.dropna().between(0, 1).all(), "forecasts of games are missing or impossible")
     soon = g[~final & g.day.notna()].set_index(["day", "home", "away"]).chance
     say(any(abs(soon.get((x["day"], x["home"], x["away"]), 9) - x["home_wins"]) > .002 for x in latest["next_games"]), "the next games' chances aren't the published ones")
     say(not files["lineups.json"]["lineups"]["rows"] and latest["games"] > 200, "there are no lineups")
