@@ -11,7 +11,7 @@ An NBA player impact model. It forecasts how many points per 100 possessions a p
 3. **Results.** What happens with him on the floor moves that rating, as far as the evidence allows.
 4. **Next season.** The rating carries over, adjusted for age. Newcomers start from draft slot, age and height.
 5. **In season.** New games update every rating weekly.
-6. **Simulations.** Ratings and expected playing time play out the rest of the season 2,000 times.
+6. **Simulations.** Ratings and expected playing time play out the rest of the season 10,000 times.
 
 The exact recipe is in [reference/spec.md](reference/spec.md).
 
@@ -28,7 +28,7 @@ Typical miss when forecasting 2023-24 to 2025-26, in points. Smaller is better.
 - The game gap to DARKO is too small to call, and so is the lead over the blend on outliers.
 - The 80% ranges held 74% of the time, and have been widened since.
 - Closing betting odds still pick winners better.
-- Simulated win totals typically miss by 6.4 over the rest of a season, against 6.8 from each team's margin so far. Their 80% ranges held 70% of the time, so treat them as too narrow.
+- Simulated win totals typically miss by 6.4 over the rest of a season, against 6.8 from each team's margin so far. Playoff chances were about right on past seasons. The 80% ranges for wins held 70% of the time, so treat them as too narrow.
 
 ## Run it
 
@@ -37,15 +37,16 @@ You need Python 3.9 to 3.12. Seasons are named by the year they start.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python src/fetch.py {2012..2025} --tracking     # past seasons, about 0.3 GB
+.venv/bin/python src/fetch.py --live                      # what it needs from past seasons, about 8 MB
 .venv/bin/python src/today.py                             # everyone's rating as of today
 .venv/bin/python src/today.py Curry Green                 # the same, then these players
 .venv/bin/python src/simulate.py                          # projected wins, playoff chances and the next games
 ```
 
-To work on the model itself, rebuild the past seasons and run the tests:
+To work on the model itself, get everything, rebuild the past seasons and run the tests:
 
 ```bash
+.venv/bin/python src/fetch.py {2012..2025} --tracking     # about 0.3 GB
 for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
 .venv/bin/python -m pytest -q
 ```
@@ -58,7 +59,7 @@ for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
 | `src/settings.py` | Every setting, and the rule each idea had to pass |
 | `src/fetch.py`, `rebuild.py`, `live.py` | Raw data to possessions |
 | `src/today.py`, `update.py`, `live_season.py` | Ratings during the season |
-| `src/playing.py`, `simulate.py` | Playing time and season simulations |
+| `src/playing.py`, `simulate.py`, `season_check.py` | Playing time, season simulations and their tests |
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
 | `reference/levers/` | Forecasts saved for 2026-27 |
 

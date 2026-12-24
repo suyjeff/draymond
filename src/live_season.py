@@ -12,7 +12,7 @@ import pandas as pd
 
 import settings
 from context import leads
-from fetch import BIO, BOX, POSS, RAW, ROSTER, SCHEDULE, get
+from fetch import BIO, BOX, POSS, RAW, ROSTER, SCHEDULE, clock, get
 from flags import mark
 from ratings import DEF, OFF
 
@@ -42,6 +42,8 @@ def season(y=settings.TRACKED, folder=None):
     score, official = p.groupby(["game", "off"]).pts.sum(), b.groupby(["game_id", "team_id"]).points.sum()
     right = (score == official.reindex(score.index)).groupby("game").all() & (score.groupby("game").size() == 2) & ~gaps
     dropped = sorted(right.index[~right])                               # still being filled in, or misread
+    if not right.any():
+        raise SystemExit(f"No finished games of {y}-{(y + 1) % 100} yet.")
     p, b = p[~p.game.isin(dropped)].sort_values(["game", "possession_number"], ignore_index=True), b[b.game_id.isin(right.index[right])]
     p[OFF + DEF] = p[OFF + DEF].astype(int)
     p = mark(p, set(zip(b.game_id[b.position.notna()], b.person_id[b.position.notna()])))
@@ -53,8 +55,7 @@ def season(y=settings.TRACKED, folder=None):
     code, m = code.reshape(both.shape), len(players)
     s = SimpleNamespace(y=y, game=keep.game.to_numpy(), off=keep.off.to_numpy(), dfn=keep["def"].to_numpy(), pts=keep.pts.to_numpy(float) * 100, players=players, o=code[:, :5], d=code[:, 5:],
                         lead=keep.lead.to_numpy(), home=np.where(keep.off.to_numpy() == keep.game.map(side.home).to_numpy(), 1.0, -1.0), poss=np.bincount(code.ravel(), minlength=m))
-    clock = b.minutes.fillna("0:00").astype(str).str.split(":", expand=True).astype(float)
-    b = b.assign(seconds=clock[0] * 60 + clock[1])
+    b = b.assign(seconds=clock(b.minutes) * 60)
     who = b[b.seconds > 0].groupby(["person_id", "team_id"]).seconds.sum().rename_axis(["player", "team"]).reset_index()
     names = b.drop_duplicates("person_id", keep="last").set_index("person_id")
     return s, side.reset_index().rename(columns={"game_id": "game"})[["game", "home", "away"]], who, names.first_name + " " + names.family_name, dropped

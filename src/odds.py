@@ -14,7 +14,7 @@ from scipy.stats import norm
 
 import settings
 import update
-from fetch import RAW
+from fetch import RAW, clock
 from players import run_all, shares
 from ratings import ROOT
 from stage3 import FIRST
@@ -30,8 +30,7 @@ def minutes(y):
     """Everyone who got into a regular-season game: game, team, player, minutes, day."""
     b = pd.read_csv(RAW / str(y) / "box.csv", usecols=["game_id", "team_id", "person_id", "minutes", "season_type_id"], low_memory=False)
     b = b[b.season_type_id == 2]
-    clock = b.minutes.fillna("0:00").astype(str).str.split(":", expand=True).astype(float)
-    b = pd.DataFrame({"game": b.game_id, "team": b.team_id, "player": b.person_id, "played": clock[0] + (clock[1].fillna(0) / 60 if 1 in clock else 0)})
+    b = pd.DataFrame({"game": b.game_id, "team": b.team_id, "player": b.person_id, "played": clock(b.minutes)})
     b = b[b.played > 0]
     return b.assign(day=update.dates(b.game.to_numpy(), y).to_numpy())
 
@@ -92,9 +91,9 @@ def margins(T, w, times):
     return g.assign(season=T)
 
 
-def results(y):
+def results(y, folder=None):
     """Final scores and the day, by game."""
-    t = pd.read_parquet(RAW / str(y) / "schedule.parquet")
+    t = pd.read_parquet((folder or RAW / str(y)) / "schedule.parquet")
     t = t[t.game_id.str.startswith("002")]
     return pd.DataFrame({"game": t.game_id.astype(int), "day": pd.to_datetime(t.game_date), "home_name": t.home_team_name.replace(NAMES), "away_name": t.away_team_name.replace(NAMES),
                          "home_pts": t.home_pts, "away_pts": t.away_pts, "won": (t.home_pts > t.away_pts).astype(float)})

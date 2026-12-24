@@ -1,4 +1,6 @@
 """Playing time and simulations: do they only look back, and do the made-up seasons add up?"""
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -6,6 +8,7 @@ from scipy.stats import norm
 
 import playing
 import settings
+import season_check
 import simulate
 
 
@@ -76,6 +79,11 @@ def test_strength_is_minutes_times_rating_and_absences_last():
     assert n.std(1).mean() > 2 * loose.std(1).mean()
 
 
+def test_a_team_nobody_is_known_to_play_for_isnt_made_up():
+    with pytest.raises(SystemExit):
+        simulate.strengths(squad([1]), games(range(4)), lambda p: np.zeros(len(p)), certain(.7), .9, 10, np.random.default_rng(0))
+
+
 def test_wins_add_up_and_follow_the_bell_curve():
     rest = games(range(40))
     g = simulate.pairs(rest)
@@ -83,7 +91,7 @@ def test_wins_add_up_and_follow_the_bell_curve():
     S = {1: np.full((4000, 40), 5.0), 2: np.zeros((4000, 40))}
     home = simulate.play(g, S, 1.5, 0.0, 13.0, np.random.default_rng(0))
     w = simulate.tally(g, home, [1, 2])
-    assert (w.sum(1) == 40).all() and np.allclose(w.mean(0), simulate.expected(g, pd.Series({1: 5.0, 2: 0.0}), 1.5, 13.0, [1, 2]), atol=.2)
+    assert (w.sum(1) == 40).all() and np.allclose(w.mean(0), simulate.tally(g, season_check.expected(g, pd.Series({1: 5.0, 2: 0.0}), 1.5, 13.0)[None], [1, 2]), atol=.2)
     wide = simulate.tally(g, simulate.play(g, S, 1.5, 4.0, 13.0, np.random.default_rng(0)), [1, 2])
     assert wide.std(0)[0] > 1.5 * w.std(0)[0]                                        # a team that is misjudged is misjudged all season
 
@@ -91,10 +99,10 @@ def test_wins_add_up_and_follow_the_bell_curve():
 def test_scores_and_ranges_give_known_answers():
     r = np.random.default_rng(0)
     y = r.normal(size=3000)
-    assert simulate.crps(r.normal(size=(2000, 3000)), y).mean() == pytest.approx(1 / np.sqrt(np.pi), abs=.02)
+    assert season_check.crps(r.normal(size=(2000, 3000)), y).mean() == pytest.approx(1 / np.sqrt(np.pi), abs=.02)
     whole = lambda *n: np.floor(r.normal(30, 5, n))
-    assert simulate.inside(whole(2000, 3000), whole(3000)).mean() == pytest.approx(.8, abs=.02)
-    assert simulate.inside(whole(2000, 3000), np.full(3000, 99)).max() == 0
+    assert season_check.inside(whole(2000, 3000), whole(3000)).mean() == pytest.approx(.8, abs=.02)
+    assert season_check.inside(whole(2000, 3000), np.full(3000, 99)).max() == 0
 
 
 def test_every_season_has_sixteen_playoff_teams():
@@ -102,7 +110,8 @@ def test_every_season_has_sixteen_playoff_teams():
     r = np.random.default_rng(0)
     wins = r.integers(10, 60, (500, 30)).astype(float)
     wins[:, 0] = 82
-    top, made = simulate.playoffs(wins, {k: np.zeros((500, 3)) for k in teams}, teams, 1.5, 13.0, r)
+    seed = simulate.seeds(wins, np.full(30, 82), teams, r)
+    top, made = simulate.playoffs(seed, {k: np.zeros((500, 3)) for k in teams}, teams, 1.5, 13.0, r)
     assert top.sum() == pytest.approx(12) and made.sum() == pytest.approx(16) and top[0] == made[0] == 1 and (made >= top).all()
 
 
@@ -116,12 +125,58 @@ def test_a_postponed_game_and_a_missing_box_score_dont_spoil_what_is_known():
     assert len(t) == 6 and (t.played == 1).all() and (t.season == 1).all() and (t.n == 3).all()                # everyone played all three games we have
 
 
-def test_a_finished_team_keeps_its_place():
+def files(folder, played, lineup=lambda r, k, i: True):
+    """Schedule and box scores of 30 teams over 24 days, with scores and box scores for the first `played` days only."""
+    r, teams, S, B = np.random.default_rng(3), np.array(sorted([*simulate.EAST, *range(1, 16)])), [], []
+    for d in range(24):
+        for j, (h, a) in enumerate(r.permutation(teams).reshape(15, 2)):
+            game, pts = 22000001 + 15 * d + j, r.integers(90, 130, 2) + [0, .5]
+            S.append((f"{game:010d}", str((pd.Timestamp("2030-10-21") + pd.Timedelta(days=d)).date()), h, a, "H", "A", *(pts if d < played else (np.nan, np.nan))))
+            for k in (h, a):
+                for i in range(10):
+                    on = r.random() < .8
+                    if d < played:
+                        B.append((game, k, 100 * (k % 1000) + i, f"{12 + 2 * i}:30" if on else np.nan, "" if on else "DND - Rest", 2))
+    folder.mkdir()
+    pd.DataFrame(S, columns=["game_id", "game_date", "home_team_id", "away_team_id", "home_team_name", "away_team_name", "home_pts", "away_pts"]).to_parquet(folder / "schedule.parquet")
+    pd.DataFrame(B, columns=["game_id", "team_id", "person_id", "minutes", "comment", "season_type_id"]).to_csv(folder / "box.csv", index=False)
+    return folder
+
+
+def test_a_past_season_and_the_one_being_played_go_the_same_way(tmp_path):
+    """The start of week 2 of a whole season is the same as that season when only two weeks of it have been played."""
+    whole, now = simulate.picture(2030, files(tmp_path / "whole", 24), week=2), simulate.picture(2030, files(tmp_path / "now", 14))
+    pd.testing.assert_frame_equal(whole.t, now.t)
+    pd.testing.assert_frame_equal(whole.g, now.g)
+    assert (whole.won == now.won).all() and whole.won.sum() == 14 * 15 and len(whole.g) == 10 * 15
+    r, c = np.random.default_rng, SimpleNamespace(off_by=2.0, sd=13.0)
+    S = simulate.strengths(now.t, now.rest, lambda p: np.asarray(p) % 7 - 3.0, certain(.8), .9, 300, r(0))[0]
+    o = simulate.outlook(now, S, 1.5, c, r(1))
+    assert (o.wins.sum(1) == 150).all() and simulate.playoffs(o.seed, S, now.teams, 1.5, 13.0, r(2))[1].sum() == pytest.approx(16)
+
+
+def test_a_finished_team_keeps_its_place(tmp_path):
+    x = simulate.picture(2030, files(tmp_path / "s", 23))
+    level = simulate.last_lineup(x, lambda p: np.where(np.asarray(p) // 100 == x.teams[0] % 1000, 2.0, 0.0))
+    assert len(level) == 30 and level[x.teams[0]] == pytest.approx(10) and level[x.teams[1]] == 0
+    done = x.g.iloc[0][["home", "away"]].tolist()                                   # the last day without its first game
+    x.rest = x.rest[~x.rest.team.isin(done)]
+    x.g = simulate.pairs(x.rest)
+    S = {k: np.full((200, 1), level[k]) for k in x.teams}
+    o = simulate.outlook(x, S, 1.5, SimpleNamespace(off_by=0.0, sd=13.0), np.random.default_rng(0))
+    assert (o.wins.sum(1) == 14).all() and (o.wins[:, np.isin(x.teams, done)] == 0).all() and o.seed[0].shape == (200, 15)
+
+
+def test_seeds_go_by_share_of_games_won():
     teams = np.array(sorted([*simulate.EAST, *range(1, 16)]))
-    S = {k: np.zeros((200, 2)) for k in teams[6:]}
-    full = simulate.everyone(S, pd.Series(3.0, teams), teams)
-    assert list(full) == list(teams) and (full[teams[0]] == 3).all() and full[teams[0]].shape == (200, 1)
-    wins = np.tile(np.arange(30.0), (200, 1))
-    assert simulate.playoffs(wins, full, teams, 1.5, 13.0, np.random.default_rng(0))[1].sum() == pytest.approx(16)
-    g = simulate.pairs(games(range(2)).replace({"team": {1: teams[6], 2: teams[7]}}))
-    assert simulate.tally(g, simulate.play(g, full, 1.5, 3.0, 13.0, np.random.default_rng(0)), teams).sum(1).tolist() == [2] * 200
+    games, wins = np.full(30, 72), np.tile(np.arange(20.0, 50.0), (50, 1))
+    games[0], wins[:, 0] = 40, 39.0                                                  # fewer wins than most, but nearly unbeaten
+    west, east = simulate.seeds(wins, games, teams, np.random.default_rng(0))[::-1]
+    assert (west[:, 0] == 0).all() and (np.sort(east, axis=1) == np.arange(15, 30)).all()
+
+
+def test_chances_that_are_right_have_a_slope_of_one():
+    r = np.random.default_rng(0)
+    t = pd.DataFrame({"season": np.repeat(np.arange(10), 400), "right": norm.cdf(r.normal(size=4000))})
+    t = t.assign(flat=.5, bold=norm.cdf(2 * norm.ppf(t.right)), won=(r.random(4000) < t.right).astype(float))
+    assert season_check.chances(t, "right", "flat", "won", 2000) and not season_check.chances(t, "bold", "right", "won", 2000)

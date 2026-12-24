@@ -382,7 +382,7 @@ TREE_PULL = 50000               # possessions of a player without a miss that ev
 # ranges held 79.6% over FORECAST but 70.0% on the exam seasons, so lately they are too narrow. The simulations are used, and that is
 # said next to the ranges. A first run matched seasons with the wrong ratings when it chose LASTING and OFF_BY, and gave 86.1% and
 # 81.9%. That was a bug, so only the second run counts. Nothing else about the test changed.
-# Stage 18, checking the simulations (checks.py). Written down before any of it was run, but after stage 17's results were known: the
+# Stage 18, checking the simulations (season_check.py). Written down before any of it was run, but after stage 17's results were known: the
 # 80% ranges held 80% over FORECAST and 70% on the exam seasons. The ratings don't change, whatever comes out.
 #   Is it built right?
 #   1. In every run the wins add up to the games played. A second, plain version, written apart from the first, gives the same average
@@ -403,7 +403,14 @@ TREE_PULL = 50000               # possessions of a player without a miss that ev
 #   80%, in place of the best score. It's used if over all seasons together the ranges hold between 75% and 85%, closer to 80% than now,
 #   and the score (crps) is no worse by more than its margin of error. The exam seasons were seen before this, so it can't be a clean
 #   pass: that takes 2026-27.
-FINER = tuple(x / 2 for x in range(13))    # points per game
+# Outcome: 1, 2, 3, 5, 6, 7 and 8 hold. An independent version, written by another agent from reference/spec.md alone, gave the same average
+# wins within 0.06 a team on average and the same spread within 2.1%. Win chances: Brier score 0.2193 against 0.2245 (gain 0.0052 ± 0.0010), slope
+# 0.93 ± 0.04. Playoffs: 0.1157 against 0.1390 (0.0233 ± 0.0048), slope 0.94 ± 0.06. Minutes: a miss of 353 against 406 (53 ± 4).
+# Ranges: 80% held 77.0% ± 2.5%, 50% held 46.2% and 90% held 87.5%. 4 failed: twenty sets of 2,000 runs were up to 0.85 wins and 6 points
+# apart. The season being played gets 10,000 runs since.
+# The fix passed by the letter and is NOT used, against the rule as written: the ranges held 77.6% instead of 77.0%, and it sets OFF_BY to 2.5
+# this season where the best score sets 3, so it would make ranges narrower when the worry is that they are too narrow. With 3 in
+# every season they'd have held 82.7%, and 76.7% on the exam seasons, but that is looking back.
 WANE = (5, 10, 20, 40, 1000)    # his own games
 AHEAD = (1, 2, 4, 8, 16, 32, 64)    # team games from now. In between, by the logarithm
 SEASON_FROM = (2, 6, 10, 15)    # weeks into the season

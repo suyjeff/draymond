@@ -2,7 +2,8 @@
 
 Add --tracking for the league's season totals from player tracking (since 2013-14) and hustle stats (since 2016-17: our
 source's 2015-16 hustle file is a copy of the next season's).
-Add --shots for shot locations. `python src/fetch.py --tracked` gets the season that has tracked gravity: its shots,
+Add --shots for shot locations. `python src/fetch.py --live` gets only what today.py and simulate.py need from past seasons
+(about 8 MB, 15 seconds). `python src/fetch.py --tracked` gets the season that has tracked gravity: its shots,
 box scores and possessions, as they stand today."""
 import sys, tarfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -54,6 +55,12 @@ def pbp(name, y):
     return msg
 
 
+def clock(minutes):
+    """Minutes played from a box score's "34:12". Older files have whole minutes, and someone who didn't play has none."""
+    t = minutes.fillna("0:00").astype(str).str.split(":", expand=True).astype(float)
+    return t[0] + (t[1].fillna(0) / 60 if 1 in t else 0)
+
+
 def log(name, y, columns=None):
     """One of the play-by-play source's tables, read straight out of its archive. Unpacked, they take ten times the room."""
     with tarfile.open(RAW / str(y) / name / "archive.tar.xz") as t:
@@ -65,6 +72,11 @@ def log(name, y, columns=None):
 if __name__ == "__main__":
     years = [int(a) for a in sys.argv[1:] if a.isdigit()]
     with ThreadPoolExecutor(4) as ex:
+        if "--live" in sys.argv:                                         # everyone's age, height and draft slot, and last season's minutes
+            past = range(settings.TUNE[0], settings.TRACKED)
+            jobs = [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for y in past for u, f in ((ROSTER, "roster.csv"), (BIO, "bio.parquet"))]
+            for j in [*jobs, ex.submit(get, BOX.format(y1=settings.TRACKED), RAW / str(settings.TRACKED - 1) / "box.csv")]:
+                print(j.result())
         if "--tracked" in sys.argv:
             y = settings.TRACKED
             for j in [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for u, f in ((SHOTS, "shots.parquet"), (POSS, "possessions.parquet"), (BOX, "box.csv"))]:

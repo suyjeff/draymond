@@ -11,7 +11,7 @@ from scipy.stats import norm
 
 import odds
 import settings
-from fetch import RAW
+from fetch import RAW, clock
 from forecast import spread
 from ratings import ROOT
 from stage3 import FIRST
@@ -35,8 +35,7 @@ def boxes(y, folder=None):
     """Everyone listed in a regular-season box score: game, team, player, minutes played, why not."""
     b = pd.read_csv((folder or RAW / str(y)) / "box.csv", usecols=["game_id", "team_id", "person_id", "minutes", "comment", "season_type_id"], low_memory=False)
     b = b[b.season_type_id == 2]
-    clock = b.minutes.fillna("0:00").astype(str).str.split(":", expand=True).astype(float)
-    out = pd.DataFrame({"game": b.game_id, "team": b.team_id, "player": b.person_id, "played": clock[0] + (clock[1].fillna(0) / 60 if 1 in clock else 0)})
+    out = pd.DataFrame({"game": b.game_id, "team": b.team_id, "player": b.person_id, "played": clock(b.minutes)})
     out["why"] = np.where(out.played > 0, "", b.comment.map(reason))
     return out.drop_duplicates(["game", "player"])
 
@@ -229,8 +228,8 @@ if __name__ == "__main__":
         p = p.merge(times[["game", "team", "player", "played"]], on=["game", "team", "player"], how="outer").fillna({"expect": 0, "expect_old": 0, "played": 0})
         P.append(pd.DataFrame({"season": y, "team": p.team, "new": p.expect - p.played, "blind": p.expect_old - p.played}))
     G, P = pd.concat(G, ignore_index=True), pd.concat(P, ignore_index=True)
-    G.to_parquet(OUT / "playing_games.parquet")
     real = G.home_pts - G.away_pts
+    pd.DataFrame({"season": G.season, "miss": G.new - real}).to_parquet(OUT / "playing_games.parquet")
     M = G[["season", "home", "away"]].assign(new=G.new - real, blind=G.blind - real)
     print("Half-life of minutes, in games:", {y: f[0] for y, f in fits.items()})
     tables = {"minutes per player": judge(P, "new", "blind", ["team"], SPANS), "game margin": judge(M, "new", "blind", ["home", "away"], SPANS)}

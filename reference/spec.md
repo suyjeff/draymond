@@ -69,3 +69,44 @@ Learn the worths by regressing real points (x100, no luck adjustment) on these c
 only, none on the rest.
 Forecast for T: the average points of season T-1's usable possessions + columns x worths.
 A player's offense number = his row times the offense worths; defense likewise.
+
+# Spec: the rest of a season
+
+Goal: from the start of a week of season y, how many of its remaining games each team wins, and how often and how long each player plays.
+Weeks start on Monday and week 0 holds the first regular-season game. "Before" means in games of earlier weeks. Only regular-season games count
+(game ids 002...), and only games that were in fact played (both scores filled in). Given: every player's rating (points per 100 possessions) as
+of that moment, the home edge, and numbers learned from earlier seasons.
+
+## Inputs
+- raw/{y}/schedule.parquet: game_id, game_date, home_team_id, away_team_id, home_pts, away_pts.
+- raw/{y}/box.csv: everyone listed for a game: game_id, team_id, person_id, minutes ("34:12", blank or 0 if he didn't play), comment, season_type_id (2 is the regular season).
+- Learned: the half-life H of minutes; for 1, 2, 4, 8, 16, 32 and 64 games ahead, 16 weights; L (how long absences last), Q (how far off a team can be), D (how far games stray).
+
+## Who can play
+A team's men are everyone it has had in a box score before whose latest box score (by day) was with this team.
+
+## Usual minutes
+Over the games a player got into this season, any team: (sum of minutes x 0.5^(k/H) + 5 x last) / (sum of 0.5^(k/H) + 5), where k counts back his own games
+(0 for the latest) and `last` is his average minutes per game played last season, or 10 if he didn't play. With no games this season it's `last`. Only earlier days count.
+
+## Chance to play
+Go through the team's games before, in order, starting with the first that listed him, leaving out those that didn't list him while he belonged to another team. x is 1 if he played, else 0. There are c of them.
+1. one: 1.  2. played: x in the latest.  3. few: average of x, weighted 0.8^(games back).  4. many: the same with 0.95 (both divided by the sum of the weights).  5. season: plain average of x.
+6. run: ln(1 + games missed in a row up to now).  7-9. hurt, rest, away: 1 if he missed the latest and that is why. The reason comes from the
+comment in capitals: coach if it has COACH or is empty; else away if it has SUSPEN, PERSONAL, TRADE, NOT WITH TEAM or G LEAGUE; else rest if it has REST; else hurt.
+Away too if he isn't in the box score at all. Coach sets none of the three.
+10. minutes: usual minutes / 48.  11. minutes x played.  12. new: 1 / (1 + c).  13. tired: 1 if the team played the day before the game asked about.
+14. tired x minutes.  15. late: games the team has played before the game asked about / 82.  16. late x minutes.
+z = facts x weights, for the number of team games ahead (1 is the next one), in a straight line between the two nearest columns of weights by the logarithm of games ahead, going no further than 64. The chance is the normal curve at z.
+
+## One run
+- Each player has luck u, a standard normal draw. From one team game to the next it becomes L u + sqrt(1 - L^2) x a new draw. He plays if u < z.
+- Those who play get their usual minutes, scaled so the team's add up to 240. The team's strength is the sum of minutes / 48 x rating.
+- Each team is off by one draw from a normal with spread Q for the whole run.
+- Home wins if home strength - away strength + 2 x home edge + home off - away off + noise > 0. The noise is normal with variance D^2 - 2 Q^2 - (the variance over
+  all runs of home strength - away strength in that game), and at least D^2 / 2.
+
+## The season being played
+- Games without a score are still to come. One dated before the latest result was postponed: it counts as played the day after that result. A finished game with no box score yet is left out of the playing times.
+- Seeds go by share of games won, ties by lot. The first six of each conference are in. Seventh hosts eighth and the winner is in; the loser hosts the winner of ninth against tenth, and the winner is in.
+  These games use the team's strength in its last game, the home edge and noise with spread D. A team with no games left is as strong as the men of its last game at their average minutes.

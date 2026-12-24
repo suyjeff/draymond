@@ -468,11 +468,11 @@ For every game, each player's chance to play and his minutes if he does. It uses
 ## Stage 17: playing out the season
 
 ```bash
-.venv/bin/python src/simulate.py           # the season being played (a few seconds)
-.venv/bin/python src/simulate.py --test    # test it on past seasons (about 2 minutes, after src/playing.py)
+.venv/bin/python src/simulate.py           # the season being played (about 10 seconds)
+.venv/bin/python src/season_check.py       # test it on past seasons (about 90 seconds, after src/playing.py)
 ```
 
-The rest of the season is played 2,000 times with today's ratings and the playing times of stage 16. Absences last, each team can be better or worse than we think all season, and every game has luck of its own. **The win totals pass the rule. The 80% ranges fail it: lately they are too narrow.** By the rule we use the simulations and say so next to the ranges.
+The rest of the season is played many times with today's ratings and the playing times of stage 16. Absences last, each team can be better or worse than we think all season, and every game has luck of its own. The recipe is at the end of `reference/spec.md`. **The win totals pass the rule. The 80% ranges fail it: on the exam seasons they are too narrow.** By the rule we use the simulations and say so next to the ranges.
 
 Typical miss on each team's wins in the rest of the season, forecast 2, 6, 10 and 15 weeks in:
 
@@ -486,8 +486,32 @@ Typical miss on each team's wins in the rest of the season, forecast 2, 6, 10 an
 
 - **Most of the gain comes early.** Two weeks in, the miss is 7.5 wins against 9.3. After 15 weeks it's 3.4 against 3.5.
 - **The first run didn't count.** It chose two settings from seasons matched with the wrong ratings, and its ranges held 86.1% and 81.9%. The bug was fixed and the test run again, with nothing else changed. The second run is the one above.
-- **Not tested:** the playoff chances. Teams with the same record are ordered by lot, where the league looks at their games against each other.
 - 2019-20 is played on the games that did take place.
+
+## Stage 18: checking the simulations
+
+Eight checks, written down before they were run. **Seven hold. One failed and is fixed.**
+
+| Is it built right? | |
+|---|---|
+| Wins add up in every run, and a version written by another agent from the spec alone agrees | Average wins within 0.06 a team, spread within 2.1% |
+| Scrambling every later result and box score changes nothing | Exactly the same, 3 seasons |
+| The season being played and past seasons go the same way | Exactly the same, 3 seasons |
+| Another set of runs gives the same answer | **Failed:** with 2,000 runs, up to 0.85 wins and 6 points of playoff chance apart. It's 10,000 now |
+
+| Is it right about basketball? 2015-16 to 2025-26 | Ours | From margins so far | Gain | Slope |
+|---|---|---|---|---|
+| Win chances, Brier score | 0.2193 | 0.2245 | 0.0052 ± 0.0010 | 0.93 ± 0.04 |
+| Playoff chances, Brier score | 0.1157 | 0.1390 | 0.0233 ± 0.0048 | 0.94 ± 0.06 |
+| Minutes per player left, typical miss | 353 | 406 | 53 ± 4 | |
+
+A slope of 1 means chances are as bold as they should be. Below 1 they are a little too bold.
+
+- **Ranges, all eleven seasons:** 50% ranges held 46%, 80% held 77.0% ± 2.5% and 90% held 87.5%. That is within the margin of error, but the last three seasons are all below 80%: 77%, 64% and 69%.
+- **A fix passed its rule and isn't used,** which goes against the rule as written. It sets how far off a team can be by what earlier ranges held. The ranges then held 77.6%, hardly more, and this season's would get narrower, when the worry is that they're too narrow. 2026-27 is the next clean test.
+- **Replayed this season** from October 27, November 9, November 23 and December 7. Each time win chances and win totals beat margins so far, by almost nothing on November 23. That's one season so far, so it's a check that the live code works, not proof.
+- **Opening week:** it now stops with a message until every team has a box score. On the second day of this season it was worse than a coin flip, because it knew nobody on most teams.
+- **Known limits.** Nobody leaves a team until another one lists him, so players who were waived or are out for the year keep a small chance to play. About 1 in 110 player-games gets more than 48 minutes, when few are available. Ties are settled by lot. Neutral games get a home edge. Players are expected in about 2 more of the 50 games left than they play, two weeks in.
 
 ## Levers: ideas followed through 2026-27
 
