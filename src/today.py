@@ -93,6 +93,7 @@ if __name__ == "__main__":
     v = levers.debut(pd.read_csv(levers.FORECASTS), LIVE)
     run, day = live(s, v[v.version == settings.JOINED])
     t = table(run, h, v[v.version == settings.JOINED], who, names)
+    TABLE.parent.mkdir(parents=True, exist_ok=True)
     t.to_csv(TABLE, index=False, float_format="%.3f")
     t = t[t.poss * live_season.GAMES / len(games) >= settings.REGULAR].reset_index(drop=True)
     t["rank"] = t.index + 1

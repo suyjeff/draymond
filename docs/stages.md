@@ -1,6 +1,6 @@
 # Lab notebook
 
-Every stage of the model in the order it was built: what was tried, the rule set beforehand, and what happened, failures included. Stage 13 is the big-leads lever, described in [the README](../README.md#levers-ideas-followed-through-2026-27).
+Every stage of the model in the order it was built: what was tried, the rule set beforehand, and what happened, failures included. Stage 13 is the big-leads lever, described [at the end](#levers-ideas-followed-through-2026-27).
 
 A "±" is one standard error, from redrawing whole team-seasons. Commands run from the top of the repo.
 
@@ -446,3 +446,36 @@ Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets)
 - **Dropped before testing:** time off, since players back after a season or more away miss by -0.20 ± 0.28, so we don't sell them short as DARKO once did with Kevin Durant; and one overall trend per player, which could take 0.001 off a miss of 3.45 at most.
 - **Already here:** pulling small samples to the average, box scores first and on-court results later, starting points from draft slot, age and height. **Tried before:** a memory for each stat (stage 6), movers (4), lopsided games (14), recent weeks (10).
 - The planted effects and the wider settings were one-off checks, and their scripts aren't kept.
+
+## Levers: ideas followed through 2026-27
+
+```bash
+.venv/bin/python src/levers.py                 # fetch the latest games and score every version (under a minute)
+.venv/bin/python src/levers.py Wembanyama      # the same, then his forecast under each version
+```
+
+Four ideas are built but switched off: position and role, tracking data, own fading rates (the seven stats that aren't shooting), and own carry-over (the lead from stage 4). Each has its own 2026-27 forecast, made only from earlier seasons and saved in `reference/levers/` before its first score. The command shows whether each one gets closer than the model does, and whose forecasts it moves most. Every reading is added to `reference/levers/2026_log.csv`.
+
+- **When to use one.** The reading that counts is at the end of the regular season. A lever earns its place if regulars gain this season with outliers and games no worse, and regulars' gain since 2015-16 is larger than its margin of error. The full rule is in `src/settings.py`. To switch one on, add its name to `SWITCHED_ON` there.
+- **First reading, 434 games:** tracking data 0.040 ± 0.029 on regulars, own fading rates -0.026 ± 0.041, own carry-over -0.027 ± 0.019, position and role -0.055 ± 0.044.
+- **Where this season's games come from.** Our play-by-play source posts a season once it's over, so `src/live_season.py` uses [sportsdataverse's possessions](https://github.com/sportsdataverse/sportsdataverse-data), updated daily. On 2025-26, which both have, the scores match the official box score in every game and regulars' net ratings correlate 0.996 with ours.
+- **Starting points joined later.** The levers are followed against the model as it was before stage 7, so that version is on the scoreboard too, to see whether it holds up. Its forecast was saved after 434 games had been scored for the others. What the three facts are worth is saved with it, so a rookie who debuts later gets his forecast from the same numbers. First reading: 0.080 ± 0.068 on regulars and 0.082 ± 0.292 on this season's 23 newcomers with real minutes, which is too few to say anything yet.
+- **Big leads joined on December 23, 2026.** The ratings with big leads taken out (stage 12) have their own forecast, compared with the model as it is now. Only games from that day on count, and the first reading comes after 100 of them. It earns its place at the end of the season if players who beat their box score gain on close-score possessions, this season and by more than two margins of error since 2015-16, and regulars and games on all possessions get no worse than their margin of error. There are only about 20 such players a season, so expect a hint, not an answer. The forecasts were made once with `src/leads.py --freeze`, which also rebuilds how each version did before if `data/` is ever made again.
+- The gravity guess isn't a lever. It learned from this season's tracked gravity, so this season can't test it.
+- Seven players from last season had no birthdate in the rosters we use, so they count as 27 in every version.
+- If `data/` is ever made again, run `src/levers.py --freeze` to rebuild how each version did in past seasons. It leaves the saved forecasts alone and stops if it can't reproduce them.
+
+## Known gaps
+
+- Older on-court and matchup evidence is averaged by how much it still counts, but never divided by less than one possession. For someone away for years that shrinks it toward average, which the write-up in `reference/spec.md` doesn't say. It touches a few players a season, by up to 0.35 points per 100.
+- Birthdates come from every roster we have, so 1 to 11 players a season have one that wasn't on file yet at the time. It changes misses by 0.001 or less, but fixing it would shift this season's saved forecast, so it waits until next season's.
+- 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19 and 2021-22.
+- Players with no birthdate on file (under 1% of minutes in the seasons forecast so far) count as 27.
+- 2019-20 is missing three games that have box scores but no log.
+- About 20 games are off on score or minutes, and roughly 1 in 13 has a plus-minus that is off, usually by 1 to 3 points.
+
+## Pages
+
+- **Pages about the model** (private): [how it works](https://claude.ai/artifact/MhKEcgHxFZgtRG8pR4wpeq), whose numbers are copied in by hand, [build board](https://claude.ai/artifact/9jbkLRP9GRHocDVbJtVEGP), [plan](https://claude.ai/artifact/EazmatKPC4euKsaTDDA8iM), [explainer](https://claude.ai/artifact/Ushy6uvkuANEshVQzXETPT).
+
+<!-- Unofficially: Dirty Regression Accounting for Yelling, Moving screens, Officials, Nut shots and Defense. -->

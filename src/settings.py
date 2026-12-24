@@ -60,7 +60,7 @@ ROLE_WIDTH = 15                 # possessions run per 100, above or below the le
 # Stage 6, a third idea, written down before its first run and judged by the same rule: every stat fades at its own rate,
 # and how often a player shoots fades apart from how well he shoots. 0.35 means a stat counts 35% as much for each season
 # it is older. The rates come from fades.py (what best forecast the same stat a season later, over FORECAST), rounded into
-# five groups so we don't fit noise, with DARKO's published half-lives as a check on the order. Jeffrey approved them.
+# five groups so we don't fit noise, with DARKO's published half-lives as a check on the order.
 # It failed. Taken apart afterwards, the split of shooting did the damage. The other seven rates on their own changed
 # little (regulars 0.005 ± 0.013). They ("other") are a lever below, not part of the model.
 FADES = {"twos tried": .2, "threes tried": .2, "free throws tried": .2, "ast": .35, "tov": .35, "pf": .35, "orb": .5, "drb": .5, "blk": .5, "stl": .65,
@@ -340,7 +340,7 @@ MARGIN = 13.5                   # how far final margins stray from their forecas
 # trees (TREES) are chosen for each season from the seasons before it.
 # The rule is stage 14's: 1. regulars gain more than BAR margins of error over FORECAST, neither outliers nor game margins worse by
 # more than one; 2. none of the three worse on the exam seasons; 3. no worse next to the closing odds; 4. better than the same with
-# players shuffled. The exam seasons have now judged many ideas, so a pass is shown to Jeffrey and not switched on by itself.
+# players shuffled. The exam seasons have now judged many ideas, so a pass is looked at by hand and not switched on by itself.
 # Outcome: none passed part 1, so nothing changed and parts 3 and 4 weren't needed. Speed and acceleration made regulars worse in
 # both spans, all four ways. The table is in docs/stages.md. `days` was closest to harmless (-0.001 ± 0.010, exam 0.018 ± 0.013).
 SPEED_PULL = (1e5, 4e5, 1.6e6)  # on columns with a spread of 1
