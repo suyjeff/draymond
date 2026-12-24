@@ -36,6 +36,8 @@ During the season, a [daily job](.github/workflows/daily.yml) saves every rating
 
 The same job saves every game forecast before it is played (`forecasts.csv`) and grades the earlier ones (`grades.json`). Two alarms watch for changes in the league: the home edge and scoring.
 
+The rest of what a website needs (box scores, on/off, lineups, shots, past seasons) is on the [`site-data` branch](https://github.com/suyjeff/draymond/tree/site-data). The [notebook](docs/stages.md#data-for-the-website) says what is in each file.
+
 ## Run it
 
 You need Python 3.9 to 3.12. Seasons are named by the year they start.
@@ -67,6 +69,7 @@ for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
 | `src/today.py`, `update.py`, `live_season.py` | Ratings during the season |
 | `src/playing.py`, `simulate.py`, `season_check.py` | Playing time, season simulations and their tests |
 | `src/publish.py`, `.github/workflows/daily.yml` | The daily results file |
+| `src/sitedata.py`, `careers.py` | Everything else for a website, and past seasons |
 | `src/grade.py`, `alarms.py` | Grades for the live forecasts, and alarms |
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
 | `reference/levers/` | Forecasts saved for 2026-27 |
