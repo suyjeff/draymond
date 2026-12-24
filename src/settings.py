@@ -467,3 +467,54 @@ SETTLE = 28                     # days
 SLACK = {"misses": .125, "home": .075, "bold": .06, "scoring": .12}
 FAKE_SEASONS = 4000
 PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
+
+# Stage 20, the league's injury reports (injuries.py). Written down before any forecast was made with them. Playing time only: no
+# rating changes, and nothing is switched on this season whatever comes out. The design is our own.
+# What was known before: stage 16's results, that knowing exactly who played was worth 0.0048 of Brier score over the old blind forecast
+# and stage 16 found a third of that, and from a look at about 20 reports: the first is from 2018-12-17, morning ones exist only
+# since 2021-22 (and on a few days before), the day's last one comes out at 8:30 pm, and teams on the second night of a
+# back-to-back have often NOT YET SUBMITTED theirs in the morning.
+# Which report counts: the last one stamped CUTOFF or earlier in New York on the day of the game, back to 5 pm the day before. That is
+#   before noon, when forecasts have to be made, and before the daily job starts at 11:17. The file's own date on the league's server has
+#   to be before noon too, or the report isn't used. If a team hasn't submitted, or its game isn't on the report, stage 16's forecast stays.
+# Two steps, each on top of what was kept before it:
+#   listed   the chance to play. Every player of a team that has submitted is in one of seven groups: out, out with the G League, doubtful,
+#            questionable, probable, available, or not listed. Not listed: stage 16's facts, weighed again on such players alone. The others: a
+#            number for the group, and how much stage 16's chance still counts there. A group seen fewer than SEEN times keeps stage 16's
+#   limits   his minutes if he plays: his usual ones times a number for his group, the ratio of minutes played to usual minutes
+# Everything for a season is learned from the seasons before it that have reports, so the first one forecast is 2019-20, from half of
+# 2018-19. There is nothing to tune. All seven groups, both steps and the cutoff are used as written here, for everyone.
+# Judged like stage 16, over all games of a season, with or without a report. `listed` passes if
+#   1. over 2019-20 to 2022-23 (REPORTED) the typical miss on players' minutes and the typical miss on game margins both fall by more than BAR
+#      margins of error against stage 16,
+#   2. neither gets worse on the exam seasons, and
+#   3. its Brier score over 2021-22 to 2025-26 is no worse.
+# `limits` passes if, against `listed` (or stage 16 if that failed), minutes gain more than BAR margins of error over REPORTED, game margins
+# get no worse by more than one, and neither gets worse on the exam seasons.
+# Known weak spots: until 2020-21 most reports are from the night before, so what is learned for 2021-22 comes from older news than it is used
+# on. The exam seasons were seen by stage 16, but not with reports.
+# For information, with no say: every season apart, the seven groups (how often we said they play and how often they did), games
+# with a morning report only, and 2026-27 so far, which stage 16 was never tuned on.
+# A pass means: ready to be switched on for a later season, if Jeff wants it.
+# Outcome: `listed` fails, so stage 16 stays as it is. Players' minutes gain a lot, 0.744 ± 0.025 over REPORTED and 0.865 ± 0.033 on the exam
+# seasons, but game margins gain 0.053 ± 0.034 over REPORTED, 1.6 margins of error where the rule asks for two. On the exam seasons they gain
+# 0.070 ± 0.044, and the Brier score is 0.0015 ± 0.0008 better. `limits`, on top of stage 16, passes: minutes 0.064 ± 0.003 and 0.105 ± 0.004.
+# But it only stands in for `listed`: on top of that it gains nothing (-0.002 ± 0.002). Nothing is switched on.
+# Two corrections to the code, both made after a first look at the scores. `limits` had been tried on top of the failed `listed` and not of
+# stage 16, as the rule says. And a review found five mistakes in reading the reports, mainly teams with nobody to list taken for teams
+# without a report, about 240 team games. `listed` had 0.741 ± 0.025 and 0.053 ± 0.035 before them. No verdict changed.
+# The retest, written down on 2026-12-24 after Jeff chose to test once more. It runs once, when the regular season of 2026-27 is over.
+#   - Only `listed`, against stage 16, with the same code, groups, cutoff and judge. What it learns for 2026-27 comes from the seasons before.
+#     `limits` is dropped: it adds nothing on top.
+#   - Clean games are those from RETEST_FROM on. The 436 before were scored on 2026-12-24, so they are shown but have no say in part 1.
+#   - It passes if
+#       1. over the clean games minutes gain more than BAR margins of error, and neither game margins nor the Brier score get worse, and
+#       2. over 2019-20 to 2026-27 together, clean games only for the last, game margins gain more than BAR margins of error.
+#   - Known beforehand: part 2 stands at 0.061 ± 0.028 without the new games, so it would pass today, and part 1 is the real test. One season
+#     moves margins by about 0.08 either way from luck alone. An idea worth nothing would still pass part 1's margins about half the time, and
+#     one worth 0.06 would fail them about one time in four. So a pass is modest evidence.
+#   - A pass means it can be switched on for 2027-28, if Jeff says so then. A fail means it is dropped. There is no third test.
+RETEST_FROM = "2026-12-24"
+REPORTED = range(2019, 2023)
+CUTOFF = 11                     # o'clock in New York
+SEEN = 50
