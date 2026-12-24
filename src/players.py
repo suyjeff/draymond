@@ -49,11 +49,12 @@ def with_darko(t):
     return t.merge(pd.concat(theirs), on=["season", "player"], how="left") if theirs else t
 
 
-def run_all():
-    """Every season's forecast, with the settings it was first forecast with. Returns the seasons and {season: result}."""
+def run_all(last=settings.EXAM[-1]):
+    """Every season's forecast up to `last`, with the settings it was first forecast with. Returns the seasons and {season: result}."""
     pick = current()
-    pick.update({T: pick[settings.EXAM[0]] for T in settings.EXAM})
-    H, seasons = History(range(settings.TUNE[0], settings.EXAM[-1] + 1)), [*settings.FORECAST, *settings.EXAM]
+    late = range(settings.EXAM[0], last + 1)
+    pick.update({T: pick[settings.EXAM[0]] for T in late})
+    H, seasons = History(range(settings.TUNE[0], last + 1)), [*settings.FORECAST, *late]
     options = list({pick[T] for T in seasons})
     with ThreadPoolExecutor(4) as pool:
         runs = pool.map(lambda o: H.backtest(o, [T for T in seasons if pick[T] == o], final=True), options)

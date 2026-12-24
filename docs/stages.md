@@ -562,7 +562,32 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 - **A page can load it directly** from `https://raw.githubusercontent.com/suyjeff/draymond/results/latest.json`. GitHub lets any site read it and may serve a copy up to 5 minutes old.
 - **If something is off, nothing goes out.** The file stays as it was when a download fails, a number is missing or absurd, wins don't add up, it knows fewer games than the one before, or our source has fallen days behind. The run shows as failed. In opening week it waits without failing until every team has a box score. If that is still so on November 15, it fails.
 - **After the last game** it saves the final ratings and wins, with `over` set to true and no playoff chances.
-- **Every fall, by hand:** make and save the new season's forecast, rerun `src/playing.py` and then `src/alarms.py` so the alarms learn from the finished season, move `TRACKED` in `src/settings.py`, and check on GitHub that the schedule is still on. It turns schedules off after 60 days without activity in a public repo.
+- **Every fall, by hand:** make and save the new season's forecast, rerun `src/playing.py` and then `src/alarms.py` so the alarms learn from the finished season, move `TRACKED` in `src/settings.py`, run `src/careers.py`, and check on GitHub that the schedule is still on. It turns schedules off after 60 days without activity in a public repo.
+
+## Data for the website
+
+```bash
+.venv/bin/python src/careers.py                                      # past seasons, once a year (about 3 minutes)
+.venv/bin/python src/publish.py results/latest.json                  # the ratings
+.venv/bin/python src/sitedata.py results/latest.json site-data       # everything else (7 seconds)
+```
+
+`latest.json` stays as it is. The rest goes to the `site-data` branch, which the daily job replaces with a single commit, so old copies don't build up. A page can load a file from `https://raw.githubusercontent.com/suyjeff/draymond/site-data/players.json`. All of it is about 8 MB in December and grows with the season. A page only needs one or two files.
+
+| File | Holds |
+|---|---|
+| `players.json` | One row per player: age, position, height, weight, college, draft; box-score totals, shooting, usage and rates per 100; on/off; rating by week on each end; where the rating comes from; rank among regulars |
+| `players/{id}.json` | His seasons since 2012-13, every game of this one, and every shot with its place on the floor |
+| `lineups.json` | Every five with at least 200 possessions together, both ends counted |
+| `seasons/{year}.json` | The table for a past season, named by the year it started |
+
+- **On/off** is points per 100 possessions with him on the floor and with him on the bench, without garbage time. Only games he got into count. It is raw: teammates and whoever replaces him are in it, so it belongs next to the rating and not in its place.
+- **Where a rating comes from** has four parts that add up to it. `from_stats`: last seasons' box scores, on-court defense and matchups. `from_court`: how much his teams beat that with him on the floor. `from_rest`: age, and for newcomers draft slot and height. `from_season`: what this season's results have changed. "Beats his stats" is `from_court` plus `from_season`.
+- **Past ratings start in 2015-16** and are what today's model says for back then, from earlier seasons only. They were not published at the time. The seasons 2012-13 to 2014-15 have box scores and on/off, and no rating.
+- **Rates per 100** count garbage time, as the box score does. A game whose possessions are incomplete counts in the totals and not in the rates. `left_out` lists those games.
+- **Nothing goes out if** the players or ratings differ from `latest.json`, the parts of a rating don't add up, the game logs don't match the totals, or more than 2% of shots are missing. Yesterday's files stay. The ratings, forecasts and grades are saved before this step, so it can't stop them. Shots are the one input we don't keep a copy of.
+- **Not there:** tracking and matchups for this season, playoffs, and 80% ranges on a rating. Ours are for a team's results with him on the floor, not for the rating itself.
+- **Every fall:** run `src/careers.py` once the new season's forecast is saved and `TRACKED` has moved. Without it, the daily step fails for lack of the new season's `_parts.csv`.
 
 ## Levers: ideas followed through 2026-27
 

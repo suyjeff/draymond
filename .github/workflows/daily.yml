@@ -1,5 +1,6 @@
 # Every day of the season: fetch the latest games, update the ratings, play out the season, and save latest.json on the
-# `results` branch. Then save the forecasts, grade the earlier ones, and keep a copy of the inputs under Releases. If a run fails, the
+# `results` branch. Then save the forecasts, grade the earlier ones, and keep a copy of the inputs under Releases.
+# Last, replace the website's data on the `site-data` branch. If a run fails, the
 # last good file stays there. A run also shows as failed the first day an alarm rings (src/alarms.py). GitHub turns a schedule off after 60 days without activity
 # in a public repo, so it may need turning on again in October (Actions > Daily results > Enable workflow).
 name: Daily results
@@ -31,9 +32,10 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python src/fetch.py --live
-      - run: python -m pytest -q tests/test_playing.py tests/test_publish.py tests/test_grade.py
+      - run: python -m pytest -q tests/test_playing.py tests/test_publish.py tests/test_grade.py tests/test_sitedata.py
       - run: python src/publish.py results/latest.json
       - name: Save the results
+        id: save
         working-directory: results
         run: |
           git add -A
@@ -61,6 +63,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           JOB_FAILED: ${{ job.status == 'failure' }}
         run: bash .github/keep_inputs.sh results/latest.json
+      - name: Replace the website's data. The rest is saved already if this fails
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        run: |
+          python src/sitedata.py results/latest.json site-data
+          if [ -d site-data ]; then bash .github/save_site_data.sh site-data; fi # nothing is written before the season starts
       - name: Say so when an alarm rings for the first time
         if: ${{ !cancelled() }}
         run: python src/grade.py results --ring

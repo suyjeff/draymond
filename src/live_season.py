@@ -59,6 +59,7 @@ def season(y=settings.TRACKED, folder=None):
     code, m = code.reshape(both.shape), len(players)
     s = SimpleNamespace(y=y, game=keep.game.to_numpy(), off=keep.off.to_numpy(), dfn=keep["def"].to_numpy(), pts=keep.pts.to_numpy(float) * 100, players=players, o=code[:, :5], d=code[:, 5:],
                         lead=keep.lead.to_numpy(), home=np.where(keep.off.to_numpy() == keep.game.map(side.home).to_numpy(), 1.0, -1.0), poss=np.bincount(code.ravel(), minlength=m))
+    s.box_poss = p.loc[p.count_as_possession, OFF + DEF].stack().value_counts().reindex(players, fill_value=0).to_numpy(float) / 2      # garbage time included, like a box score
     b = b.assign(seconds=clock(b.minutes) * 60)
     who = b[b.seconds > 0].groupby(["person_id", "team_id"]).seconds.sum().rename_axis(["player", "team"]).reset_index()
     names = b.drop_duplicates("person_id", keep="last").set_index("person_id")
