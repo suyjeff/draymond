@@ -6,7 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import live_season
 import sitedata
+import update
 
 
 @pytest.fixture(scope="module")
@@ -79,10 +81,12 @@ def test_what_json_cannot_hold():
 
 
 def good():
-    latest = {"games": 300, "players": [{"id": 1, "before_season": 1.0, "rating": 2.0}]}
+    latest = {"games": 1, "next_games": [{"day": "2026-12-02", "home": "H2", "away": "B", "home_wins": .5}], "players": [{"id": 1, "before_season": 1.0, "rating": 2.0}]}
     row = {"id": 1, "rating": 2.0, "games": 1, "minutes": 20, "trend": [1.0, 1.4, 2.0], "off_possessions": 5, "from_stats": 1.0, "from_court": .5, "from_rest": -.5, "from_season": 1.0, "fga": 2}
+    games = [[1, "2026-10-20", "A", "B", 100, 90, .6, 2.0, "saved"], *([i, "2026-12-02", f"H{i}", "B", None, None, .5, 0.0, "current"] for i in range(2, live_season.GAMES + 1))]
     log = {"games": {"rows": [[1]]}, "shots": {"rows": [[1], [2]]}}
-    return {"players.json": {"players": {"columns": list(row), "rows": [list(row.values())]}}, "lineups.json": {"lineups": {"rows": [[1]]}}, "players/1.json": log}, latest
+    return {"players.json": {"left_out": [], "players": {"columns": list(row), "rows": [list(row.values())]}}, "lineups.json": {"lineups": {"rows": [[1]]}}, "players/1.json": log,
+            "games.json": {"forecasts": {"columns": ["game", "day", "home", "away", "home_points", "away_points", "chance", "margin", "kind"], "rows": games}}}, latest
 
 
 def test_a_broken_file_is_caught():
@@ -94,6 +98,64 @@ def test_a_broken_file_is_caught():
     assert sitedata.wrong(*good()) == []
     for column, value in (("id", 2), ("trend", [1.0, 2.5]), ("trend", None), ("from_season", 3.0), ("games", 2), ("fga", 10)):
         assert spoiled(column, value), column
+
+
+def test_broken_forecasts_are_caught():
+    for row, column, value in ((1, 6, None), (1, 6, .9), (1, 8, "replayed"), (0, 8, "current"), (0, 6, 1.5), (0, 4, None), (1, 0, 1)):
+        files, latest = good()
+        files["games.json"]["forecasts"]["rows"][row][column] = value
+        assert sitedata.wrong(files, latest), (row, column, value)
+
+
+def test_an_odd_schedule_is_fine_and_lost_forecasts_are_not():
+    files, latest = good()
+    rows = files["games.json"]["forecasts"]["rows"]
+    del rows[1200:]                                                         # the cup games aren't there yet
+    rows[5][1:4] = rows[6][1:4] = [None, "H9", "B"]                         # two postponed games of the same teams
+    assert sitedata.wrong(files, latest) == []
+    for i in range(10, 34):
+        rows[i][4:] = [100, 90, None, None, None]
+    assert sitedata.wrong(files, {**latest, "games": 25})
+    files["players.json"]["left_out"] = list(range(24))
+    assert sitedata.wrong(files, {**latest, "games": 25}) == []
+
+
+def test_last_change_is_the_season_played_without_that_game(s):
+    m, r = len(s.players), np.random.default_rng(1)
+    start, how = r.normal(size=2 * m), update.How(pull_off=300.0, pull_def=200.0)
+    miss, home = s.pts - s.pts.mean(), np.where(np.arange(len(s.pts)) % 2, 1.0, -1.0)
+
+    def rating(keep):
+        t = SimpleNamespace(**{k: v if k == "players" else v[keep] for k, v in vars(s).items()}, home=home[keep])
+        t.poss = np.bincount(np.r_[t.o.ravel(), t.d.ravel()], minlength=m)
+        run = update.Run(t, np.zeros(keep.sum(), int), t.off, t.dfn, miss[keep], np.zeros(keep.sum()), [0], [0], None, None)
+        b = start + list(run.states(how))[-1][1][:2 * m, 0]
+        return run, b[:m] + b[m:] - np.average(b[:m] + b[m:], weights=t.poss)
+
+    run, now = rating(np.ones(len(miss), bool))
+    last = np.full(m, 3.0)
+    last[:3], last[3] = 2, np.nan
+    out = sitedata.last_change(run, start, how, last)
+    assert np.isnan(out[3]) and np.allclose(out[:3], (now - rating(s.game != 2)[1])[:3]) and np.allclose(out[4:], (now - rating(s.game != 3)[1])[4:])
+    assert np.abs(out[4:]).max() > .01
+
+
+def test_which_forecast_a_game_gets(tmp_path, monkeypatch):
+    """1 was saved in the morning, 2 only after noon, 3 was never forecast, 4 is postponed without a new date, 5 is still to come."""
+    day = pd.to_datetime(["2026-12-23", "2026-12-23", "2026-12-23", "2026-12-20", "2026-12-24"])
+    side = lambda home: pd.DataFrame({"game": range(1, 6), "team": 10 if home else 20, "day": day, "home": home})
+    res = pd.DataFrame({"game": range(1, 6), "home_pts": [100, 101, 102, np.nan, np.nan], "away_pts": [90, 91, 92, np.nan, np.nan]})
+    monkeypatch.setattr(sitedata.playing, "schedule", lambda *_: pd.concat([side(True), side(False)]))
+    monkeypatch.setattr(sitedata.odds, "results", lambda *_: res)
+    monkeypatch.setattr(sitedata.grade, "results", lambda: res[:3].assign(day=day[:3]))
+    monkeypatch.setattr(sitedata.grade, "replayed", lambda r: r[:2].assign(forecast=0.0))
+    path = tmp_path / "forecasts.csv"
+    path.write_text("made,day,game,home,away,chance,margin\n2026-12-23T16:20:00Z,2026-12-23,1,A,B,0.7,6\n2026-12-24T04:14:00Z,2026-12-23,2,A,B,0.8,9\n")
+    season = SimpleNamespace(home=np.array([.4, .3]), lead=np.array([-3.0, -5.0]), name=pd.Series({10: "A", 20: "B"}), x=SimpleNamespace(g=pd.DataFrame({"game": [4, 5]})))
+    t = sitedata.forecasts(season, path).set_index("game")
+    assert t.kind.reindex(range(1, 6)).fillna("").tolist() == ["saved", "replayed", "", "current", "current"]
+    assert t.chance[[1, 2, 4, 5]].tolist() == [.7, .5, .4, .3] and np.isnan(t.chance[3]) and t.day.isna().sum() == 1 and pd.isna(t.day[4])
+    assert t.home_points[1] == 100 and np.isnan(t.home_points[5]) and set(t.home) == {"A"}
 
 
 def test_it_waits_quietly_for_the_season(tmp_path):
