@@ -417,3 +417,35 @@ SEASON_FROM = (2, 6, 10, 15)    # weeks into the season
 SIMS = 2000
 LASTING = (.8, .9, .95, .98)
 OFF_BY = (0., 1., 2., 3., 4.)   # points per game
+
+# Stage 19, grading the live model (grade.py) and alarms for when it drifts (alarms.py). Written down before any alarm was computed
+# and before this season was scored with it. Nothing here changes a rating.
+# What was known before: past seasons' average miss at home and its size by season, printed while lining up files (2020-21, played
+# mostly without fans, stood out at 1.8 points), and everything in the notebook.
+# Two records, never mixed:
+#   saved      forecasts written to the `results` branch before the games. The last one made before noon in New York on the day of the
+#              game counts, so none can know a result. Only these are proof.
+#   replayed   every game of the season forecast again with the ratings at the start of its week, as past seasons were tested. The
+#              alarms watch these, because their limits come from past seasons forecast the same way.
+# Four alarms, each a CUSUM (E. S. Page, 1954): a sum that grows when misses keep leaning one way, and rings past a limit.
+# r is (real margin - forecast) / the usual miss, learned from the seasons before.
+#   misses     r squared, less 1: are misses getting bigger? Upward only
+#   home       r: is the home edge off?
+#   bold       r times the forecast without its home edge, over that forecast's usual size: are forecasts too bold or too timid?
+#   scoring    points per 100 possessions in a game, against the season's first SETTLE days and the usual climb since: has the game changed?
+# SLACK is what each sum forgives per game, half of the change it should find: misses 12% bigger (r squared up .25), a home edge 2 points
+# off, forecasts a quarter too bold, scoring 2 points off.
+# Limits: 2015-16 to 2022-23 with each season's own drift taken out, whole weeks drawn again into FAKE_SEASONS seasons. Each limit is
+# passed in 1 season in 40, so all four together ring for nothing in about 1 season in 10. Home leaves out 2020-21, and 2019-20 after
+# March, when there were no fans.
+# Tests, once the limits are set:
+#   1. Faults planted a quarter into those fake seasons have to be found before the end in at least 80% of them: misses 15% bigger, a home edge
+#      3 points off, forecasts whose slope is .7, scoring 3 points lower, and the forecasts handed to the wrong games (any alarm).
+#   2. Seasons as they were: the alarms may ring in at most 2 of the 11 from 2015-16 to 2025-26, not counting two known changes, the
+#      home edge in 2020-21 and scoring in 2023-24, when fouls were called less from February on. Those two should ring.
+#   An alarm that fails 1 for its own fault isn't used. If 2 fails, the alarms are shown, with how often they rang.
+# An alarm means: look. First at the data, then at the league. It never changes the model by itself, and neither does a season of silence.
+SETTLE = 28                     # days
+SLACK = {"misses": .125, "home": .075, "bold": .06, "scoring": .12}
+FAKE_SEASONS = 4000
+PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
