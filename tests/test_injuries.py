@@ -35,11 +35,18 @@ NEW = """                             Injury Report: 01/15/24 10:30 AM
 def test_both_layouts_are_read():
     rows, lost = injuries.read(OLD, BY)
     a, b = pd.Timestamp("2019-01-15"), pd.Timestamp("2019-01-16")
-    assert not lost and [x[:4] for x in rows] == [(a, 1, "Covington, Robert", "Out"), (a, 1, "Rose, Derrick", "Available"), (b, 4, "Bradley, Avery", "Out"), (b, 3, "", "")]
-    assert injuries.group(*rows[2][3:]) == "g league" and injuries.group(*rows[0][3:]) == "out"
+    assert not lost and [(x[0], *x[2:5]) for x in rows] == [(a, 1, "Covington, Robert", "Out"), (a, 1, "Rose, Derrick", "Available"), (b, 4, "Bradley, Avery", "Out"), (b, 3, "", "waiting"), (a, 2, "", "")]
+    assert injuries.group(*rows[2][4:]) == "g league" and injuries.group(*rows[0][4:]) == "out"
     rows, lost = injuries.read(NEW, BY)
-    assert not lost and [x[1:4] for x in rows] == [(1, "Eason, Tari", "Out"), (1, "Hinton, Nate", "Out"), (2, "Embiid, Joel", "Questionable"), (4, "", "")]
-    assert [injuries.group(*x[3:]) for x in rows[:3]] == ["out", "g league", "questionable"]
+    assert not lost and [x[2:5] for x in rows] == [(1, "Eason, Tari", "Out"), (1, "Hinton, Nate", "Out"), (2, "Embiid, Joel", "Questionable"), (4, "", "waiting"), (3, "", "")]
+    assert [injuries.group(*x[4:]) for x in rows[:3]] == ["out", "g league", "questionable"]
+
+
+def test_a_date_without_a_time_is_still_a_date():
+    rows, _ = injuries.read("""12/22/2024   07:00 (ET)   MIN@PHI   Minnesota Timberwolves   Eason, Tari   Out   Rest
+12/23/2024                LAL@LAC   LA Clippers   NOT YET SUBMITTED
+""", BY)
+    assert [(x[0].day, x[2], x[4]) for x in rows] == [(22, 1, "Out"), (23, 4, "waiting"), (22, 2, ""), (23, 3, "")]
 
 
 def test_a_report_that_came_out_too_late_doesnt_count(monkeypatch):
@@ -71,6 +78,8 @@ def test_names_go_back_from_eleven_and_change_with_the_league():
 def test_only_todays_games_and_teams_that_submitted_are_used(tmp_path, monkeypatch):
     monkeypatch.setattr(injuries, "RAW", tmp_path)
     monkeypatch.setattr(injuries, "teams", lambda y: BY)
+    on = pd.DataFrame({"day": pd.to_datetime(["2019-01-15"] * 2 + ["2019-01-16"] * 2), "game": [1, 1, 2, 2], "team": [1, 2, 3, 4]})
+    monkeypatch.setattr(injuries.playing, "schedule", lambda y, folder: on)
     monkeypatch.setattr(injuries, "people", lambda y: pd.DataFrame([(1, 10, "covington", "robert"), (1, 11, "rose", "derrick"), (4, 40, "bradley", "avery")], columns=["team", "player", "last", "first"]))
     (tmp_path / "2018").mkdir()
     write = lambda **k: (tmp_path / "2018" / "reports.json.gz").write_bytes(gzip.compress(json.dumps(k["r"]).encode()))
@@ -78,7 +87,10 @@ def test_only_todays_games_and_teams_that_submitted_are_used(tmp_path, monkeypat
     write(r={"2019-01-15": one, "2019-01-14": None})
     who, sent, missing, lost = injuries.listed(2018)
     assert who.values.tolist() == [[pd.Timestamp("2019-01-15"), 1, 10, "out"], [pd.Timestamp("2019-01-15"), 1, 11, "available"]]
-    assert sent.team.tolist() == [1] and not sent.morning.any() and missing.empty and not lost
+    assert sorted(sent.team) == [1, 2] and not sent.morning.any() and missing.empty and not lost       # nobody listed for team 2, so all are healthy
+    dead = "01/15/2019   07:00 (ET)   MIN@LAL   Minnesota Timberwolves   NOT YET SUBMITTED\n"           # postponed, but still printed
+    write(r={"2019-01-15": {**one, "text": OLD + dead}})
+    assert sorted(injuries.listed(2018)[1].team) == [1, 2]
     write(r={"2019-01-15": {**one, "published": "2019-01-15 12:00:00-05:00"}})
     with pytest.raises(AssertionError):
         injuries.listed(2018)
@@ -104,3 +116,21 @@ def test_groups_get_the_chances_they_showed_and_the_rest_stays():
     assert np.allclose(mean.stage16, 14) and np.allclose(mean.listed[["", "doubtful"]], 14) and np.allclose(mean.limits[["", "doubtful"]], 14)
     assert mean.listed["out"] < 1 and abs(mean.listed["questionable"] - 10) < .8 and abs(mean.listed["not listed"] - 18) < .5
     assert mean.limits["questionable"] == pytest.approx(.75 * mean.listed["questionable"])
+
+
+def test_being_turned_away_isnt_saved_as_no_report(tmp_path, monkeypatch):
+    monkeypatch.setattr(injuries, "RAW", tmp_path)
+    (tmp_path / "2023").mkdir()
+    g = pd.DataFrame({"game": range(6), "team": 1, "day": pd.date_range("2024-01-01", periods=6)})
+    monkeypatch.setattr(injuries.playing, "schedule", lambda y, folder: g)
+    monkeypatch.setattr(injuries.playing, "boxes", lambda y, folder: g)
+    path = tmp_path / "2023" / "reports.json.gz"
+    old = gzip.compress(json.dumps({"2024-01-01": {"text": "x"}}).encode())
+    path.write_bytes(old)
+    monkeypatch.setattr(injuries, "report", lambda day: None)
+    with pytest.raises(SystemExit):
+        injuries.fetch(2023)
+    assert path.read_bytes() == old
+    monkeypatch.setattr(injuries, "report", lambda day: None if day.day == 3 else {"text": "y"})
+    injuries.fetch(2023)
+    assert sorted(json.loads(gzip.decompress(path.read_bytes()))) == ["2024-01-01", "2024-01-02", "2024-01-04", "2024-01-05", "2024-01-06"]

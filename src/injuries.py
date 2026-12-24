@@ -33,6 +33,8 @@ SEASONS = range(2018, settings.TRACKED + 1)
 STATUS = ("Out", "Doubtful", "Questionable", "Probable", "Available")
 GROUPS = ("out", "g league", "doubtful", "questionable", "probable", "available", "not listed")
 NEW_YORK = "America/New_York"
+RENAMED = {("kanter", "enes"): ("freedom", "enes"), ("williams", "jeenathan"): ("williams", "nate"), ("carrington", "carlton"): ("carrington", "bub")}   # on the report: in the box scores
+START = pd.Timestamp("2018-12-17")                                          # the first report, that evening
 QUARTERS = pd.Timestamp("2025-12-22")                                       # from this day on there is a report every 15 minutes, and its name has the minutes
 
 
@@ -99,14 +101,16 @@ def fetch(y):
     """The reports of every game day of a season so far. Days already on file aren't asked for again."""
     path = RAW / str(y) / "reports.json.gz"
     have = json.loads(gzip.decompress(path.read_bytes())) if path.exists() else {}
+    have = {d: r for d, r in have.items() if r}
     games = playing.schedule(y, folder(y))
-    days = [d for d in games.day[games.game.isin(playing.boxes(y, folder(y)).game)].drop_duplicates().sort_values() if str(d.date()) not in have]
+    every = games.day[games.game.isin(playing.boxes(y, folder(y)).game)].drop_duplicates().sort_values()
+    days = [d for d in every if d > START and str(d.date()) not in have]
     with ThreadPoolExecutor(12) as ex:
-        have.update({str(d.date()): r for d, r in zip(days, ex.map(report, days))})
-    if not any(have.values()):
-        raise SystemExit(f"No report could be downloaded for {y}. Is {URL.split('/')[2]} blocked?")
-    path.write_bytes(gzip.compress(json.dumps(have).encode()))
-    print(y, f"{len(have)} days with games, {sum(r is not None for r in have.values())} with a report")
+        new = {str(d.date()): r for d, r in zip(days, ex.map(report, days)) if r is not None}      # a day without one is asked for again next time
+    if len(days) - len(new) > 2:                                            # one day in 2023-24 really has none. A server that turns us away looks the same
+        raise SystemExit(f"{len(days) - len(new)} of {len(days)} days in {y} have no report. Is {URL.split('/')[2]} blocked? Nothing was saved.")
+    path.write_bytes(gzip.compress(json.dumps({**have, **new}).encode()))
+    print(y, f"{len(every)} days with games, {len(have) + len(new)} with a report")
 
 
 # ---- reading them ----
@@ -118,17 +122,18 @@ def teams(y):
 
 
 def read(text, by):
-    """The rows of a report: day, team, player, status, reason. A team that hasn't submitted has one row without a player. `by` is teams().
-    Also returns the lines that look like a player but couldn't be read."""
+    """The rows of a report: day, matchup, team, player, status, reason. A team that hasn't submitted has the status "waiting" and one
+    with nobody to list has "", both without a player. `by` is teams(). Also returns the lines that look like a player but couldn't be read."""
     day = pair = team = None
-    rows, lost = [], []
+    rows, lost, on = [], [], {}
     for line in text.splitlines():
         line = line.replace("\f", "")
-        if m := re.search(r"\b(\d\d/\d\d/\d{4})\b(?=\s+\d\d:\d\d)", line):
+        if m := re.match(r"\s*(\d\d/\d\d/\d{4})\b", line):                 # the time after it can be missing
             day, line = pd.to_datetime(m[1], format="%m/%d/%Y"), line[m.end():]
         line = re.sub(r"^\s*\d\d:\d\d \(ET\)", "", line)
         if m := re.match(r"\s*([A-Z]{3})@([A-Z]{3})\b", line):
             pair, team, line = m.groups(), None, line[m.end():]
+            on.update({(day, pair, by[a][0]): False for a in pair if a in by and (day, pair, by[a][0]) not in on})
         cells = [c for c in re.split(r"\s{2,}", line.strip()) if c]
         if not cells or pair is None:
             continue
@@ -137,7 +142,8 @@ def read(text, by):
                 team, cells = by[a][0], cells[1:]
                 break
         if any("NOT YET SUBMITTED" in c for c in cells):
-            rows.append((day, team, "", "", ""))
+            rows.append((day, pair, team, "", "waiting", ""))
+            on[day, pair, team] = True
             continue
         at = next((i for i, c in enumerate(cells) if c in STATUS), None)
         if at is None:
@@ -146,8 +152,9 @@ def read(text, by):
         if who is None or team is None or day is None:
             lost.append(line.strip())
             continue
-        rows.append((day, team, who, cells[at], " ".join(cells[cells.index(who) + 1:at] + cells[at + 1:])))
-    return rows, lost
+        rows.append((day, pair, team, who, cells[at], " ".join(cells[cells.index(who) + 1:at] + cells[at + 1:])))
+        on[day, pair, team] = True
+    return rows + [(*k, "", "", "") for k, named in on.items() if not named], lost
 
 
 def plain(name):
@@ -171,20 +178,22 @@ def listed(y):
     """Who was on the report that counts, for games of that same day: day, team, player, group. Teams that have submitted are in
     the second table. Whoever isn't in a box score with his team all season is left out: we never forecast him."""
     by, rows, lost = teams(y), [], []
+    g = playing.schedule(y, folder(y))
+    real = set(g.groupby(["day", "game"]).team.agg(frozenset).reset_index("game", drop=True).items())      # a postponed game can still be printed
     for d, r in json.loads(gzip.decompress((RAW / str(y) / "reports.json.gz").read_bytes())).items():
-        if r is None:
-            continue
         day = pd.Timestamp(d)
         assert in_time(day, pd.Timestamp(r["printed"]), pd.Timestamp(r["published"])), f"The report for {d} came out too late"
         got, bad = read(r["text"], by)
         lost += bad
-        rows += [(*x, pd.Timestamp(r["printed"]) >= day) for x in got if x[0] == day]
+        rows += [(x[0], *x[2:], pd.Timestamp(r["printed"]) >= day) for x in got if x[0] == day and (day, frozenset(by[a][0] for a in x[1] if a in by)) in real]
     t = pd.DataFrame(rows, columns=["day", "team", "name", "status", "reason", "morning"])
-    waiting = t[t.name == ""][["day", "team"]].drop_duplicates().assign(waiting=True)
-    t = t[t.name != ""]
+    waiting = t[t.status == "waiting"][["day", "team"]].drop_duplicates().assign(waiting=True)
     sent = t[["day", "team", "morning"]].drop_duplicates(["day", "team"]).merge(waiting, on=["day", "team"], how="left")
     sent = sent[sent.waiting.isna()].drop(columns="waiting")
+    t = t[t.name != ""]
     t = t.assign(last=t.name.str.split(",").str[0].map(plain), first=t.name.str.split(",", n=1).str[1].map(plain), group=[group(s, r) for s, r in zip(t.status, t.reason)])
+    now = [RENAMED.get(k, k) for k in zip(t["last"], t["first"])]
+    t = t.assign(last=[k[0] for k in now], first=[k[1] for k in now])
     p = people(y)
     exact = t.merge(p, on=["team", "last", "first"], how="left")
     alone = p.assign(first=p["first"].str[0]).drop_duplicates(["team", "last", "first"], keep=False).set_index(["team", "last", "first"]).player      # Nic for Nicolas
