@@ -1,9 +1,9 @@
 #!/bin/bash
-# Every test, four files at a time, in about two minutes. Usage: bash tests/all.sh   (or: bash tests/all.sh tests/test_odds.py tests/test_grade.py)
+# Every test, four files at a time, in about a minute and a half. Usage: bash tests/all.sh   (or: bash tests/all.sh tests/test_odds.py tests/test_grade.py)
 # Prints one line a file, then everything the failing files had to say, and fails if any of them did.
 cd "$(dirname "$0")/.." || exit 1
 if [ $# = 0 ]; then
-  slow="tests/test_model.py tests/test_lessons.py tests/test_rebuild.py tests/test_gradients.py"     # first, so none is left running alone at the end
+  slow="tests/test_model.py tests/test_rebuild.py tests/test_levers.py"     # first, so none is left running alone at the end
   set -- $slow $(ls tests/test_*.py | grep -vxF "$(printf '%s\n' $slow)")
 fi
 said=$(mktemp -d) && trap 'rm -rf "$said"' EXIT

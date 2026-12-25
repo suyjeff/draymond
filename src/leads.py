@@ -41,7 +41,7 @@ def check(saved, worths):
 
 
 def freeze():
-    ways = {NOW: "neither", NAME: "lead"}
+    ways = {NOW: (), NAME: ("lead",)}
     with ProcessPoolExecutor(2) as ex:
         runs = dict(zip(ways, ex.map(context.one, ways.values())))
     tag = lambda t, version, judge: t.assign(version=version, judge=judge)

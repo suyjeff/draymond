@@ -143,7 +143,7 @@ def last_change(run, start, how, last):
     """What each player's last game did to his rating: the rating now minus the one we would have if that game, with everyone in it,
     had never been played. Nothing is approximated: the ratings are worked out again without it. `last` is a game per player, blank
     where the ratings leave his last game out."""
-    if how.recent != 1 or how.team or how.settle or how.luck or how.unsure:
+    if how.recent != 1 or how.team or how.settle or how.luck:
         raise SystemExit("These settings need more than results, which last_change() doesn't take out.")
     m, p = run.m, 2 * run.m
     A, c, x, y, n = (sum(part) for part in zip(*run.sums))
