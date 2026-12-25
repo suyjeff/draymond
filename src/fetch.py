@@ -37,6 +37,8 @@ def get(url, dest):
             with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
                 while chunk := r.read(1 << 20):
                     f.write(chunk)
+                if r.length:                                             # Python reads a download that was cut short as if it had ended
+                    raise OSError(f"{dest.name} was cut short: {r.length:,} bytes are missing")
             break
         except OSError:
             if attempt == 3:

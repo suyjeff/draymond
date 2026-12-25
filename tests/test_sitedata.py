@@ -171,3 +171,11 @@ def test_old_players_go(tmp_path):
     sitedata.write({"players.json": {}, "players/1.json": {}, "seasons/2015.json": {}}, tmp_path)
     sitedata.write({"players.json": {"a": [None]}, "players/2.json": {}, "seasons/2015.json": {}}, tmp_path)
     assert [p.name for p in (tmp_path / "players").iterdir()] == ["2.json"] and json.loads((tmp_path / "players.json").read_text()) == {"a": [None]}
+
+
+def test_a_player_on_two_rosters_is_one_player(tmp_path, monkeypatch):
+    pd.DataFrame({"player_id": [7, 7, 8], "num": ["0", "12", "3"], "position": ["G", "G", "C"], "birth_date": "MAR 04, 1990"}).to_csv(tmp_path / "roster.csv", index=False)
+    pd.DataFrame({"player_id": [7, 8], **{c: "1" for c in ("player_height_inches", "player_weight", "college", "country", "draft_year", "draft_number", "usg_pct")}}).to_parquet(tmp_path / "bio.parquet")
+    monkeypatch.setattr(sitedata.today, "LIVE", tmp_path)
+    monkeypatch.setattr(sitedata, "RAW", tmp_path)
+    assert sitedata.bio().number.to_dict() == {7: "0", 8: "3"}

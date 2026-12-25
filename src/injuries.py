@@ -1,5 +1,6 @@
 """Do the league's injury reports tell us who plays? Usage: python src/injuries.py --fetch   (the reports: once, about 3 minutes)
                                                        python src/injuries.py           (the test, after src/playing.py)
+Once the regular season of 2026-27 is over, the test ends with the verdict of the retest. Run src/levers.py and --fetch first, for the last games.
 
 Playing time only, and nothing here is used by the forecasts we publish. The rules are in settings.py under stage 20.
 The reports are the league's own PDFs, at URL below. Only the text of the one report a day that counts is kept, in
@@ -309,15 +310,24 @@ def verdict(P, M, G, a, b):
     return all(ok.values())
 
 
-def this_season(T, fits):
-    """2026-27 so far, replayed as in grade.replayed(). For information only."""
+def this_season(T):
+    """The season being played as errors, replayed as in grade.replayed(), and whether its regular season is over. Until then
+    the clean games of the retest are left out, so nobody sees them early."""
     import grade
     import levers
     import live_season
     import simulate
     import today
     y = settings.TRACKED
-    s, games, *_ = live_season.season()
+    s, games, *_, dropped = live_season.season()
+    day = playing.schedule(y, folder(y)).drop_duplicates("game").set_index("game").day
+    over = len(games) + len(dropped) >= live_season.GAMES and not (day.reindex(dropped) > pd.Timestamp.now() - pd.Timedelta(days=4)).any()      # the latest can still be filled in
+    if over:
+        out = json.loads(gzip.decompress((RAW / str(y) / "reports.json.gz").read_bytes()))
+        gone = [d for d in map(str, day[(day >= settings.RETEST_FROM) & day.index.isin(games.game)].dt.date.unique()) if d not in out]
+        if len(gone) > 2:                                                   # as many as fetch() lets through
+            raise SystemExit(f"{len(gone)} days have no injury report on file, the first {min(gone)}. Run src/injuries.py --fetch first.")
+        print(f"\nLeft out of margins and chances because their possessions are incomplete: games {dropped or 'none'}\nDays without a report, where stage 16 stands: {gone or 'none'}")
     v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
     w = grade.weekly(s, v[v.version == settings.JOINED])
     g = games[games.game.isin(w.week.index)][["game", "home", "away"]].merge(grade.results().drop(columns=["home", "away"]), on="game", validate="1:1")
@@ -325,14 +335,30 @@ def this_season(T, fits):
     x = tonight(T[y], fit, learn([T[k] for k in SEASONS if k < y], fit))
     b = playing.boxes(y, folder(y))
     P, G = misses(x, b[b.played > 0], w, g, y)
-    sd = pd.read_csv(simulate.SAVED).sd.iloc[0]
-    G = G.assign(**{f"{c} chance": norm.cdf(G[c] / sd) for c in STEPS})
-    M = G.assign(**{c: G[c] - (G.home_pts - G.away_pts) for c in STEPS})
+    P = P.assign(clean=P.game.map(day) >= settings.RETEST_FROM)
+    G = G.assign(clean=G.day >= settings.RETEST_FROM)
+    return (P, G, over) if over else (P[~P.clean], G[~G.clean], over)
+
+
+def seen(P, M, G):
+    """2026-27 before the retest's clean games. For information only."""
+    y = settings.TRACKED
     for name, t, sides in (("minutes per player", P, ["team"]), ("game margin", M, ["home", "away"])):
-        print(f"\n2026-27 so far: {name}\n" + pd.concat([playing.judge(t, a, "stage16", sides, [(a, [y])]).rename(columns={a: "miss"}) for a in STEPS[1:]]).round(4).to_string())
+        print(f"\n2026-27 before {settings.RETEST_FROM}: {name}\n" + pd.concat([playing.judge(t, a, "stage16", sides, [(a, [y])]).rename(columns={a: "miss"}) for a in STEPS[1:]]).round(4).to_string())
     for a in STEPS[1:]:
         print(a, "Brier gain {:.4f} ± {:.4f}".format(*odds.closer(G, f"{a} chance", "stage16 chance")))
-    return x
+
+
+def retest(P, M, G):
+    """The rule of the retest in settings.py: `listed` against stage 16. Of the season being played, these are its clean games only."""
+    y = settings.TRACKED
+    minutes, games = judged(P, M, "listed", "stage16", [("clean games", [y]), ("2019-20 to 2026-27", [*settings.REPORTED, *settings.EXAM, y])])
+    gain, sure = odds.closer(G[G.season == y], "listed chance", "stage16 chance")
+    print(f"\n===== The retest: listed against stage16, clean games from {settings.RETEST_FROM} on\nTypical miss: minutes per player\n{minutes.round(4).to_string()}\n\nTypical miss: game margin\n{games.round(4).to_string()}\n\nBrier score, clean games: gain {gain:.4f} ± {sure:.4f}")
+    (m, _), (g, every) = ([x for _, x in t.iterrows()] for t in (minutes, games))
+    ok = {"minutes gain": m.gain > settings.BAR * m["give or take"], "games no worse": g.gain >= 0, "Brier score no worse": gain >= 0, "games gain since 2019-20": every.gain > settings.BAR * every["give or take"]}
+    print("\nthe rule:", {k: bool(v) for k, v in ok.items()}, "->", "passes: it can be switched on for 2027-28" if all(ok.values()) else "fails: the idea is dropped")
+    return all(ok.values())
 
 
 if __name__ == "__main__":
@@ -361,8 +387,12 @@ if __name__ == "__main__":
         g = pd.read_parquet(ROOT / "data" / "built" / str(y) / "games.parquet")[["game", "home", "away"]]
         p, g = misses(x, odds.minutes(y), W[y], g[g.game.isin(W[y].week.index)].merge(odds.results(y), on="game", validate="1:1"), y)
         P.append(p), G.append(g), X.append(x.assign(season=y))
+    again = settings.TRACKED == int(settings.RETEST_FROM[:4])               # the retest is about 2026-27 and no other season
+    if again:
+        p, g, over = this_season(T)
+        P.append(p), G.append(g)
     P, G, X = (pd.concat(t, ignore_index=True) for t in (P, G, X))
-    for y in odds.SEASONS:
+    for y in [*odds.SEASONS, settings.TRACKED]:
         old, now = G[G.season < y], G.season == y
         for c in STEPS:
             G.loc[now, f"{c} chance"] = norm.cdf(G.loc[now, c] * odds.probit(old[[c]], old.won.to_numpy())[0])
@@ -381,4 +411,9 @@ if __name__ == "__main__":
     X["span"] = np.where(X.season.isin(settings.EXAM), "exam", "2019-22")
     print("\nWhat each group says: share who played, and what we had said\n" + X.groupby(["span", "group"]).agg(n=("did", "size"), stage16=("before", "mean"), with_report=("after", "mean"), played=("did", "mean")).round(3).to_string())
     print({y: {k: round(float(v[1]), 2) for k, v in learn([T[k] for k in SEASONS if k < y], fits[y]).items()} for y in (settings.REPORTED[0], settings.TRACKED)}, "minutes over usual, by group")
-    this_season(T, fits)
+    if again:
+        seen(*(t[(t.season == settings.TRACKED) & t.clean.ne(True)] for t in (P, M, G)))
+        if over:
+            retest(*(t[(t.season != settings.TRACKED) | t.clean.eq(True)] for t in (P, M, G)))
+        else:
+            print(f"\nThe retest waits until the regular season is over and its last games are complete. Games from {settings.RETEST_FROM} on aren't scored before that.")

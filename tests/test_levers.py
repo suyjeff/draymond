@@ -52,10 +52,11 @@ def table(regulars, outliers, games, sure=.02):
 
 def test_the_rule_needs_this_season_and_every_season():
     good = table(.03, .01, .01)
-    assert levers.passes(table(.001, 0, 0), good)
-    assert not levers.passes(table(0, .1, .1), good)
-    assert not levers.passes(table(.1, -.01, .1), good) and not levers.passes(table(.1, .1, -.01), good)
-    assert not levers.passes(good, table(.02, .1, .1))
+    assert levers.verdict(table(.001, 0, 0), table(.041, -.1, -.1)) == "yes"
+    assert levers.verdict(table(.001, 0, 0), good) == levers.verdict(good, table(.04, 0, 0)) == "another year"     # between one and two margins of error
+    for this in (table(0, .1, .1), table(.1, -.01, .1), table(.1, .1, -.01)):
+        assert levers.verdict(this, table(.1, .1, .1)) == "no"
+    assert levers.verdict(good, table(.02, .1, .1)) == "no"
 
 
 def test_newcomers_get_the_newcomer_forecast():

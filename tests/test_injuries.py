@@ -150,3 +150,28 @@ def test_a_reason_that_is_wrapped_is_read_whole():
     assert injuries.around(lines, 1, "Wiseman, James") == ["Injury/Illness - Left Achilles Tendon;", "Tear"]
     assert injuries.around(lines, 5, "Achiuwa, Precious") == ["Injury/Illness - Left Hamstring;", "Strained"]
     assert injuries.around(lines, 8, "Hart, Josh") == ["", ""]
+
+
+def errors(minutes, margins, chance):
+    """Every season of the retest, with `listed` this much closer than stage 16 on minutes, margins and the chance given to the winner."""
+    r, P, M, G = np.random.default_rng(0), [], [], []
+    for y in [*settings.REPORTED, *settings.EXAM, settings.TRACKED]:
+        home, away = np.divmod(np.arange(900), 30)
+        real, up = r.normal(0, 10, 900), np.where(r.random(900) < .5, 1, -1)
+        some = pd.DataFrame({"season": y, "home": home, "away": away})[home != away]
+        M.append(some.assign(stage16=real[some.index], listed=real[some.index] * (1 - (margins[1] if y == settings.TRACKED else margins[0]))))
+        won = (up[some.index] > 0).astype(float)
+        G.append(some.assign(won=won, **{"stage16 chance": .5 + .1 * up[some.index], "listed chance": .5 + (.1 + chance) * up[some.index]}))
+        P.append(pd.DataFrame({"season": y, "team": np.arange(3000) % 30, "stage16": (x := r.normal(0, 8, 3000)), "listed": x * (1 - minutes)}))
+    return tuple(pd.concat(t, ignore_index=True) for t in (P, M, G))
+
+
+@pytest.mark.parametrize("minutes, margins, chance, passes", [
+    (.1, (.1, .1), .05, True),
+    (0, (.1, .1), .05, False),                                              # minutes have to gain, and more than BAR margins of error
+    (.1, (.1, -.01), .05, False),                                           # margins may not get worse this season
+    (.1, (0, 0), .05, False),                                               # and have to gain over all eight
+    (.1, (.1, .1), -.01, False)])
+def test_the_retest_follows_its_rule(minutes, margins, chance, passes, capsys):
+    assert injuries.retest(*errors(minutes, margins, chance)) == passes
+    assert ("it can be switched on" in capsys.readouterr().out) == passes

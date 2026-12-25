@@ -82,6 +82,7 @@ def test_settings_are_chosen_from_earlier_seasons():
     runs = {a: {FIRST: {"error": 1}, FIRST + 1: {"error": 9}}, b: {FIRST: {"error": 2}, FIRST + 1: {"error": 0}}}
     assert choose(runs, [a, b], FIRST + 1) == a                         # b's great season is the one being forecast
     assert choose(runs, [a, b], FIRST + 2) == b
+    assert choose({a: {FIRST: {"error": 1}}, b: {FIRST: {"error": 1 - 1e-12}}}, [a, b], FIRST + 1) == a      # a tie, but for rounding noise
 
 
 def test_rule_for_keeping():

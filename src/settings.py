@@ -518,6 +518,7 @@ PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
 #     moves margins by about 0.08 either way from luck alone. An idea worth nothing would still pass part 1's margins about half the time, and
 #     one worth 0.06 would fail them about one time in four. So a pass is modest evidence.
 #   - A pass means it can be switched on for 2027-28, if Jeff says so then. A fail means it is dropped. There is no third test.
+#   - Coded on 2026-12-25, before any clean game was played. Chances for 2026-27 are learned from all seasons before it, as for the past ones.
 RETEST_FROM = "2026-12-24"
 
 # Stage 22, players who are out for the season (ruled_out.py). Written down before any forecast was made with it. It only touches the
