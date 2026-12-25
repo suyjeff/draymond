@@ -1,4 +1,8 @@
 """Seasons that several test files need, read once."""
+import run
+
+run.one_thread()                                                            # before numpy is imported
+
 import numpy as np
 import pytest
 

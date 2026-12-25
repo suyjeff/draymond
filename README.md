@@ -56,7 +56,7 @@ To work on the model itself, get everything, rebuild the past seasons and run th
 ```bash
 .venv/bin/python src/fetch.py {2012..2025} --tracking     # about 0.3 GB
 for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
-.venv/bin/python -m pytest -q
+bash tests/all.sh                                         # every test, about two minutes
 ```
 
 ## Where things are
