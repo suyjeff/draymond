@@ -1,7 +1,7 @@
 """Alarms for when the game or our data drifts away from what the model learned. Usage: python src/alarms.py   (after src/playing.py)
 
 Sets each alarm's limit on past seasons, plants faults to see whether they are found, and saves the limits. grade.py checks the season
-being played against them every day. The rules are in settings.py, stage 19. The method is E. S. Page's CUSUM chart
+being played against them every day. The rules are in docs/stages.md, stage 19. The method is E. S. Page's CUSUM chart
 (https://en.wikipedia.org/wiki/CUSUM). The four sums, their slack and their tests are ours.
 """
 import numpy as np

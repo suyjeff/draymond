@@ -1,7 +1,7 @@
 """Who plays, and how much? Usage: python src/playing.py   (tests it on past seasons, after src/newcomers.py)
 
 For every team game: each player's chance to play and his minutes if he does, from the box scores before that day. The
-rules, and what it is compared with, are in settings.py under stage 16.
+rules, and what it is compared with, are in docs/stages.md, stage 16.
 """
 from concurrent.futures import ProcessPoolExecutor
 

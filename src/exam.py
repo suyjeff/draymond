@@ -1,6 +1,6 @@
 """The final exam: the frozen model on seasons it has never forecast. Usage: python src/exam.py [--rehearse]
 
-The rules are in settings.py. --rehearse runs the same steps on the last three seasons used while building, with the
+The rules are in docs/stages.md, stage 5. --rehearse runs the same steps on the last three seasons used while building, with the
 model as it stood before them, to check the code without touching the exam seasons. The real thing runs once.
 
 Ranges: a player's forecast says what his team's margin should be with him on the floor, given the other nine. How far

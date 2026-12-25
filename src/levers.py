@@ -6,7 +6,7 @@
     python src/levers.py              fetch the latest games and score every version on them
     python src/levers.py Green Curry  the same, then those players under every version
 
-The levers and the rule for turning one on are in settings.py. To use one, add its name to SWITCHED_ON there.
+The rule for turning one on is in docs/stages.md, under Levers. To use one, add its name to SWITCHED_ON in settings.py.
 """
 import sys
 from dataclasses import replace
@@ -138,7 +138,7 @@ def lineup(s, games, who, known):
 
 
 def verdict(this, every):
-    """The rule in settings.py: "yes" switches a lever on, "another year" follows it further. It only counts once the regular season is over."""
+    """The rule in docs/stages.md, under Levers: "yes" switches a lever on, "another year" follows it further. It only counts once the regular season is over."""
     this, every = this.set_index("group"), every.set_index("group")
     gain, sure = every.gain["all regulars"], every["give or take"]["all regulars"]
     if not (this.gain["all regulars"] > 0 and this.gain["outliers"] >= 0 and this.gain["game margin"] >= 0 and gain > sure):

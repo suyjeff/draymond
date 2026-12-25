@@ -2,7 +2,7 @@
 
 DARKO starts a newcomer from his age, draft slot and height (https://www.darko.app/about). We use the same three facts,
 but what each is worth, on offense and on defense, is learned from the newcomers of earlier seasons.
-The rule for keeping it is in settings.py.
+The rule for keeping it is in docs/stages.md, stage 7.
 """
 from dataclasses import asdict
 

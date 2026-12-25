@@ -10,7 +10,7 @@ An NBA player impact model. It forecasts how many points per 100 possessions a p
 2. **Stats.** Box scores, on-court defense and matchup data give each player a starting rating.
 3. **Results.** What happens with him on the floor moves that rating, as far as the evidence allows.
 4. **Next season.** The rating carries over, adjusted for age. Newcomers start from draft slot, age and height.
-5. **In season.** New games update every rating weekly.
+5. **In season.** Every rating is updated with each day's games.
 6. **Simulations.** Ratings and expected playing time play out the rest of the season 10,000 times.
 
 The exact recipe is in [reference/spec.md](reference/spec.md).
@@ -64,7 +64,7 @@ bash tests/all.sh                                         # every test, about a 
 | | |
 |---|---|
 | `src/model.py`, `ratings.py`, `newcomers.py`, `ranges.py` | The model |
-| `src/settings.py` | Every setting, and the rule each idea had to pass |
+| `src/settings.py` | The settings |
 | `src/fetch.py`, `rebuild.py`, `live.py` | Raw data to possessions |
 | `src/today.py`, `update.py`, `live_season.py` | Ratings during the season |
 | `src/playing.py`, `simulate.py`, `season_check.py` | Playing time, season simulations and their tests |
@@ -72,6 +72,7 @@ bash tests/all.sh                                         # every test, about a 
 | `src/sitedata.py`, `careers.py` | Everything else for a website, and past seasons |
 | `src/grade.py`, `alarms.py` | Grades for the live forecasts, and alarms |
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
+| `docs/stages.md` | The lab notebook: every idea, the rule it had to pass and the outcome |
 | `reference/levers/` | Forecasts saved for 2026-27 |
 
 The rest of `src/` follows ideas that are switched off. Scripts of the ones we dropped are in commit `def6f00`.
@@ -79,7 +80,7 @@ The rest of `src/` follows ideas that are switched off. Scripts of the ones we d
 ## Known gaps
 
 - Players with no birthdate on file count as 27. That's under 1% of minutes.
-- Some games from 2017-18 to 2021-22 have no matchup data, mostly in 2019-20.
+- Some games since 2017-18 have no matchup data, mostly in 2019-20.
 - About 20 games since 2012-13 are off on score or minutes.
 
 ## Credits
