@@ -177,7 +177,7 @@ def comes_from(t):
 
 def bio():
     """Who everyone is, from this season's roster and bio files, and birthdates from any roster we have."""
-    r, b = pd.read_csv(today.LIVE / "roster.csv", dtype={"num": str}).set_index("player_id"), pd.read_parquet(today.LIVE / "bio.parquet").drop_duplicates("player_id").set_index("player_id")
+    r, b = pd.read_csv(today.LIVE / "roster.csv", dtype={"num": str}).drop_duplicates("player_id").set_index("player_id"), pd.read_parquet(today.LIVE / "bio.parquet").drop_duplicates("player_id").set_index("player_id")
     old = [pd.read_csv(p, usecols=["player_id", "birth_date"]) for y in range(settings.TUNE[0], T) if (p := RAW / str(y) / "roster.csv").exists()]
     born = pd.concat([r.birth_date.reset_index(), *old]).dropna().drop_duplicates("player_id").set_index("player_id").birth_date
     pick = lambda c: pd.to_numeric(b[c], errors="coerce")

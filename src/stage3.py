@@ -32,8 +32,8 @@ def variants(base, grid):
 
 
 def choose(runs, tried, T):
-    """The option with the smallest total miss over the seasons before T."""
-    return min(tried, key=lambda o: sum(runs[o][t]["error"] for t in range(FIRST, T)))
+    """The option with the smallest total miss over the seasons before T. The first of them on a tie, which rounding noise mustn't decide."""
+    return min(tried, key=lambda o: round(sum(runs[o][t]["error"] for t in range(FIRST, T)), 6))
 
 
 def summary(H, runs, pick, targets=settings.FORECAST):

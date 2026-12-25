@@ -138,11 +138,13 @@ def lineup(s, games, who, known):
     return P
 
 
-def passes(this, every):
-    """The rule in settings.py. It only counts once the regular season is over."""
+def verdict(this, every):
+    """The rule in settings.py: "yes" switches a lever on, "another year" follows it further. It only counts once the regular season is over."""
     this, every = this.set_index("group"), every.set_index("group")
-    return bool(this.gain["all regulars"] > 0 and this.gain["outliers"] >= 0 and this.gain["game margin"] >= 0
-                and every.gain["all regulars"] > every["give or take"]["all regulars"])
+    gain, sure = every.gain["all regulars"], every["give or take"]["all regulars"]
+    if not (this.gain["all regulars"] > 0 and this.gain["outliers"] >= 0 and this.gain["game margin"] >= 0 and gain > sure):
+        return "no"
+    return "yes" if gain > settings.BAR * sure else "another year"
 
 
 def score(s, games, base, saved):
@@ -189,7 +191,7 @@ def show(tables, moved, names, n, over):
     say = lambda t, g: "{:+.3f} ± {:.3f}".format(*t.set_index("group").loc[g, ["gain", "give or take"]])
     print(f"\nHow much closer each lever gets than the model does, after {n} of {live_season.GAMES} games. Above 0 is better.")
     print(grid(pd.DataFrame([{"lever": k, "regulars": say(a, "all regulars"), "outliers": say(a, "outliers"), "games": say(a, "game margin"), "regulars since 2015-16": say(b, "all regulars"),
-                              "passes" if over else "would pass today": "yes" if passes(a, b) else "no"} for k, (a, b) in tables.items()])))
+                              "passes" if over else "would pass today": verdict(a, b)} for k, (a, b) in tables.items()])))
     print("The season is over, so this reading counts." if over else "Only the reading at the end of the regular season counts.")
     rows = []
     for k in tables:
