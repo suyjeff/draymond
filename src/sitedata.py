@@ -27,7 +27,6 @@ import playing
 import settings
 import simulate
 import today
-import update
 from fetch import RAW, SHOTS, clock, get
 from publish import label, played as played_to, saved
 from ratings import ROOT
@@ -115,13 +114,6 @@ def lineups(s):
 
 # ---- ratings ----
 
-def pulls(y):
-    """The settings the weekly corrections of a past season use, as in odds.every_week()."""
-    o = pd.read_parquet(ROOT / "data" / "forecast" / "stage10_options.parquet").set_index("season")
-    o = o.loc[min(max(y, settings.FORECAST[0]), o.index.max())]            # a season after the exam keeps the exam's
-    return update.How(float(o.pull_off), float(o.pull_def))
-
-
 def trend(s):
     """Everyone's rating at the start of every week and now, against an average player: {end: players x weeks}. The first is
     the forecast from before the season. Also the parts of that forecast, the day of every game, and what it was all made from."""
@@ -133,8 +125,8 @@ def trend(s):
     start = {c: v[c].reindex(s.players).fillna(v[c][0]).to_numpy() for c in ("off", "def")}
     weeks = {c: [level(x)] for c, x in start.items()}
     for _, b in run.states(today.how()):
-        weeks["off"].append(level(start["off"] + b[:run.m, 0]))
-        weeks["def"].append(level(start["def"] + b[run.m:2 * run.m, 0]))
+        weeks["off"].append(level(start["off"] + b[:run.m]))
+        weeks["def"].append(level(start["def"] + b[run.m:]))
     split = pd.read_csv(SPLIT).set_index("player").reindex(s.players).fillna(0)     # a newcomer has no stats and no results behind him
     return {c: np.column_stack(x) for c, x in weeks.items()}, level(split[PARTS]), day, (run, np.r_[start["off"], start["def"]])
 
@@ -143,19 +135,17 @@ def last_change(run, start, how, last):
     """What each player's last game did to his rating: the rating now minus the one we would have if that game, with everyone in it,
     had never been played. Nothing is approximated: the ratings are worked out again without it. `last` is a game per player, blank
     where the ratings leave his last game out."""
-    if how.recent != 1 or how.team or how.settle or how.luck:
-        raise SystemExit("These settings need more than results, which last_change() doesn't take out.")
-    m, p = run.m, 2 * run.m
+    m = run.m
     A, c, x, y, n = (sum(part) for part in zip(*run.sums))
-    A, c, x, y = A.toarray()[:p, :p], c[:p, 0], x[:p], y[0]
+    A = A.toarray()
     pull = np.r_[np.full(m, how.pull_off), np.full(m, how.pull_def)]
 
     def rating(rows):
         """Everyone's, without the possessions in `rows`."""
-        X, Y = run.X[rows][:, :p], run.miss[rows]
+        X, Y = run.X[rows], run.miss[rows]
         sx, k = x - np.asarray(X.sum(0)).ravel(), n - len(rows)
         G = A - (X.T @ X).toarray() - np.outer(sx, sx) / k
-        G[np.diag_indices(p)] += pull
+        G[np.diag_indices_from(G)] += pull
         b = start + cho_solve(cho_factor(G, lower=True, overwrite_a=True), c - X.T @ Y - sx * (y - Y.sum()) / k)
         total = b[:m] + b[m:]
         return total - np.average(total, weights=run.s.poss - np.bincount(np.r_[run.s.o[rows].ravel(), run.s.d[rows].ravel()], minlength=m))

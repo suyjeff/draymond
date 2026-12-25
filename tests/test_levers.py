@@ -18,7 +18,7 @@ from stage3 import NEXT
 
 real = pytest.mark.skipif(not (ROOT / "data" / "raw" / "2018" / "tracking" / "hustle.parquet").exists(), reason="needs the seasons and tracking files")
 BASE = Options(.2, .8, True, 1, .5, 32000, True)
-CHANGES = {"none": {}, **settings.LEVERS, "every rate": dict(fades="all"), "two at once": dict(split=True, tracking=1e7)}
+CHANGES = {"none": {}, **settings.LEVERS, "two at once": dict(split=True, tracking=1e7)}
 
 
 @real

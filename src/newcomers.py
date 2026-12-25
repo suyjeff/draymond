@@ -4,7 +4,7 @@ DARKO starts a newcomer from his age, draft slot and height (https://www.darko.a
 but what each is worth, on offense and on defense, is learned from the newcomers of earlier seasons.
 The rule for keeping it is in settings.py.
 """
-from dataclasses import asdict, replace
+from dataclasses import asdict
 
 import numpy as np
 import pandas as pd
@@ -60,14 +60,6 @@ def debuts(T, folder, earlier):
     return pd.DataFrame(facts(bio, ((pd.Timestamp(f"{T + 1}-02-01") - born).dt.days / 365.25).to_numpy()), index=now.index, columns=FACTS)
 
 
-def darko(T, players):
-    """DARKO's offense and defense on opening night of season T, blank where we have no file or it has no rating."""
-    if not (RAW / "darko" / f"{T}.csv").exists():
-        return np.full((len(players), 2), np.nan)
-    from darko import ratings
-    return ratings(T)[["off", "def"]].reindex(players).to_numpy()
-
-
 def compare(H, old, new, seasons):
     """Like stage3.compare, for the groups this idea is about. old and new are (games, players)."""
     from forecast import spread, with_teams
@@ -96,7 +88,7 @@ STEPS = [("start", dict(start=[3e3, 3e4, 3e5]), "newcomers"), ("unsure", dict(un
 
 
 def climb():
-    """Both steps, then DARKO's numbers in place of ours. Returns the log and the settings kept for each season."""
+    """Both steps. Returns the log and the settings kept for each season."""
     from concurrent.futures import ThreadPoolExecutor
     from model import History
     from stage3 import FIRST, NEXT, choose, stage3_model, summary, variants
@@ -122,7 +114,6 @@ def climb():
         return all(out)
 
     run((o, T) for T, o in pick.items())
-    first = pick
     for name, grid, group in STEPS:
         tried = {T: variants(o, grid) for T, o in pick.items()}
         run((o, T) for T, v in tried.items() for o in v)
@@ -131,9 +122,6 @@ def climb():
         keep = both(name, pick, new, group)
         print(f"{name}: {'keep' if keep else 'drop'}")
         pick = new if keep else pick
-    theirs = {T: replace(first[T], start=1.0, start_from="DARKO") for T in first}
-    run((o, T) for T, o in theirs.items())
-    both("DARKO's starting numbers", first, theirs, "newcomers")
     return pd.concat(log), pick
 
 

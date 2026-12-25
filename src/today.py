@@ -1,12 +1,12 @@
 """Every player's rating as of today. Usage: python src/today.py              (fetches the latest games)
                                              python src/today.py Curry Green  (the same, then those players)
-                                             python src/today.py --freeze     (once, after update.py: save its settings)
+                                             python src/today.py --freeze     (once a season: save the settings of update.py)
 
 Starts from the forecast saved before the season and corrects it with every game played so far (update.py). It also shows
 how the weekly corrections have done this season against leaving the forecast alone.
 """
 import sys
-from dataclasses import fields
+from dataclasses import asdict
 
 import numpy as np
 import pandas as pd
@@ -30,37 +30,34 @@ LIVE = RAW / str(T) / "live"
 def freeze():
     if SAVED.exists():
         raise SystemExit(f"{SAVED.relative_to(ROOT)} is saved already, and it is never remade.")
-    t = pd.read_parquet(update.OUT / "stage10_options.parquet").set_index("season")
-    t.loc[[NEXT]].to_csv(SAVED, index=False)
-    print(t.loc[[NEXT]].to_string(index=False))
+    t = pd.DataFrame([asdict(update.chosen(NEXT))])
+    t.to_csv(SAVED, index=False)
+    print(t.to_string(index=False))
 
 
 def how():
     if not SAVED.exists():
-        raise SystemExit("Run src/update.py, then src/today.py --freeze.")
+        raise SystemExit("Run src/today.py --freeze first.")
     r = pd.read_csv(SAVED).iloc[0]
-    h = update.How(**{f.name: type(f.default)(r[f.name]) for f in fields(update.How) if f.name in r})      # a setting added since stays off
-    if h.settle or h.luck:
-        raise SystemExit("These settings need box scores or shooting luck, which live() doesn't read.")
-    return h
+    return update.How(float(r.pull_off), float(r.pull_def))
 
 
 def live(s, v):
     """This season so far, as a Run."""
     day = update.dates(np.unique(s.game), T, LIVE)
     week = pd.Series(update.weeks(day.index.to_numpy(), T, LIVE), day.index)
-    miss, none = levers.misses(s, v), [0] * (int(week.max()) + 1)        # no box scores and no shooting luck: how() makes sure
-    return update.Run(s, week.reindex(s.game).to_numpy(), s.off, s.dfn, miss - miss.mean(), np.zeros(len(miss)), none, none, None, None), day
+    miss = levers.misses(s, v)
+    return update.Run(s, week.reindex(s.game).to_numpy(), miss - miss.mean()), day
 
 
 def table(run, h, v, who, names):
     """One row per player: the forecast from before the season, and the rating now. Both compared with an average player
     this season, counting everyone by his possessions."""
-    b, s = list(run.states(h))[-1][1][:, 0], run.s
+    b, s = list(run.states(h))[-1][1], run.s
     v = v.set_index("player")
     t = pd.DataFrame({"player": s.players, "poss": s.poss})
     t["name"], t["team"] = t.player.map(names), t.player.map(who.sort_values("seconds").groupby("player").team.last())
-    for c, change in (("off", b[:run.m]), ("def", b[run.m:2 * run.m])):
+    for c, change in (("off", b[:run.m]), ("def", b[run.m:])):
         before = v[c].reindex(s.players).fillna(v[c][0]).to_numpy()
         for name, x in ((f"{c}_before", before), (c, before + change)):
             t[name] = x - np.average(x, weights=s.poss)
@@ -71,7 +68,7 @@ def table(run, h, v, who, names):
 
 def record(run, h, games, day):
     """The typical miss on a game's margin this season, with and without the weekly corrections."""
-    left = run.miss - run.ahead_of(h)[0][:, 0]
+    left = run.miss - run.ahead(h)
     G = [summarize(run.s, T, m)[0].rename(columns={"miss": n}) for m, n in ((run.miss, "before"), (left, "now"))]
     G = G[0].merge(G[1], on=["season", "game"]).merge(games, on="game", validate="1:1")
     G = G[pd.Series(run.week).groupby(run.s.game).first().reindex(G.game).to_numpy() > 0]     # nothing to correct with in the first week

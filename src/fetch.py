@@ -2,9 +2,8 @@
 
 Add --tracking for the league's season totals from player tracking (since 2013-14) and hustle stats (since 2016-17: our
 source's 2015-16 hustle file is a copy of the next season's).
-Add --shots for shot locations. `python src/fetch.py --live` gets only what today.py and simulate.py need from past seasons
-(about 8 MB, 15 seconds). `python src/fetch.py --tracked` gets the season that has tracked gravity: its shots,
-box scores and possessions, as they stand today."""
+`python src/fetch.py --live` gets only what today.py and simulate.py need from past seasons
+(about 8 MB, 15 seconds)."""
 import sys, tarfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -88,17 +87,12 @@ if __name__ == "__main__":
             jobs = [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for y in past for u, f in ((ROSTER, "roster.csv"), (BIO, "bio.parquet"))]
             for j in [*jobs, ex.submit(get, BOX.format(y1=settings.TRACKED), RAW / str(settings.TRACKED - 1) / "box.csv")]:
                 print(j.result())
-        if "--tracked" in sys.argv:
-            y = settings.GRAVITY
-            for j in [ex.submit(get, u.format(y1=y + 1), RAW / str(y) / f) for u, f in ((SHOTS, "shots.parquet"), (POSS, "possessions.parquet"), (BOX, "box.csv"))]:
-                print(j.result())
         one = again if "--again" in sys.argv else get
         jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
         jobs += [ex.submit(one, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
         jobs += [ex.submit(one, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
         jobs += [ex.submit(one, BIO.format(y1=y + 1), RAW / str(y) / "bio.parquet") for y in years]
         jobs += [ex.submit(one, SCHEDULE.format(y1=y + 1), RAW / str(y) / "schedule.parquet") for y in years]
-        jobs += [ex.submit(one, SHOTS.format(y1=y + 1), RAW / str(y) / "shots.parquet") for y in years if "--shots" in sys.argv]
         if "--tracking" in sys.argv:
             jobs += [ex.submit(one, TRACKING.format(name=n, y1=y + 1), RAW / str(y) / "tracking" / f"{n}.parquet") for y in years if y >= 2013 for n in TABLES]
             jobs += [ex.submit(one, HUSTLE.format(y1=y + 1), RAW / str(y) / "tracking" / "hustle.parquet") for y in years if y >= 2016]

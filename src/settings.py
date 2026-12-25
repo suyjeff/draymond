@@ -22,13 +22,8 @@ SHOT_PAD = {"3": 300, "F": 25}   # attempts at the league rate added to a shoote
 # miss falls by more than its margin of error, and neither regulars nor game margins get worse. Settings for a season
 # still come from earlier seasons only. The finished model has to beat the stage 2 blend on outliers and be no worse overall.
 
-# "attention" is a second try at gravity, designed after the first one failed. Its design was picked only by how well it
-# matches tracked gravity on players left out of the fit, never by forecast error, and it was fixed before its first run
-# here. That run used shot labels that changed meaning over the years, so it was fixed and run once more. The rule is
-# the same, but these seasons had been looked at before, so a pass would count for less.
 TRACKED = 2026                  # the season being played. It moves every fall
 LAST = TRACKED - 1              # the last finished season. Everything learned for the season being played goes up to here
-GRAVITY = 2026                  # the season with tracked gravity to learn from. Not an exam season. It stays
 
 # Stage 5, the final exam, written down before any exam season was forecast. The model is frozen: all three exam seasons
 # use the settings stage 3 chose for 2023-24, from earlier seasons only. Weights, aging and carry-over are still learned
@@ -63,10 +58,10 @@ ROLE_WIDTH = 15                 # possessions run per 100, above or below the le
 # it is older. The rates come from fades.py, in commit `def6f00` (what best forecast the same stat a season later, over FORECAST), rounded into
 # five groups so we don't fit noise, with DARKO's published half-lives as a check on the order.
 # It failed. Taken apart afterwards, the split of shooting did the damage. The other seven rates on their own changed
-# little (regulars 0.005 ± 0.013). They ("other") are a lever below, not part of the model.
-FADES = {"twos tried": .2, "threes tried": .2, "free throws tried": .2, "ast": .35, "tov": .35, "pf": .35, "orb": .5, "drb": .5, "blk": .5, "stl": .65,
-         "two-point %": .5, "free-throw %": .5, "three-point %": .85}
-ACCURACY_PAD = {"two-point %": 100, "three-point %": 250, "free-throw %": 50}   # tries at the league's rate added to a shooter's record. Our choice, not tuned
+# little (regulars 0.005 ± 0.013). They ("other") are a lever below, not part of the model. The dropped shooting rates were .2 for
+# twos, threes and free throws tried, .5 for two-point and free-throw accuracy and .85 for three-point accuracy, with 100, 50 and
+# 250 tries at the league's rate added to a shooter's record.
+FADES = {"ast": .35, "tov": .35, "pf": .35, "orb": .5, "drb": .5, "blk": .5, "stl": .65}
 
 # Levers: ideas that are built but switched off, followed through 2026-27 (levers.py). Written down before any 2026-27
 # game was scored.
@@ -79,7 +74,6 @@ ACCURACY_PAD = {"two-point %": 100, "three-point %": 250, "free-throw %": 50}   
 #   - A lever is judged on its own against the model as it stands. If two pass, test them together before using both.
 #   - Added on 2026-12-24, Jeff's call: a lever that passes is switched on only if its gain in 2 is larger than BAR margins of error. With one
 #     to two it is followed for another year. The levers had been scored on 434 games by then.
-# The gravity guess isn't one of them: it learned from this season's tracked gravity, so this season can't test it.
 # "own carry-over" lets what the stats miss carry into next season at its own rate, a lead noticed after stage 4.
 LEVERS = {"position and role": dict(shape=3e6), "tracking data": dict(tracking=1e7), "own fading rates": dict(fades="other"), "own carry-over": dict(split=True)}
 # The levers are followed against the model as it was before the season's first score. "starting points" (stage 7) is in
@@ -123,8 +117,8 @@ NEWCOMER = 2000                 # about 500 minutes. Our choice, not tuned
 # season, the share of regulars inside should be within IN_RANGE. One season has only 30 teams, so expect about 5 points
 # of luck either way.
 # None of the three passed, so none is used: all seasons before count alike, and the sizes are guessed from the misses alone.
+# For `recent`, a season's misses counted 0, 10, 20, 30 or 50% less for each season older. The three steps are in commit `def6f00`.
 RANGE = .80
-RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each season older. 0 counts all alike
 
 # Stage 9, retuning (retune.py, in commit `def6f00`), written down before any combination was run. BLEND and BOX_PAD were picked on 2012-13 to
 # 2014-15 for one-season ratings, before older seasons, aging and the defensive evidence were added, and never again. The
@@ -174,11 +168,10 @@ RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each
 # Outcome: `results` passed (regulars 0.27 ± 0.07, exam 0.39 ± 0.15) with a pull of 8,000 on both ends, and is used by
 # today.py. Over FORECAST none of the other four gained more than its margin of error on regulars, so they are switched off.
 # On the exam seasons `team` gained a little (regulars 0.024 ± 0.021, games 0.017 ± 0.012), which is not enough on its own.
+# Tried: pull_off and pull_def 4,000 to 32,000, settle 500 to 4,000, each doubling; team 1,000, 3,000 and 10,000; recent .9, .95 and .98.
+# The test and the four dropped steps are in commit `def6f00`. The settings chosen for each season are in reference/pulls.csv.
 BAR = 2
 FRESH = "2026-12-23"            # games from this day on had not been played when the rule was written
-CHECKS = (.25, .5, .75)
-UPDATE = {"results": dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(4000, 8000, 16000, 32000)), "box": dict(settle=(500, 1000, 2000, 4000)),
-          "team": dict(team=(1000, 3000, 10000)), "luck": dict(luck=(True,)), "recent": dict(recent=(.9, .95, .98))}
 
 # Stage 11, next to the closing odds (odds.py), written down before the odds file had been opened. A yardstick, not a step:
 # nothing in the model is chosen or changed because of it.

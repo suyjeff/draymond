@@ -1,4 +1,4 @@
-"""Our forecasts next to the closing odds. Usage: python src/odds.py   (after src/update.py)
+"""Our forecasts next to the closing odds. Usage: python src/odds.py   (after src/newcomers.py)
 
 The odds are Bet Better's (https://betbetter.world/studies), published by Edward Glush under CC BY 4.0:
 https://data.mendeley.com/datasets/5mygfmbjsj/1. The site only gives files to a browser, so save
@@ -67,7 +67,7 @@ class Weekly:
     def __init__(self, H, run, r, T, how):
         s, m = run.s, run.m
         base = np.column_stack(shares(H, T, r["options"], r["coef"]))
-        rating = {0: base.sum(1), **{w: base.sum(1) + b[:m, 0] + b[m:2 * m, 0] for w, b in run.states(how)}}
+        rating = {0: base.sum(1), **{w: base.sum(1) + b[:m] + b[m:] for w, b in run.states(how)}}
         self.players, self.week = s.players, pd.Series(run.week).groupby(s.game).first()
         self.table = np.column_stack([rating[k] for k in range(run.last + 2)])          # the last column is after every game
         self.home, self.new = r["coef"][0], r["coef"][3] + r["coef"][6]                 # the home edge, and what someone never seen is worth
@@ -152,11 +152,8 @@ def every_week():
     H, runs = run_all()
     opt = runs[settings.FORECAST[0]]["options"]
     runs = {FIRST: {**H.backtest(opt, [FIRST])[FIRST], "options": opt}, **runs}
-    o = pd.read_parquet(OUT / "stage10_options.parquet").set_index("season")
-    at = {T: min(max(T, settings.FORECAST[0]), o.index.max()) for T in runs}      # a season after the exam keeps the exam's
-    how = {T: update.How(float(o.pull_off[t]), float(o.pull_def[t])) for T, t in at.items()}
     with ThreadPoolExecutor(4) as ex:
-        return dict(zip(sorted(runs), ex.map(lambda T: Weekly(H, update.past(H, runs, T), runs[T], T, how[T]), sorted(runs))))
+        return dict(zip(sorted(runs), ex.map(lambda T: Weekly(H, update.past(H, runs, T), runs[T], T, update.chosen(T)), sorted(runs))))
 
 
 def pregame():

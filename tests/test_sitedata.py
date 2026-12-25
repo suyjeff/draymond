@@ -128,8 +128,8 @@ def test_last_change_is_the_season_played_without_that_game(s):
     def rating(keep):
         t = SimpleNamespace(**{k: v if k == "players" else v[keep] for k, v in vars(s).items()}, home=home[keep])
         t.poss = np.bincount(np.r_[t.o.ravel(), t.d.ravel()], minlength=m)
-        run = update.Run(t, np.zeros(keep.sum(), int), t.off, t.dfn, miss[keep], np.zeros(keep.sum()), [0], [0], None, None)
-        b = start + list(run.states(how))[-1][1][:2 * m, 0]
+        run = update.Run(t, np.zeros(keep.sum(), int), miss[keep])
+        b = start + list(run.states(how))[-1][1]
         return run, b[:m] + b[m:] - np.average(b[:m] + b[m:], weights=t.poss)
 
     run, now = rating(np.ones(len(miss), bool))

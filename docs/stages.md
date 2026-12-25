@@ -13,7 +13,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python src/fetch.py 2015      # download 2015-16
 .venv/bin/python src/rebuild.py 2015    # possessions with ten players
 .venv/bin/python src/check.py 2015      # compare with the official box score
-bash tests/all.sh                       # every test, four files at a time, about a minute and a half on four processors
+bash tests/all.sh                       # every test, four files at a time, about a minute on four processors
 ```
 
 Seasons are named by the year they start. `data/` is not in git; rerun the commands to rebuild it.
@@ -111,7 +111,7 @@ Four ideas were tested on top and dropped. The rule, set beforehand and stricter
 | Gravity from teammates: do they get and make better shots with him on the floor? | Outliers | -0.007 ± 0.016 |
 | Gravity guessed from tracking: how hard would he pull defenders, judging by how he plays? | Outliers | -0.007 ± 0.017 |
 
-- All four are still in `src/model.py`, switched off. On made-up data the outlier rule and the first gravity idea find the right answer, and the movers measure matches real moves.
+- All four are in commit `def6f00`, in `src/model.py`. On made-up data the outlier rule and the first gravity idea find the right answer, and the movers measure matches real moves.
 - The gravity idea follows [AUGUR by Vates Sports](https://vates-sports.com/insights/gravity/). Its better-shots half repeats well between halves of a season (0.8 correlation). As a rough outside check, a [published top eight for 2015-16](https://hardscreenherald.substack.com/p/an-incomplete-theory-of-gravity) averages the 89th percentile on it.
 - The second gravity idea is covered below.
 - One lead, not used: letting the part the box score misses carry over at its own rate gained 0.021 ± 0.016 on outliers and 0.024 ± 0.013 on regulars when forced on in every season. It was noticed after the results were in, so adding it now would be peeking.
@@ -119,12 +119,7 @@ Four ideas were tested on top and dropped. The rule, set beforehand and stricter
 
 ### Gravity, second try
 
-```bash
-.venv/bin/python src/fetch.py --tracked && .venv/bin/python src/fetch.py {2012..2022} --shots
-.venv/bin/python src/gravity.py         # how much of tracked gravity can we guess?
-```
-
-Play-by-play never says where the defenders stand. The NBA's own [tracked gravity](https://www.nba.com/inside-the-game/player/gravity) does, but only since 2025-26. So `src/gravity.py` learns from the 272 players listed for 2026-27 (saved in `reference/tracked_gravity.csv`, read on 2026-12-22) which kinds of players pull defenders, and guesses it for earlier seasons. 2026-27 is not an exam season.
+Play-by-play never says where the defenders stand. The NBA's own [tracked gravity](https://www.nba.com/inside-the-game/player/gravity) does, but only since 2025-26. So `src/gravity.py` (commit `def6f00`) learned from the 272 players listed for 2026-27 (saved in `reference/tracked_gravity.csv`, read on 2026-12-22) which kinds of players pull defenders, and guessed it for earlier seasons. 2026-27 is not an exam season.
 
 - **The guess is decent, but the box score already knows most of it.** For players left out of the fit it explains 78% of the differences in tracked gravity. The box score alone explains 76%.
 - **What teammates do says less.** The better-shots half of the first idea has a 0.61 correlation with tracked gravity, and the better-shooting half 0.14. Added to the other clues, neither they nor the league's matchup files improved the guess, so they were left out. Matchup time is shared out to about one defender per player, which hides double teams.
@@ -237,7 +232,7 @@ How much a stat still counts for each season it is older (0.30 means 30%), over 
 ## Stage 7: starting points for newcomers
 
 ```bash
-.venv/bin/python src/newcomers.py       # both steps, then DARKO's starting numbers for comparison (under a minute)
+.venv/bin/python src/newcomers.py       # both steps (under a minute)
 ```
 
 Everyone who had never played used to get the same forecast. Now a newcomer starts from his draft slot, age and height, the three facts [DARKO starts from](https://www.darko.app/about). What each is worth is learned from earlier seasons' newcomers. The starting point then fades as he plays: after 500 possessions, half of it is left. **Both steps are in the model.**
@@ -256,13 +251,13 @@ The rule, set beforehand: the group a step is meant for has to gain more than it
 - **Height matters most, and on defense.** 3.5 inches are worth about 1.1 points per 100 there and nothing on offense. The first pick is worth about 1.8 more than an undrafted player of the same age and height, and two years of age about 0.8.
 - **Step 2 fixes a flaw.** A player with a handful of possessions used to count as nearly average the next season, better than someone who had never played.
 - 500 possessions was the smallest value tried. Smaller ones weren't tried, because the exam seasons had been seen by then.
-- **DARKO's own starting numbers** in place of ours gained -0.003 ± 0.023 on newcomers in the first span and 0.131 ± 0.084 in the second. They are for comparison only: the files start in 2015-16, so there was less to learn from, and they come from today's DARKO.
+- **DARKO's own starting numbers** in place of ours gained -0.003 ± 0.023 on newcomers in the first span and 0.131 ± 0.084 in the second. They were for comparison only (commit `def6f00`): the files start in 2015-16, so there was less to learn from, and they come from today's DARKO.
 - The size of the draft effect moved around from year to year as seasons were added. College stats aren't used.
 
 ## Stage 8: wider ranges
 
 ```bash
-.venv/bin/python src/ranges.py          # three ways to size the ranges, then every season's sizes (about half a minute)
+.venv/bin/python src/ranges.py          # every season's sizes (about half a minute)
 ```
 
 The exam's 80% ranges held 74% of the time. **They are now a little wider: about 4.7 points per 100 each way for a typical regular in 2026-27, up from 4.55.** The exam's were sized on seasons up to 2022-23. Now each season's are sized on every season before it, and nothing later.
@@ -271,7 +266,7 @@ The exam's 80% ranges held 74% of the time. **They are now a little wider: about
 - **It may be chance.** There are only 30 teams a season, and the growth is 1.8 times its margin of error. Sized this way, ranges held 79% of the time over 2016-17 to 2025-26, but 80%, 74% and 70% in the last three. If the coming seasons are like 2025-26, these are still too narrow.
 - **For players we have seen little of they are too narrow.** With fewer than 4,000 possessions behind them, 74% landed inside, and 68% in the exam seasons. The ranges are sized on regulars.
 
-Three steps were tried on top, with the rule set beforehand: lower the range score (the width, plus a fine for landing outside, [credited to Gneiting and Raftery](https://en.wikipedia.org/wiki/Scoring_rule)) by more than its margin of error over 2017-18 to 2022-23, and be no worse on the exam seasons. **None passed.**
+Three steps were tried on top (commit `def6f00`), with the rule set beforehand: lower the range score (the width, plus a fine for landing outside, [credited to Gneiting and Raftery](https://en.wikipedia.org/wiki/Scoring_rule)) by more than its margin of error over 2017-18 to 2022-23, and be no worse on the exam seasons. **None passed.**
 
 | Step | Judged on | Gain, 2017-18 to 2022-23 | Gain, exam seasons |
 |---|---|---|---|
@@ -317,12 +312,11 @@ Done on 2026-12-23, to find out whether the model computes what it claims, and w
 ```bash
 .venv/bin/python src/today.py                  # fetch the latest games, then every player's rating as of today (under a minute)
 .venv/bin/python src/today.py Curry Green      # the same, then those players
-.venv/bin/python src/update.py                 # the tests on past seasons (about 5 minutes)
 ```
 
 The forecast made before the season stays where it is. `today.py` corrects it with every game played so far: if a player's teams keep doing better with him on the floor than all ten forecasts said, his rating moves up. It moves slowly, because each player is held to his forecast until there is enough evidence. The full table goes to `data/forecast/today.csv`.
 
-Tested on past seasons week by week, each week forecast only from games on earlier dates. "Rest of season" freezes the forecast after a quarter, half and three quarters of the games and scores it on what's left.
+Tested on past seasons week by week (`src/update.py` in commit `def6f00`), each week forecast only from games on earlier dates. "Rest of season" freezes the forecast after a quarter, half and three quarters of the games and scores it on what's left.
 
 | Gain over leaving the forecast alone | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
 |---|---|---|
@@ -342,7 +336,7 @@ Four more ideas were tested on top and dropped. Gains are for regulars over the 
 - **The first way of scoring this was wrong, and was replaced.** It added up the weekly misses over a season, which lets an overreaction in one week cancel the luck that caused it. On pure noise it showed a gain of 0.60. The rule in `src/settings.py` says what changed and when. Earlier stages forecast each season once, so they don't have this problem.
 - **What isn't a fresh test.** A quick look at the main idea on the exam seasons came before the rule. The fresh test is this season's games from 2026-12-23 on, which `today.py` tracks. After 436 games the correction had gained 0.01 ± 0.13, about what's expected this early: in past seasons most of the gain came late.
 - **Ranges aren't updated.** The 80% ranges from stage 8 belong to the forecast made before the season.
-- The settings used are saved in `reference/levers/2026_update.csv` and stay fixed for the season.
+- The settings the test chose for each past season are in `reference/pulls.csv`. This season's are saved in `reference/levers/2026_update.csv` and stay fixed.
 - Game dates come from sportsdataverse's schedules. Game numbers don't follow the calendar when games are moved.
 
 ## Stage 11: next to the closing odds
@@ -455,7 +449,7 @@ Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets)
 ## Stage 16: who plays, and how much
 
 ```bash
-.venv/bin/python src/playing.py            # test it on past seasons (about 2 minutes, after src/update.py)
+.venv/bin/python src/playing.py            # test it on past seasons (about 2 minutes, after src/newcomers.py)
 ```
 
 For every game, each player's chance to play and his minutes if he does. It uses his recent minutes, whether he has been playing, how many games in a row he has missed and why, back-to-backs and how far along the season is. Until now a forecast made before the game expected the players of the last one again. **It passes the rule written beforehand, and it's in.** It doesn't touch the ratings.
@@ -639,7 +633,7 @@ Do the simulations get better if someone who is out for the season gets no more 
 
 ```bash
 export OMP_NUM_THREADS=1
-.venv/bin/python src/fetch.py 2026 --shots --tracking --again && .venv/bin/python src/rebuild.py 2026 && .venv/bin/python src/check.py 2026     # the finished season
+.venv/bin/python src/fetch.py 2026 --tracking --again && .venv/bin/python src/rebuild.py 2026 && .venv/bin/python src/check.py 2026     # the finished season
 # then move TRACKED in src/settings.py to the new season. EXAM stays. Switch on the levers that passed in SWITCHED_ON. In this order:
 .venv/bin/python src/levers.py --freeze    # the new season's forecast. Commit it before the first game
 .venv/bin/python src/today.py --freeze     # how fast ratings move during the season
@@ -699,7 +693,7 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 - **Big leads joined on December 23, 2026.** The ratings with big leads taken out (stage 12) have their own forecast, compared with the model as it is now. Only games from that day on count, and the first reading comes after 100 of them. It earns its place at the end of the season if players who beat their box score gain on close-score possessions, this season and by more than two margins of error since 2015-16, and regulars and games on all possessions get no worse than their margin of error. There are only about 20 such players a season, so expect a hint, not an answer. The forecasts were made once with `src/leads.py --freeze`, which also rebuilds how each version did before if `data/` is ever made again.
 - The gravity guess isn't a lever. It learned from this season's tracked gravity, so this season can't test it.
 - Seven players from last season had no birthdate in the rosters we use, so they count as 27 in every version.
-- If `data/` is ever made again, run `src/forecast.py`, `src/stage3.py`, `src/exam.py`, `src/newcomers.py`, `src/update.py` and then `src/levers.py --freeze` and `src/leads.py --freeze` to rebuild how each version did in past seasons. The two at the end leave the saved forecasts alone and stop if they can't reproduce them. The exam only refuses to run twice while its results are in `data/`: this repeats it and changes nothing.
+- If `data/` is ever made again, run `src/forecast.py`, `src/stage3.py`, `src/exam.py`, `src/newcomers.py` and then `src/levers.py --freeze` and `src/leads.py --freeze` to rebuild how each version did in past seasons. The two at the end leave the saved forecasts alone and stop if they can't reproduce them. The exam only refuses to run twice while its results are in `data/`: this repeats it and changes nothing.
 
 ## Known gaps
 
