@@ -40,7 +40,9 @@ def test_what_was_saved_is_never_changed(tmp_path):
     # game 4 was postponed and has no new date
     grade.keep(s, tmp_path, utc(2027, 1, 10, 16, 17))
     first = {f.name: f.read_text() for f in tmp_path.iterdir()}
-    assert pd.read_csv(tmp_path / "forecasts.csv").game.tolist() == [1, 2]
+    t = pd.read_csv(tmp_path / "forecasts.csv")
+    assert t[["day", "game", "home", "away", "chance", "margin"]].to_numpy().tolist() == [["2027-01-10", 1, "A", "B", .6, 3], ["2027-01-11", 2, "A", "B", .6, 3]]
+    assert grade.upcoming(s, utc(2027, 1, 11, 3, 17)).game.tolist() == [1, 2]                # still the 10th in New York
     grade.keep(s, tmp_path, utc(2027, 1, 10, 20, 17))
     assert (tmp_path / "forecasts.csv").read_text().startswith(first["forecasts.csv"]) and len(pd.read_csv(tmp_path / "forecasts.csv")) == 4
     assert (tmp_path / "wins.csv").read_text() == first["wins.csv"]         # once a week
@@ -62,6 +64,15 @@ def test_the_brier_score_splits_into_its_parts():
 
 def test_few_games_get_no_grade():
     assert grade.grade(pd.DataFrame({"won": [1.0], "chance": [.6]}), []) == {"games": 1}
+
+
+def test_grades_give_known_answers():
+    """100 games the home team wins by 10 or loses by 2, called +8 and 80%, and a coin flip next to it."""
+    real = np.tile([10.0, 10.0, 10.0, 10.0, -2.0], 20)
+    x = grade.grade(pd.DataFrame({"game": range(100), "day": pd.Timestamp("2027-01-10"), "home": np.arange(100) % 30, "away": np.arange(100) % 29 + 30, "won": (real > 0) * 1.0, "real": real, "forecast": 8.0, "chance": np.where(np.arange(100) % 10, .8, .8001), "coin": .5}), ["coin"])
+    assert x["games"] == 100 and x["leans_home"] == pytest.approx(8 - 7.6) and x["margin_miss"] == pytest.approx(np.sqrt(.8 * 4 + .2 * 100))
+    assert x["brier"] == pytest.approx(.16, abs=1e-3) and x["log_loss"] == pytest.approx(-(.8 * np.log(.8) + .2 * np.log(.2)), abs=1e-3)
+    assert x["against_coin"]["brier"] == .25 and x["against_coin"]["gain"] == pytest.approx(.09, abs=1e-3) and 0 < x["against_coin"]["give_or_take"] < .06
 
 
 def test_the_plain_forecast_only_knows_earlier_weeks():

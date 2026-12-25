@@ -244,7 +244,7 @@ def forecasts(season, path):
     A finished game that has neither is blank. So is the day of a postponed game without a new date."""
     x = playing.schedule(T, today.LIVE)
     t = x[x.home].set_index("game")[["day", "team"]].rename(columns={"team": "home"}).assign(away=x[~x.home].set_index("game").team)
-    res, sd = grade.results(), pd.read_csv(simulate.SAVED).sd.iloc[0]
+    res, sd = grade.results(), simulate.spreads().sd
     t = t.join(odds.results(T, today.LIVE).set_index("game")[["home_pts", "away_pts"]].rename(columns={"home_pts": "home_points", "away_pts": "away_points"}))
     final = t.index.isin(res.game)
     t.loc[~final, ["home_points", "away_points"]] = np.nan

@@ -87,7 +87,7 @@ LEVERS = {"position and role": dict(shape=3e6), "tracking data": dict(tracking=1
 # the model already. It joined the scoreboard later, after 434 games had been scored for the others, though nothing about
 # it was chosen on them. It is there to see whether it holds up.
 JOINED = "starting points"
-SWITCHED_ON = ()                # names from LEVERS to use in the model
+SWITCHED_ON = ()                # names from LEVERS to use in the model. Only change it in the fall, together with TRACKED: a season's forecast is saved with it
 
 # Stage 7, starting points for newcomers (newcomers.py), written down before any result was seen. Until now everyone who
 # had never played got one and the same forecast. Tried in this order, each on top of what was kept before it:

@@ -8,6 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 import live_season
@@ -39,13 +40,16 @@ def upcoming(x):
 
 
 def late(s, today):
-    """Signs that our source has stopped: scores that never came, or ratings and box scores that trail the scores. A few postponed
-    games, or the All-Star break, are fine."""
+    """Signs that our source has stopped or has a hole: scores that never came, ratings and box scores that trail the scores, or games the
+    ratings leave out. A few postponed or incomplete games, or the All-Star break, are fine. The limits are our choice."""
     x, out, wait = s.x, [], pd.Timedelta(days=3)
     if (n := (x.g.day < today - wait).sum()) >= 10:
         out.append(f"{n} games are days overdue")
     if played(x) - min(s.n.day, x.b.merge(x.games[["game", "day"]].drop_duplicates()).day.max()) > wait:
         out.append("the possessions or box scores are days behind the scores")
+    done = x.dates.index[~x.dates.index.isin(x.rest.game) & (x.dates < today - wait)]      # also those without a box score, which x.games lacks
+    if (n := len(np.setdiff1d(done, s.n.used))) >= max(10, len(done) / 50):
+        out.append(f"the ratings leave out {n} games")
     return out
 
 
@@ -73,6 +77,7 @@ def wrong(new, old=None):
     say(not new["over"] and abs(sum(t["playoffs"] for t in T) - 16) > .1, "playoff chances don't add up to 16 teams")
     say(len(P) < 150 or len({p["id"] for p in P}) != len(P), "too few players, or one twice")
     say(any(p[k] is None or abs(p[k]) > 40 for p in P for k in ("rating", "offense", "defense")), "a rating is missing or absurd")
+    say(any(abs(p["offense"] + p["defense"] - p["rating"]) > .01 for p in P if None not in (p["offense"], p["defense"], p["rating"])), "offense and defense don't add up to the rating")
     say(any(not p["name"] or not p["team"] for p in P), "a player has no name or team")
     if old and old["season"] == new["season"]:
         say(new["games"] < old["games"] or new["through"] < old["through"], "it knows fewer games than the file that is out")

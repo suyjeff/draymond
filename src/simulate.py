@@ -113,6 +113,14 @@ def learned(y):
     return int(t.wane.iloc[0]), t[playing.FACTS].to_numpy()
 
 
+def spreads():
+    """What season_check.py learned for the season being played: `lasting`, `off_by` and `sd`."""
+    c = pd.read_csv(SAVED).iloc[0]
+    if c.season != settings.TRACKED:
+        raise SystemExit(f"{SAVED.relative_to(ROOT)} is for {c.season:.0f}. Run src/season_check.py for {settings.TRACKED}.")
+    return c
+
+
 def last_lineup(x, rating):
     """Each team's strength with the men of its last game, at their usual minutes."""
     b = x.b[x.b.played > 0].merge(x.games[["game", "team", "day"]], on=["game", "team"])
@@ -163,7 +171,7 @@ def now():
     rate = (v["off"] + v["def"]).reindex(np.union1d(v.index, s.players)).fillna(v["off"][0] + v["def"][0])
     rate[s.players] += change[:run.m] + change[run.m:2 * run.m]
     average = np.average(rate[s.players], weights=s.poss)
-    return SimpleNamespace(rating=lambda p: rate.reindex(p).fillna(rate[0]).to_numpy() - average, edge=float(v.home.iloc[0]), names=names, poss=pd.Series(s.poss / 2, s.players), dropped=dropped,
+    return SimpleNamespace(rating=lambda p: rate.reindex(p).fillna(rate[0]).to_numpy() - average, edge=float(v.home.iloc[0]), names=names, poss=pd.Series(s.poss / 2, s.players), dropped=dropped, used=np.unique(s.game),
                            day=day.max(), table=today.table(run, how, v.reset_index(), who, names))
 
 
@@ -191,7 +199,7 @@ def value(x, n, games, minutes, name):
 def season():
     """Everything there is to say about the season being played, from the files live_season.fetch() saved. Once no games are left,
     `teams` has the final wins and nothing is simulated."""
-    c, n, x, r = pd.read_csv(SAVED).iloc[0], now(), picture(settings.TRACKED, today.LIVE), np.random.default_rng(0)
+    c, n, x, r = spreads(), now(), picture(settings.TRACKED, today.LIVE), np.random.default_rng(0)
     t = pd.read_parquet(today.LIVE / "schedule.parquet")
     name = pd.Series(np.r_[t.home_team_abbreviation, t.away_team_abbreviation], np.r_[t.home_team_id, t.away_team_id]).groupby(level=0).last()
     if not len(x.rest):

@@ -166,7 +166,7 @@ def tidy(x):
 
 def grades(folder):
     c = pd.read_csv(levers.FORECASTS)
-    sd, edge = pd.read_csv(simulate.SAVED).sd.iloc[0], 2 * float(c.home[c.version == settings.JOINED].iloc[0])
+    sd, edge = simulate.spreads().sd, 2 * float(c.home[c.version == settings.JOINED].iloc[0])
     res = results().assign(edge=edge)
     res = res.assign(home_only=norm.cdf(res.edge / sd), margin_so_far=norm.cdf(so_far(res) / sd))
     plain, path = ["home_only", "margin_so_far"], folder / "forecasts.csv"

@@ -53,6 +53,7 @@ def test_a_forecast_never_sees_its_own_season():
     h.season[2015].pts = r.permutation(h.season[2015].pts)
     for part in (0, 1, None):
         h.stat[2015][part]["c"] = r.normal(size=h.stat[2015][part]["c"].shape)
+    h.kept.clear()                                                      # nothing worked out before the change may be used again
     after = h.season[2015].pts - h.backtest(ALL_ON, [2015])[2015]["miss"]
     assert np.allclose(before, after)
 

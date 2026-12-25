@@ -12,12 +12,33 @@ import levers
 import live_season
 import settings
 from model import History, Options
-from players import shares
+from players import current, shares
 from ratings import STATS
+from stage3 import NEXT
 
 real = pytest.mark.skipif(not (ROOT / "data" / "raw" / "2018" / "tracking" / "hustle.parquet").exists(), reason="needs the seasons and tracking files")
 BASE = Options(.2, .8, True, 1, .5, 32000, True)
 CHANGES = {"none": {}, **settings.LEVERS, "every rate": dict(fades="all"), "two at once": dict(split=True, tracking=1e7)}
+
+
+@real
+def test_the_model_still_says_what_it_said(H):
+    """The model is frozen until the fall. This is 2018-19 with the published settings: whatever moves these numbers changed the model."""
+    r = H.backtest(replace(BASE, start=30000.0, unsure=500.0), [2018])[2018]
+    was = [1.3499, 0.7923, 0.7449, -1.8028, 0.0373, -0.0507, -0.6835, -0.121, -0.0091, 0.3649, 0.2612, -0.0637, -0.786, 0.7355, -0.0917, 0.4636, -0.1953]
+    assert r["coef"] == pytest.approx(was, abs=2e-4) and r["error"] == pytest.approx(13669.5317, abs=1e-2)
+
+
+chosen = pytest.mark.skipif(not (ROOT / "data" / "forecast" / "stage7_options.parquet").exists(), reason="needs python src/newcomers.py")
+
+
+@chosen
+def test_the_settings_that_were_chosen_are_the_ones_used(monkeypatch):
+    monkeypatch.setattr(settings, "SWITCHED_ON", ())
+    now = current()[NEXT]
+    assert now == replace(BASE, start=30000.0, unsure=500.0)                # as in the test above: the model of 2026-27
+    monkeypatch.setattr(settings, "SWITCHED_ON", ("tracking data",))
+    assert current()[NEXT] == replace(now, tracking=1e7)
 
 
 @real

@@ -66,7 +66,7 @@ def test_jumps_find_the_luck_in_a_made_up_season():
     assert abs(np.mean(got) / np.var(real) - 1) < .1
 
 
-def test_a_saved_size_is_never_remade_but_a_lever_can_still_change_the_model(tmp_path, monkeypatch):
+def test_a_saved_size_is_never_remade(tmp_path, monkeypatch):
     monkeypatch.setattr(ranges, "OUT", tmp_path)
     monkeypatch.setattr(ranges, "SAVED", tmp_path / "saved.csv")
     pick, P = {T: How() for T in (2019, settings.TRACKED)}, made_up(6)
@@ -76,9 +76,8 @@ def test_a_saved_size_is_never_remade_but_a_lever_can_still_change_the_model(tmp
     with pytest.raises(SystemExit):
         ranges.save(P.assign(miss=2 * P.miss), pick)
     assert ranges.saved(settings.TRACKED).season == pytest.approx(first.season, rel=1e-4)
-    monkeypatch.setattr(settings, "SWITCHED_ON", ("tracking data",))
-    ranges.save(P.assign(miss=2 * P.miss), pick)
-    assert ranges.saved(settings.TRACKED).season > 2 * first.season and ranges.saved(settings.TRACKED, ranges.SAVED) == first
+    assert ranges.saved(settings.TRACKED, ranges.SAVED) == first
+    ranges.save(P, pick)                                                    # the same again is fine
 
 
 @pytest.mark.skipif(bool(settings.SWITCHED_ON) or not (ranges.OUT / "range_misses.parquet").exists(), reason="needs python src/ranges.py, and no lever on")

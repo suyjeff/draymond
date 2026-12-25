@@ -23,10 +23,10 @@ from darko import players as groups_before
 from fetch import RAW
 from forecast import rate, spread, teams, with_teams
 from model import History, summarize
-from players import grid, shares
+from players import current, grid, shares
 from ratings import ROOT, box_weights, lineup_sums
 from stage3 import NEXT, Climb, compare, summary
-from stage4 import saved_options, stage3_model
+from stage4 import stage3_model
 from stage6 import STEPS
 
 T, MAIN = settings.TRACKED, "the model"
@@ -73,7 +73,7 @@ def freeze():
         climb.step(name, next((g for g in STEPS.values() if g.keys() == change.keys() and len(next(iter(g.values()))) > 1), {k: [v] for k, v in change.items()}), lambda table: False, forced=True)
         pick[name] = climb.last
         assert climb.last[NEXT] == replace(climb.pick[NEXT], **change), f"{name}: settings.py has another setting than the one chosen"
-    pick[settings.JOINED] = saved_options("stage7")
+    pick[settings.JOINED] = current()                                      # with any lever that has been switched on
     climb.run((o, y) for y, o in pick[settings.JOINED].items())
     for name, p in pick.items():                                         # the one with starting points comes last
         late = H.backtest(p[NEXT], [*recent, T], final=True)
