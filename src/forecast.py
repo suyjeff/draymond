@@ -13,7 +13,8 @@ import numpy as np
 import pandas as pd
 
 import settings
-from ratings import Season, blend, box, box_weights, lineup_sums, rapm, ROOT
+from model import summarize
+from ratings import BUILT, OUT, Season, blend, box, box_weights, lineup_sums, rapm
 
 METHODS = ["average", "rapm", "box", "blend"]
 
@@ -50,7 +51,7 @@ def solve(parts):
 
 def teams(y):
     """The teams each player appeared for."""
-    p = pd.read_parquet(ROOT / "data" / "built" / str(y) / "players.parquet")
+    p = pd.read_parquet(BUILT / str(y) / "players.parquet")
     return p[p.seconds > 0].groupby("player").team.agg(set)
 
 
@@ -62,21 +63,14 @@ def target(T, final=False):
     past = [S[y] for y in S if y < T]
     W = box_weights(past, settings.BOX_PAD)
     prev, nxt = S[T - 1], S[T]
-    games, g = np.unique(nxt.game, return_inverse=True)
-    m = len(nxt.players)
-    count = [np.maximum(np.bincount(x.ravel(), minlength=m), 1) for x in (nxt.o, nxt.d)]
-    G, P, carry = pd.DataFrame({"season": T, "game": games}), pd.DataFrame({"season": T, "player": nxt.players, "poss": nxt.poss}), {}
+    G, P, carry = pd.DataFrame({"season": T, "game": np.unique(nxt.game)}), pd.DataFrame({"season": T, "player": nxt.players, "poss": nxt.poss}), {}
     for method in METHODS:
         r = {s.y: rate(s, method, W) for s in past}
         coef = solve([(features(S[y - 1], S[y], r[y - 1]), S[y].pts) for y in S if settings.TUNE[0] < y < T])
         X = features(prev, nxt, r[T - 1])
         # the league's scoring average is last season's; the rest was learned from earlier pairs
         guess = prev.pts.mean() + X[:, 1:] @ coef
-        miss = nxt.pts - guess
-        miss_level = miss - miss.mean()                      # how much the whole league scored isn't about any player
-        G[method] = np.bincount(g, miss * nxt.home) / 100
-        on = [np.bincount(x.ravel(), np.repeat(miss_level, 5), minlength=m) / c for x, c in zip((nxt.o, nxt.d), count)]
-        P[method] = on[0] - on[1]
+        G[method], P[method] = (t.miss for t in summarize(nxt, T, nxt.pts - guess))
         carry[method] = coef[1:3]
         if method == "box":
             low = r[T - 1]
@@ -112,11 +106,22 @@ def with_teams(G, P):
     """Attach the teams involved, so margins of error can treat a team's whole season as one piece of evidence."""
     g, p = [], []
     for T in sorted(G.season.unique()):
-        folder = ROOT / "data" / "built" / str(T)
+        folder = BUILT / str(T)
         g.append(pd.read_parquet(folder / "games.parquet")[["game", "home", "away"]])
         t = pd.read_parquet(folder / "players.parquet").groupby(["player", "team"]).seconds.sum().reset_index()
         p.append(t.sort_values("seconds").groupby("player").team.last().rename("team").reset_index().assign(season=T))
     return G.merge(pd.concat(g), on="game", validate="1:1"), P.merge(pd.concat(p), on=["season", "player"], validate="1:1")
+
+
+def redraws(t, teams, reps):
+    """How often each row counts when whole team-seasons are drawn again. `teams` are the columns that name its teams."""
+    r = np.random.default_rng(0)
+    keys = [pd.MultiIndex.from_arrays([t.season, t[c]]) for c in teams]
+    every = keys[0].append(keys[1:]).unique()
+    code = [every.get_indexer(k) for k in keys]
+    for _ in range(reps):
+        drawn = r.multinomial(len(every), np.full(len(every), 1 / len(every)))
+        yield np.prod([drawn[c] for c in code], axis=0)
 
 
 def spread(t, a, b, teams, weight=None, reps=2000):
@@ -126,18 +131,20 @@ def spread(t, a, b, teams, weight=None, reps=2000):
     If a team is misjudged, all its games and all its players miss together. So each rerun draws whole
     team-seasons, and a row counts as often as every team in it was drawn.
     """
-    r = np.random.default_rng(0)
     w = np.ones(len(t)) if weight is None else weight.to_numpy(float)
     x, y = t[a].to_numpy() ** 2, t[b].to_numpy() ** 2
-    keys = [pd.MultiIndex.from_arrays([t.season, t[c]]) for c in teams]
-    every = keys[0].append(keys[1:]).unique()
-    code = [every.get_indexer(k) for k in keys]
     gain = lambda w: np.sqrt(np.average(y, weights=w)) - np.sqrt(np.average(x, weights=w))
-    runs = []
-    for _ in range(reps):
-        drawn = r.multinomial(len(every), np.full(len(every), 1 / len(every)))
-        runs.append(gain(w * np.prod([drawn[c] for c in code], axis=0)))
-    return gain(w), float(np.std(runs))
+    return gain(w), float(np.std([gain(w * n) for n in redraws(t, teams, reps)]))
+
+
+def versus(G, P, groups):
+    """The old forecast against the new one: a line for games and one for every group of players, with both misses and the gain."""
+    out = []
+    for name, t, teams, w in [("game margin", G, ["home", "away"], None)] + [(k, P[v], ["team"], P[v].poss) for k, v in groups.items()]:
+        before, after = (np.sqrt(np.average(t[c] ** 2, weights=w)) for c in ("miss_old", "miss_new"))
+        gain, sure = spread(t, "miss_new", "miss_old", teams, w, reps=1000)
+        out.append({"group": name, "n": len(t), "before": before, "after": after, "gain": gain, "give or take": sure})
+    return pd.DataFrame(out)
 
 
 def gains(G, P):
@@ -156,10 +163,9 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(4) as ex:
         res = list(ex.map(target, settings.FORECAST))
     G, P = with_teams(pd.concat([r[0] for r in res]), pd.concat([r[1] for r in res]))
-    out = ROOT / "data" / "forecast"
-    out.mkdir(exist_ok=True)
-    G.to_parquet(out / "games.parquet")
-    P.to_parquet(out / "players.parquet")
+    OUT.mkdir(exist_ok=True)
+    G.to_parquet(OUT / "games.parquet")
+    P.to_parquet(OUT / "players.parquet")
     miss, lean = report(G, P)
     print("Typical miss (smaller is better)\n" + miss.round(3).to_string(index=False))
     print("\nAverage lean: how far players beat their forecast\n" + lean.round(2).to_string(index=False))

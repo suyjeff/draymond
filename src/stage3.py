@@ -7,13 +7,12 @@ to see whether it still helps next to the others. That check only informs; it do
 import itertools, time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
-import numpy as np
 import pandas as pd
 
 import settings
-from forecast import regulars, spread, with_teams
+from forecast import regulars, versus, with_teams
 from model import History, Options
-from ratings import ROOT
+from ratings import OUT
 
 STEPS = {
     "fading": dict(box_fade=[0, .2, .4, .6, .8], edge_fade=[0, .2, .4, .6, .8, 1]),
@@ -41,6 +40,12 @@ def summary(H, runs, pick, targets=settings.FORECAST):
     return pd.concat(G), pd.concat(P)
 
 
+def groups_before():
+    """Who counted as a regular, who moved and who was an outlier in every season forecast so far, as `compare` wants it."""
+    keep = ["season", "player", "team", "poss", "prev_poss", "gap", "stayed", "moved"]
+    return pd.concat([pd.read_parquet(OUT / f"{f}.parquet")[keep] for f in ("players", "exam_players")])
+
+
 def compare(old, new, base):
     """old and new are (games, players). Returns one line per group: both misses and the gain with its margin of error."""
     G = old[0].merge(new[0][["season", "game", "miss"]], on=["season", "game"], suffixes=("_old", "_new"))
@@ -49,12 +54,7 @@ def compare(old, new, base):
     P = base.merge(old[1], on=["season", "player"]).merge(new[1], on=["season", "player"], suffixes=("_old", "_new"))
     P, groups = regulars(P)
     groups["outliers"] = groups["beat box score"] | groups["trailed box score"]
-    out = []
-    for name, t, teams, w in [("game margin", G, ["home", "away"], None)] + [(k, P[v], ["team"], P[v].poss) for k, v in groups.items()]:
-        rms = [np.sqrt(np.average(t[c] ** 2, weights=w)) for c in ("miss_old", "miss_new")]
-        gain, sure = spread(t, "miss_new", "miss_old", teams, w, reps=1000)
-        out.append({"group": name, "n": len(t), "before": rms[0], "after": rms[1], "gain": gain, "give or take": sure})
-    return pd.DataFrame(out)
+    return versus(G, P, groups)
 
 
 def passes(table):
@@ -68,7 +68,7 @@ def stage3_model():
 
 def saved_options(stage):
     """{season: the settings kept at the end of a stage}"""
-    t = pd.read_parquet(ROOT / "data" / "forecast" / f"{stage}_options.parquet").set_index("season")
+    t = pd.read_parquet(OUT / f"{stage}_options.parquet").set_index("season")
     return {T: Options(**{k: v.item() if hasattr(v, "item") else v for k, v in row.items() if k in Options.__dataclass_fields__}) for T, row in t.to_dict("index").items()}
 
 
@@ -77,7 +77,7 @@ class Climb:
 
     def __init__(self, H, start):
         self.H, self.pick, self.runs, self.log, self.kept = H, start, {}, [], []
-        self.base = pd.read_parquet(ROOT / "data" / "forecast" / "players.parquet")
+        self.base = pd.read_parquet(OUT / "players.parquet")
         self.clock = time.time()
         self.run((o, T) for T, o in start.items())
         self.start = self.now = summary(H, self.runs, start)
@@ -121,9 +121,8 @@ class Climb:
     def save(self, name):
         options = pd.DataFrame([{"season": T, **asdict(o)} for T, o in self.pick.items()])
         print("\nfinal options per season\n" + options.to_string(index=False))
-        out = ROOT / "data" / "forecast"
-        pd.concat(self.log).to_parquet(out / f"{name}.parquet")
-        options.to_parquet(out / f"{name}_options.parquet")
+        pd.concat(self.log).to_parquet(OUT / f"{name}.parquet")
+        options.to_parquet(OUT / f"{name}_options.parquet")
 
 
 def seasons():

@@ -16,9 +16,9 @@ import playing
 import settings
 import simulate
 from fetch import RAW
+from ratings import OUT
 from stage3 import FIRST
 
-OUT = simulate.OUT
 PULLS = (5, 10, 15, 20, 30, 40)                                             # games of average play added to a margin so far, to choose from
 PLAY_IN = 2020                                                              # the first season with today's play-in games
 LEVELS = (.5, .8, .9)

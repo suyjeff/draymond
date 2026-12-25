@@ -8,16 +8,14 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-import levers
 import live_season
 import odds
 import playing
 import settings
 import today
 from players import grid
-from ratings import ROOT
+from ratings import OUT, ROOT
 
-OUT = ROOT / "data" / "forecast"
 SAVED = ROOT / "reference" / "simulate.csv"                                 # what the past taught, for the season being played
 RUNS = 10000                                                                # enough that another set moves a team by a few tenths of a win
 NOTE = "On past seasons, playoff chances were about right. The 80% ranges held 77% of the time, but 70% in the last three seasons, so they may be too narrow."
@@ -164,8 +162,7 @@ def outlook(x, S, edge, c, r):
 def now():
     """Ratings as of the latest games, by player, with today.py's table, the possessions so far and the games the ratings leave out."""
     s, _, who, names, dropped = live_season.season()
-    v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
-    v = v[v.version == settings.JOINED].set_index("player")
+    v = today.forecast().set_index("player")
     (run, day), how = today.live(s, v.reset_index()), today.how()
     change = list(run.states(how))[-1][1]
     rate = (v["off"] + v["def"]).reindex(np.union1d(v.index, s.players)).fillna(v["off"][0] + v["def"][0])

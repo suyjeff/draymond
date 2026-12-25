@@ -26,7 +26,7 @@ import odds
 import playing
 import settings
 from fetch import RAW
-from ratings import ROOT
+from ratings import BUILT, OUT
 from stage3 import FIRST
 
 URL = "https://ak-static.cms.nba.com/referee/injury/Injury-Report_{}.pdf"
@@ -219,11 +219,7 @@ def listed(y):
 
 def season(y):
     """playing.season() with the group every player is in. Blank if his team has no report."""
-    if y == settings.TRACKED:
-        b, games = playing.boxes(y, folder(y)), playing.schedule(y, folder(y))
-        t = playing.table(b, playing.numbered(games[games.game.isin(b.game)].copy()), playing.before(y))
-    else:
-        t = playing.season(y)
+    t = playing.season(y, folder(y))
     if y not in SEASONS:
         return t.assign(group="", morning=False)
     who, sent, *_ = listed(y)
@@ -281,7 +277,7 @@ def misses(x, times, w, g, y):
     p = p.merge(times[["game", "team", "player", "played"]], on=["game", "team", "player"], how="outer")
     p = p.fillna({**dict.fromkeys(STEPS, 0.0), "played": 0.0})
     P = pd.DataFrame({"season": y, "team": p.team, "game": p.game, **{c: p[c] - p.played for c in STEPS}})
-    G = g.assign(season=y, **{c: playing.scored(x[["game", "team", "player"]].assign(expect=x[c]), w, g) for c in STEPS})
+    G = g.assign(season=y, **{c: odds.scored(x[["game", "team", "player"]].assign(expect=x[c]), w, g) for c in STEPS})
     return P.assign(morning=P.game.map(morning).eq(True)), G.assign(morning=G.game.map(morning).eq(True))
 
 
@@ -314,7 +310,6 @@ def this_season(T):
     """The season being played as errors, replayed as in grade.replayed(), and whether its regular season is over. Until then
     the clean games of the retest are left out, so nobody sees them early."""
     import grade
-    import levers
     import live_season
     import simulate
     import today
@@ -328,8 +323,7 @@ def this_season(T):
         if len(gone) > 2:                                                   # as many as fetch() lets through
             raise SystemExit(f"{len(gone)} days have no injury report on file, the first {min(gone)}. Run src/injuries.py --fetch first.")
         print(f"\nLeft out of margins and chances because their possessions are incomplete: games {dropped or 'none'}\nDays without a report, where stage 16 stands: {gone or 'none'}")
-    v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
-    w = grade.weekly(s, v[v.version == settings.JOINED])
+    w = grade.weekly(s, today.forecast())
     g = games[games.game.isin(w.week.index)][["game", "home", "away"]].merge(grade.results().drop(columns=["home", "away"]), on="game", validate="1:1")
     fit = simulate.learned(y)
     x = tonight(T[y], fit, learn([T[k] for k in SEASONS if k < y], fit))
@@ -377,14 +371,14 @@ if __name__ == "__main__":
         raise SystemExit
     with ProcessPoolExecutor(4) as ex:
         T = dict(zip(every, ex.map(season, every)))
-    kept = pd.read_parquet(playing.OUT / "playing.parquet")                 # stage 16's own weights for every season, learned from the ones before it
+    kept = pd.read_parquet(OUT / "playing.parquet")                 # stage 16's own weights for every season, learned from the ones before it
     fits = {y: (int(k.wane.iloc[0]), k.sort_values("ahead")[playing.FACTS].to_numpy()) for y, k in kept.groupby("for")}
     W = odds.every_week()
     P, G, X = [], [], []
     for y in range(FIRST, settings.EXAM[-1] + 1):
         past = [T[k] for k in SEASONS if k < y]
         x = tonight(T[y], fits[y], learn(past, fits[y]) if past else {})
-        g = pd.read_parquet(ROOT / "data" / "built" / str(y) / "games.parquet")[["game", "home", "away"]]
+        g = pd.read_parquet(BUILT / str(y) / "games.parquet")[["game", "home", "away"]]
         p, g = misses(x, odds.minutes(y), W[y], g[g.game.isin(W[y].week.index)].merge(odds.results(y), on="game", validate="1:1"), y)
         P.append(p), G.append(g), X.append(x.assign(season=y))
     again = settings.TRACKED == int(settings.RETEST_FROM[:4])               # the retest is about 2026-27 and no other season

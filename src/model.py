@@ -37,7 +37,7 @@ import context
 import settings
 import tracking
 from fetch import RAW
-from ratings import ROOT, STATS, Season, lineup_sums
+from ratings import BUILT, STATS, Season, lineup_sums
 
 ALLOWED = ["R", "3", "F", "T", "O"]       # what opponents did: rim shots, threes, free throws, turnovers, offensive rebounds
 
@@ -64,7 +64,7 @@ class Options:
 
 def shot_table(y):
     """One row per shot or free throw, with the points that followed it in the same possession."""
-    p = pd.read_parquet(ROOT / "data" / "built" / str(y) / "plays.parquet")
+    p = pd.read_parquet(BUILT / str(y) / "plays.parquet")
     p["worth"] = p.kind.map({"3": 3, "R": 2, "M": 2, "F": 1}).fillna(0) * p.good
     p["later"] = p.worth[::-1].groupby(p.possession[::-1]).cumsum()[::-1] - p.worth
     return p
@@ -106,9 +106,9 @@ def shooting(shots):
 
 
 def summarize(s, T, miss):
-    """The same two misses as forecast.py: each game's margin, and the margin with each player on the floor."""
+    """Two misses: each game's margin, and the margin with each player on the floor."""
     games, g = np.unique(s.game, return_inverse=True)
-    level = miss - miss.mean()
+    level = miss - miss.mean()                                           # how much the whole league scored isn't about any player
     m = len(s.players)
     on = [np.bincount(x.ravel(), np.repeat(level, 5), minlength=m) / np.maximum(np.bincount(x.ravel(), minlength=m), 1) for x in (s.o, s.d)]
     return (pd.DataFrame({"season": T, "game": games, "miss": np.bincount(g, miss * s.home) / 100}),
@@ -154,7 +154,7 @@ class History:
 
     def _teams(self, y):
         """The two teams in each usable possession, and the share of the season each player spent with each team."""
-        folder = ROOT / "data" / "built" / str(y)
+        folder = BUILT / str(y)
         pos = pd.read_parquet(folder / "possessions.parquet", columns=["off", "def", "tech", "garbage", "heave"])
         pos = pos[~pos.tech & ~pos.garbage & ~pos.heave]
         t = pd.read_parquet(folder / "players.parquet").query("seconds > 0 and player in @self.players")
@@ -191,7 +191,7 @@ class History:
 
     def _season(self, s, shots, before):
         where = np.searchsorted(self.players, s.players)
-        pos = pd.read_parquet(ROOT / "data" / "built" / str(s.y) / "possessions.parquet", columns=["game", "tech", "garbage", "heave"])
+        pos = pd.read_parquet(BUILT / str(s.y) / "possessions.parquet", columns=["game", "tech", "garbage", "heave"])
         order = {g: i for i, g in enumerate(np.unique(s.game))}
         shot_half = shots.possession.map(pos.game).map(order) % 2
         rows = pos.index[~pos.tech & ~pos.garbage & ~pos.heave]

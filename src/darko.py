@@ -14,10 +14,9 @@ import pandas as pd
 
 import settings
 from fetch import RAW
-from ratings import ROOT, lineup_sums
-from stage3 import compare
+from ratings import OUT, lineup_sums
+from stage3 import compare, groups_before
 
-OUT = ROOT / "data" / "forecast"
 
 
 def ratings(y):
@@ -55,12 +54,6 @@ def misses(season, rated, targets, face=False):
     return out
 
 
-def players():
-    """Who counts as a regular, who moved and who is an outlier: the same rows our own tests used."""
-    keep = ["season", "player", "team", "poss", "prev_poss", "gap", "stayed", "moved"]
-    return pd.concat([pd.read_parquet(OUT / f"{f}.parquet")[keep] for f in ("players", "exam_players")])
-
-
 if __name__ == "__main__":
     from players import run_all
     H, runs = run_all()
@@ -71,7 +64,7 @@ if __name__ == "__main__":
     models = {"ours": ours, "DARKO": theirs, "DARKO at face value": misses(H.season, rated, targets, face=True),
               "the average of both": {T: (ours[T] + theirs[T]) / 2 for T in targets}}
     done = {name: {T: H.summarize(T, m[T]) for T in targets} for name, m in models.items()}
-    base, log = players(), []
+    base, log = groups_before(), []
     for span, seasons in {"exam seasons": list(settings.EXAM), "2016-17 on": targets}.items():
         total = lambda name: tuple(pd.concat([done[name][T][i] for T in seasons]) for i in (0, 1))
         for name in list(models)[1:]:

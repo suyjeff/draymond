@@ -19,11 +19,10 @@ from scipy.stats import norm
 import settings
 from forecast import regulars, target, with_teams
 from model import History, Options
-from ratings import ROOT
+from ratings import OUT
 from stage3 import FIRST, compare, stage3_model, summary
 
 WIDE = norm.ppf(.9)                                              # an 80% range reaches this many standard deviations each way
-OUT = ROOT / "data" / "forecast"
 
 
 def spread_of(P):

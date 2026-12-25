@@ -19,11 +19,11 @@ from fetch import RAW
 from forecast import spread
 from model import summarize
 from players import grid
-from ratings import ROOT
+from ratings import OUT, ROOT
 from stage3 import NEXT
 
 T = settings.TRACKED
-SAVED, TABLE = ROOT / "reference" / "levers" / f"{T}_update.csv", ROOT / "data" / "forecast" / "today.csv"
+SAVED, TABLE = ROOT / "reference" / "levers" / f"{T}_update.csv", OUT / "today.csv"
 LIVE = RAW / str(T) / "live"
 
 
@@ -42,8 +42,14 @@ def how():
     return update.How(float(r.pull_off), float(r.pull_def))
 
 
+def forecast():
+    """The model's forecast from before the season, and one like it for everyone who has debuted since."""
+    v = levers.debut(pd.read_csv(levers.FORECASTS), LIVE)
+    return v[v.version == settings.JOINED]
+
+
 def live(s, v):
-    """This season so far, as a Run."""
+    """This season so far, as a Run. `v` is forecast()."""
     day = update.dates(np.unique(s.game), T, LIVE)
     week = pd.Series(update.weeks(day.index.to_numpy(), T, LIVE), day.index)
     miss = levers.misses(s, v)
@@ -86,10 +92,9 @@ if __name__ == "__main__":
         raise SystemExit
     h = how()
     live_season.fetch()
-    s, games, who, names, dropped = live_season.season()
-    v = levers.debut(pd.read_csv(levers.FORECASTS), LIVE)
-    run, day = live(s, v[v.version == settings.JOINED])
-    t = table(run, h, v[v.version == settings.JOINED], who, names)
+    (s, games, who, names, dropped), v = live_season.season(), forecast()
+    run, day = live(s, v)
+    t = table(run, h, v, who, names)
     TABLE.parent.mkdir(parents=True, exist_ok=True)
     t.to_csv(TABLE, index=False, float_format="%.3f")
     t = t[t.poss * live_season.GAMES / len(games) >= settings.REGULAR].reset_index(drop=True)

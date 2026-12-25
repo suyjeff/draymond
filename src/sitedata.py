@@ -20,14 +20,13 @@ from scipy.linalg import cho_factor, cho_solve
 from scipy.stats import norm
 
 import grade
-import levers
 import live_season
 import odds
 import playing
 import settings
 import simulate
 import today
-from fetch import RAW, SHOTS, clock, get
+from fetch import RAW, SHOTS, again, clock
 from publish import label, played as played_to, saved
 from ratings import ROOT
 
@@ -117,8 +116,7 @@ def lineups(s):
 def trend(s):
     """Everyone's rating at the start of every week and now, against an average player: {end: players x weeks}. The first is
     the forecast from before the season. Also the parts of that forecast, the day of every game, and what it was all made from."""
-    v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
-    v = v[v.version == settings.JOINED]
+    v = today.forecast()
     run, day = today.live(s, v)
     v = v.set_index("player")
     level = lambda x: x - np.average(x, weights=s.poss, axis=0)
@@ -192,7 +190,7 @@ def plain(v):
 
 
 def table(t):
-    return {"columns": list(t.columns), "rows": [[plain(v) for v in r] for r in t.astype(object).itertuples(index=False, name=None)]}
+    return {"columns": list(t.columns), "rows": [[plain(v) for v in r] for r in zip(*(t[c].tolist() for c in t))]}
 
 
 def ranked(t, per_season=1.0):
@@ -334,13 +332,6 @@ def write(files, folder):
         (folder / name).write_text(text + "\n", encoding="utf-8")
 
 
-def fetch():
-    new = today.LIVE / "new_shots.parquet"
-    new.unlink(missing_ok=True)
-    get(SHOTS.format(y1=T + 1), new)
-    new.replace(today.LIVE / "shots.parquet")
-
-
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         raise SystemExit("Usage: python src/sitedata.py results/latest.json site-data")
@@ -348,7 +339,7 @@ if __name__ == "__main__":
     if not latest or latest["season"] != label(T):                          # publish.py says when that is a fault
         print("No ratings for this season yet.")
         raise SystemExit
-    fetch()
+    again(SHOTS.format(y1=T + 1), today.LIVE / "shots.parquet")
     files = build(latest, Path(sys.argv[1]).with_name("forecasts.csv"))
     if bad := wrong(files, latest):
         raise SystemExit("Not written: " + "; ".join(bad))

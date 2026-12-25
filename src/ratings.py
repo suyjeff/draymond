@@ -17,6 +17,7 @@ import pandas as pd
 from scipy import sparse
 
 ROOT = Path(__file__).resolve().parents[1]
+BUILT, OUT = ROOT / "data" / "built", ROOT / "data" / "forecast"        # the seasons rebuilt into possessions, and what the scripts work out from them
 OFF, DEF = [f"o{i}" for i in range(1, 6)], [f"d{i}" for i in range(1, 6)]
 STATS = {"fg2m": "2s made", "fg2x": "2s missed", "fg3m": "3s made", "fg3x": "3s missed", "ftm": "free throws made", "ftx": "free throws missed",
          "orb": "offensive rebounds", "drb": "defensive rebounds", "ast": "assists", "stl": "steals", "blk": "blocks", "tov": "turnovers", "pf": "fouls"}
@@ -38,7 +39,8 @@ class Season:
     def __init__(self, y, root=ROOT):
         pos = pd.read_parquet(root / "data" / "built" / str(y) / "possessions.parquet")
         gm = pd.read_parquet(root / "data" / "built" / str(y) / "games.parquet")
-        pos = pos[~pos.tech & ~pos.garbage & ~pos.heave]
+        full = pos[~pos.tech]                                            # garbage time included
+        pos = full[~full.garbage & ~full.heave]
         home = pos.game.map(gm.set_index("game").home).to_numpy()
         self.y, self.game = y, pos.game.to_numpy()
         self.home = np.where(pos.off.to_numpy() == home, 1.0, -1.0)     # +1 when the home team has the ball
@@ -47,19 +49,17 @@ class Season:
         self.players, code = np.unique(both, return_inverse=True)
         code = code.reshape(both.shape)
         self.o, self.d = code[:, :5], code[:, 5:]
-        order = {g: i for i, g in enumerate(np.unique(self.game))}
-        self.half = np.array([order[g] % 2 for g in self.game])
+        games, place = np.unique(self.game, return_inverse=True)
+        order, self.half = {g: i for i, g in enumerate(games)}, place % 2
         n = len(self.players)
         self.poss = np.bincount(self.o.ravel(), minlength=n) + np.bincount(self.d.ravel(), minlength=n)
-        self._box(y, root, order)
+        self._box(y, root, order, full)
 
-    def _box(self, y, root, order):
+    def _box(self, y, root, order, full):
         b = pd.read_csv(root / "data" / "raw" / str(y) / "box.csv", low_memory=False)
         b = b[(b.season_type_id == 2) & b.game_id.isin(order)]
         s = box_lines(b)
         # The box score covers whole games, garbage time included, so its possessions have to as well.
-        full = pd.read_parquet(root / "data" / "built" / str(y) / "possessions.parquet", columns=["game", "tech"] + OFF + DEF)
-        full = full[~full.tech]
         long = pd.DataFrame({"player": full[OFF + DEF].to_numpy().ravel(), "half": np.repeat(full.game.map(order).to_numpy() % 2, 10)})
         self.box, self.box_poss = [], []
         for h in (0, 1):
