@@ -23,3 +23,14 @@ def test_a_failing_test_still_fails(tmp_path):
     assert run("-m", "pytest", "-q", tmp_path / "test_a.py")[0] == 1
     (tmp_path / "test_a.py").write_text("def test_a():\n    pass\n")
     assert run("-m", "pytest", "-q", tmp_path / "test_a.py")[0] == 0
+
+
+@pytest.mark.parametrize("by_hand, there", [({}, ["1", "1", "1"]), ({"OMP_NUM_THREADS": "3"}, ["3", None, None])])
+def test_one_thread_unless_set_by_hand(tmp_path, monkeypatch, by_hand, there):
+    names = ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"]
+    for k in names:
+        monkeypatch.delenv(k, raising=False)
+    for k, v in by_hand.items():
+        monkeypatch.setenv(k, v)
+    (tmp_path / "a.py").write_text(f"import os\nprint([os.environ.get(k) for k in {names}])\n")
+    assert run(tmp_path / "a.py")[1] == f"{there}\n"

@@ -12,7 +12,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python src/rebuild.py 2015    # possessions with ten players
 .venv/bin/python src/check.py 2015      # compare with the official box score
 .venv/bin/python src/board.py           # redraw the build board
-.venv/bin/python -m pytest -q
+bash tests/all.sh                       # every test, four files at a time, about two minutes on four processors
 ```
 
 Seasons are named by the year they start. `data/` is not in git; rerun the commands to rebuild it.

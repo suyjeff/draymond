@@ -3,12 +3,22 @@
 
 pyarrow, which reads our data files, now and then crashes while Python closes, after the script has done its work. The run then shows
 as failed. This writes out what is left to print and stops there, without the closing steps, and passes on the script's own exit code.
+
+It also keeps numpy to one thread a process. Most of our scripts and the tests already share the work among several processes, and with a
+few threads each they wait on each other: four test files at once took 56 seconds, and 14 this way.
 """
 import os
 import runpy
 import sys
 import traceback
 from pathlib import Path
+
+
+def one_thread():
+    """Only works before numpy is first imported. If one of these is already set by hand, that number stays."""
+    names = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")           # the last is for Macs
+    if not any(os.environ.get(k) for k in names):
+        os.environ.update({k: "1" for k in names})
 
 
 def code(why):
@@ -38,6 +48,7 @@ def main(args):
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1:] == ["-m"]:
         raise SystemExit(__doc__)
+    one_thread()
     done = main(sys.argv[1:])
     try:
         sys.stdout.flush()
