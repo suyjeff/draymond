@@ -164,14 +164,13 @@ def passes(table, group):
 
 
 def save(P, pick):
-    """The sizes for every season, and this season's in git. A saved size is never remade. It belongs to the model as it was
-    when this season's forecast was saved, so with a lever switched on it is left alone."""
+    """The sizes for every season, and this season's in git. A saved size is never remade."""
     unsure = P[P.season == P.season.max()].unsure.iloc[0]
     rows = pd.DataFrame([{"season": T, **{f"{k}_part": v for k, v in asdict(fit(P, T, h, P[P.season == T].unsure.iloc[0] if T in set(P.season) else unsure)).items()}} for T, h in pick.items()])
     now = rows[rows.season == settings.TRACKED]
-    if not settings.SWITCHED_ON and SAVED.exists() and not np.allclose(pd.read_csv(SAVED), now, rtol=1e-3, atol=1e-3):
+    if SAVED.exists() and not np.allclose(pd.read_csv(SAVED), now, rtol=1e-3, atol=1e-3):
         raise SystemExit("These settings or data give other ranges than the ones saved for this season, and those are never remade. Nothing was changed.")
-    if not settings.SWITCHED_ON and not SAVED.exists():
+    if not SAVED.exists():
         now.to_csv(SAVED, index=False, float_format="%.6f")
     rows.to_parquet(OUT / "stage8_sizes.parquet")
 

@@ -20,10 +20,9 @@ import sitedata
 import update
 from fetch import RAW
 from model import History
-from players import run_all, shares
+from players import current, run_all, shares
 from ratings import ROOT
 from stage3 import NEXT
-from stage4 import saved_options
 
 SAVED, PARTS = ROOT / "reference" / "careers.csv", ROOT / "reference" / "levers" / f"{settings.TRACKED}_parts.csv"
 
@@ -81,7 +80,7 @@ def seasons(H, runs):
 def coming():
     """The parts of the saved forecast for the season being played. Making that forecast again has to give the same numbers."""
     T, H = settings.TRACKED, History(range(settings.TUNE[0], settings.TRACKED))
-    opt = saved_options("stage7")[NEXT]
+    opt = current()[NEXT]
     coef, everyone = H.backtest(opt, [T], final=True)[T]["coef"], np.arange(H.n)
     v = pd.read_csv(levers.FORECASTS)
     v = v[v.version == settings.JOINED].set_index("player").loc[H.players, ["off", "def"]]
