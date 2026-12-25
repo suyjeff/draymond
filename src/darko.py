@@ -6,8 +6,8 @@ Its CSV button gives one file per season. Save each as data/raw/darko/<year the 
 https://www.darko.app/?season=<year it ends>.
 
 What to keep in mind: those past ratings come from the DARKO of today, which may have been tuned on seasons we ask it to
-forecast. It also knows a rookie's draft slot and height, where ours gives every newcomer the same start.
-The rules for the comparison are in settings.py.
+forecast.
+The rules for the comparison are in docs/stages.md, under Next to DARKO.
 """
 import numpy as np
 import pandas as pd

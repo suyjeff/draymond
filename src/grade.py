@@ -6,7 +6,7 @@ Adds to three files next to latest.json, on the `results` branch:
     forecasts.csv   every forecast of a game in the next two days, with the time it was made. Rows are only ever added
     wins.csv        each team's expected wins and 80% range, once a week, to be graded when the season is over
     grades.json     how the forecasts have done, and the alarms
-The rules are in settings.py, stage 19. "saved" forecasts were written before the games; "replayed" ones are made again from the
+The rules are in docs/stages.md, stage 19. "saved" forecasts were written before the games; "replayed" ones are made again from the
 ratings at the start of each week, the way past seasons were tested. The two are never mixed.
 """
 import json

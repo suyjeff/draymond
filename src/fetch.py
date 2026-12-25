@@ -2,8 +2,8 @@
 
 Add --tracking for the league's season totals from player tracking (since 2013-14) and hustle stats (since 2016-17: our
 source's 2015-16 hustle file is a copy of the next season's).
-`python src/fetch.py --live` gets only what today.py and simulate.py need from past seasons
-(about 8 MB, 15 seconds)."""
+Add --again to replace files fetched while the season was still being played.
+`python src/fetch.py --live` gets only what today.py and simulate.py need from past seasons (about 8 MB, 15 seconds)."""
 import sys, tarfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

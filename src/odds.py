@@ -3,7 +3,7 @@
 The odds are Bet Better's (https://betbetter.world/studies), published by Edward Glush under CC BY 4.0:
 https://data.mendeley.com/datasets/5mygfmbjsj/1. The site only gives files to a browser, so save
 nba_2021_2026_closing_prices_vs_results.csv from that page into data/raw/odds/. Without it, only our own side is scored.
-The rules are in settings.py.
+The rules are in docs/stages.md, stage 11.
 """
 from concurrent.futures import ThreadPoolExecutor
 

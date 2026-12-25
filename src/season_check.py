@@ -1,7 +1,7 @@
 """Are the season simulations any good? Usage: python src/season_check.py   (about 2 minutes, after src/playing.py)
 
 Plays out every season since 2014-15 from four points in it, with what was known then, and compares with what happened. Also
-picks the two settings simulate.py needs and saves them. The rules are in settings.py under stages 17 and 18.
+picks the two settings simulate.py needs and saves them. The rules are in docs/stages.md, stages 17 and 18.
 """
 from concurrent.futures import ProcessPoolExecutor
 from itertools import product

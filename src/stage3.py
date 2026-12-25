@@ -1,7 +1,7 @@
 """Try each improvement in turn and keep it only if next season's miss shrinks. Usage: python src/stage3.py
 
 For every target season, a setting is chosen by how well it forecast the seasons before that one, never the season itself.
-The rule for keeping an improvement is in settings.py. At the end, each kept improvement is taken out again on its own,
+The rule for keeping an improvement is in docs/stages.md, stage 3. At the end, each kept improvement is taken out again on its own,
 to see whether it still helps next to the others. That check only informs; it doesn't change what is kept.
 """
 import itertools, time

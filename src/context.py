@@ -1,6 +1,6 @@
 """Game dates and big leads. leads.py uses these to follow the ratings with big leads taken out.
 
-The test that dropped leads and rest was in this file (commit `def6f00`). Its rule is in settings.py, stage 12. That players
+The test that dropped leads and rest was in this file (commit `def6f00`). Its rule is in docs/stages.md, stage 12. That players
 do worse with a lead was shown by Jeremias Engelmann, says the page on BPM 2.0, which corrects teams for it by 0.35 points
 per 100 for each point ahead, half of it on each side: https://www.basketball-reference.com/about/bpm2.html. The size here is
 our own, fitted every season.

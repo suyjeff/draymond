@@ -2,7 +2,7 @@
                                                        python src/injuries.py           (the test, after src/playing.py)
 Once the regular season of 2026-27 is over, the test ends with the verdict of the retest. Run src/levers.py and --fetch first, for the last games.
 
-Playing time only, and nothing here is used by the forecasts we publish. The rules are in settings.py under stage 20.
+Playing time only, and nothing here is used by the forecasts we publish. The rules are in docs/stages.md, stage 20.
 The reports are the league's own PDFs, at URL below. Only the text of the one report a day that counts is kept, in
 data/raw/<season>/reports.json.gz (1.4 MB for all seasons). Reading them needs `pdftotext`, from poppler. --look shows how well they were read.
 """
@@ -350,7 +350,7 @@ def seen(P, M, G):
 
 
 def retest(P, M, G):
-    """The rule of the retest in settings.py: `listed` against stage 16. Of the season being played, these are its clean games only."""
+    """The rule of the retest in docs/stages.md, stage 20: `listed` against stage 16. Of the season being played, these are its clean games only."""
     y = settings.TRACKED
     minutes, games = judged(P, M, "listed", "stage16", [("clean games", [y]), ("2019-20 to 2026-27", [*settings.REPORTED, *settings.EXAM, y])])
     gain, sure = odds.closer(G[G.season == y], "listed chance", "stage16 chance")

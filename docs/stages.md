@@ -2,9 +2,13 @@
 
 Every stage of the model in the order it was built: what was tried, the rule set beforehand, and what happened, failures included. Stage 13 is the big-leads lever, described [at the end](#levers-ideas-followed-through-2026-27).
 
-A "±" is one standard error, from redrawing whole team-seasons. Commands run from the top of the repo.
+A "±" is one standard error, from redrawing whole team-seasons, and that is what "margin of error" means here. Commands run from the top of the repo.
 
-Scripts that only tested ideas we dropped were deleted on December 25, 2026. Commit `def6f00` is the last one that has them. To run one again: `git worktree add ../experiments def6f00 && ln -s "$PWD/data" "$PWD/.venv" ../experiments/`, then run it there.
+**Two spans.** "FORECAST" is 2015-16 to 2022-23, which every choice is made on. "The exam seasons" are 2023-24 to 2025-26, untouched until stage 5. In stages 3 to 10 a season's settings come from earlier seasons only, and the exam seasons use the ones chosen for 2023-24. The exception is stage 8, which sizes a season's ranges on every season before it. From stage 11 on, each stage says how its settings are chosen. They are in `src/settings.py`.
+
+**Rules come first.** Each stage's rule was written before its results. Where the rule has a commit of its own, git shows it: stage 5 `5def608`, 11 `940138c`, 12 `992d5d1`, 13 `474d84a`, 14 `a5adb80`, `1649e35` and `b2317c1` (one per round), 15 `bcaa82f`, 16 and 17 `5fd4208`, 18 `037cb3c`, 19 `d16ea78` and `9c32ccd`, 20 `267aa7a`, its retest `f1eb25e`, 22 `d3842b2`, the levers `e974028`, and what a small pass means for them `2b2fb78`. The rules of stages 3, 4, 6 to 10 and the DARKO comparison were committed together with their results, so for those there is only our word. All of them stood in `src/settings.py` before they moved here, so `git log -p src/settings.py` has the first wording.
+
+Scripts that only tested ideas we dropped were deleted on December 25, 2026. Commit `def6f00` is the last one that has them. To run one again: `git worktree add ../experiments def6f00 && ln -s "$PWD/data" "$PWD/.venv" ../experiments/`, then run it there. That commit's `src/settings.py` also has every value that was tried.
 
 ## Stage 1: possessions
 
@@ -124,7 +128,7 @@ Play-by-play never says where the defenders stand. The NBA's own [tracked gravit
 - **The guess is decent, but the box score already knows most of it.** For players left out of the fit it explains 78% of the differences in tracked gravity. The box score alone explains 76%.
 - **What teammates do says less.** The better-shots half of the first idea has a 0.61 correlation with tracked gravity, and the better-shooting half 0.14. Added to the other clues, neither they nor the league's matchup files improved the guess, so they were left out. Matchup time is shared out to about one defender per player, which hides double teams.
 - **Would real tracked gravity help?** Maybe. In a one-off check on 2026-27, a player one standard deviation up in tracked gravity was worth 1.0 ± 0.4 points per 100 more than his box score said, using box-score weights from 2012-13 to 2022-23. The part of it that his box score and shot types can't guess was worth 0.5 ± 0.5, too noisy to call.
-- **Two runs, not one.** The first run told self-made shots apart by the league's shot labels, and gave outliers -0.003 ± 0.014. Those labels got far more common over the years, so the clue now uses assisted and unassisted makes. The second run is the one in the table.
+- **Two runs, not one.** The first run told self-made shots apart by the league's shot labels, and gave outliers -0.003 ± 0.014. Those labels got far more common over the years, so the clue now uses assisted and unassisted makes. The second run is the one in the table. The guess was designed after the first gravity idea had failed. Its design was picked only by how well it matches tracked gravity on players left out of the fit, never by forecast error. The rule stayed the same, but these seasons had been looked at, so a pass would have counted for less.
 - A player's own tracked number is never used to guess his past seasons.
 
 ## Stage 5: final exam
@@ -136,9 +140,9 @@ Play-by-play never says where the defenders stand. The NBA's own [tracked gravit
 .venv/bin/python src/players.py Curry Green        # every season's forecast for anyone, by last name, next to DARKO's
 ```
 
-The model was frozen in commit `5def608`, rules included, then forecast 2023-24 to 2025-26 once. **It passed the main test and narrowly failed the other.**
+The model was frozen in commit `5def608`, rules included, then forecast 2023-24 to 2025-26 once. All three seasons use the settings stage 3 chose for 2023-24. Weights, aging and carry-over are still learned from every season before the one being forecast, as they would be in real use. **It passed the main test and narrowly failed the other.**
 
-**1. Beat the stage 2 blend on outliers and be no worse overall: passed.** Every gain below is larger than its margin of error, except for the two kinds of outliers taken separately.
+**1. Beat the stage 2 blend on outliers and be no worse overall: passed.** The rule: outliers' miss is smaller than the blend's, and neither regulars nor game margins are worse. The pass is solid if the outliers' gain is also larger than its margin of error, which it is. Every gain below is, except for the two kinds of outliers taken separately.
 
 | Group | Blend's miss | This model's miss | Gain |
 |---|---|---|---|
@@ -154,7 +158,7 @@ The outlier gain is only just past its margin of error, and nearly all of it com
 
 **2. Between 75% and 85% of regulars land inside their 80% range: failed, at 74%** (431 of 586, give or take 3 points). By season: 77%, 72%, 71%. The ranges were sized on 2015-16 to 2022-23, where they held 81% of the time for seasons left out of the fit. Misses grew in the exam seasons, for the blend too. How much single possessions vary hardly changed, so luck on single possessions doesn't explain it. Stage 8 found what did grow: how far whole teams end up from their forecast.
 
-What else the exam showed. None of it changes the model:
+What else the exam showed. By the rule none of it could change the model or the verdict:
 
 - **Who he guards helps.** Taking matchups out makes the miss on regulars 0.095 ± 0.034 larger and on outliers 0.133 ± 0.049 larger.
 - **What opponents do with him on the floor doesn't.** Without it, 0.006 ± 0.022 larger. Over more seasons it does help (stage 14), so it stays.
@@ -168,9 +172,11 @@ Ranges cover the result with a player on the floor, not his own value, which nob
 .venv/bin/python src/darko.py                      # score DARKO's forecasts the way ours are scored
 ```
 
-[DARKO](https://www.darko.app/about), by Kostya Medvedovsky, is a leading public model and, like ours, a forecast. Its leaderboard for a past season shows each player as he stood before his team's opening game, which is when our forecast is made too. The rules were written in `settings.py` before any score was seen. The top of `darko.py` says where to get its files.
+[DARKO](https://www.darko.app/about), by Kostya Medvedovsky, is a leading public model and, like ours, a forecast. Its leaderboard for a past season shows each player as he stood before his team's opening game, which is when our forecast is made too. The top of `darko.py` says where to get its files.
 
-The main result is the three exam seasons. A positive gain means our miss was smaller.
+The rules, written before any score was seen: the main result is the exam seasons, the only ones that had no say in building our model. DARKO gets the same help as ours, so what its points are worth, the home edge and players it has no rating for are learned from earlier seasons. Its ratings start in 2015-16 here, so 2016-17 is the first season it can be scored on. One model beats the other in a group only if the gap is larger than its margin of error. Nothing here changes ours.
+
+A positive gain means our miss was smaller.
 
 | Group | DARKO's miss | Our miss | Gain, 2023-24 to 2025-26 | Gain, 2016-17 to 2025-26 |
 |---|---|---|---|---|
@@ -196,7 +202,7 @@ This isn't a verdict on DARKO. It is built to update after every game, and we on
 
 The scripts were `src/stage6.py`, for all three ideas, and `src/fades.py`, for how fast each box-score stat goes stale (commit `def6f00`).
 
-Three more ideas, tested on top of the stage 3 model and dropped. The rule, set beforehand: regulars have to gain more than the margin of error over 2015-16 to 2022-23 with outliers and game margins no worse, and then it has to repeat on the exam seasons.
+Three more ideas, tested on top of the stage 3 model and dropped. The rule, set beforehand: regulars have to gain more than the margin of error over 2015-16 to 2022-23 with outliers and game margins no worse, and then it has to repeat on the exam seasons, with regulars and game margins no worse. Those seasons were no longer untouched, but nothing about these ideas was chosen on them. Even after a pass the real test would be 2026-27. The third idea was written down later than the first two, before its first run, and judged by the same rule.
 
 | Idea | Regulars, 2015-16 to 2022-23 | Outliers | Game margins | Regulars, exam seasons |
 |---|---|---|---|---|
@@ -209,7 +215,7 @@ Three more ideas, tested on top of the stage 3 model and dropped. The rule, set 
 - Valuing stats by position and role is [BPM's idea](https://www.basketball-reference.com/about/bpm2.html). The measures are ours: the league's roster listing, and shots, free throws, assists and turnovers per 100.
 - Tracking comes as whole-season totals, so it can't go through the halves the box score uses. It corrects the forecast one step later instead. The camera data itself, where everyone stands, isn't in these files.
 - Our source's 2015-16 hustle file is a copy of 2016-17's (485 of 485 players match 2016-17, 386 match 2015-16), so hustle stats start in 2016-17.
-- `fades.py` finds that steals, blocks, rebounds and shooting accuracy stay useful for longer than shots tried. That is broadly the order of [DARKO's half-lives](https://www.darko.app/about), except that turnovers fade faster here. The rates tested are in `src/settings.py`: ours, rounded into five groups. The model still fades every stat at one rate.
+- `fades.py` finds that steals, blocks, rebounds and shooting accuracy stay useful for longer than shots tried. That is broadly the order of [DARKO's half-lives](https://www.darko.app/about), except that turnovers fade faster here. The rates tested are ours, rounded into five groups: 0.2 for shots and free throws tried, 0.35 for assists, turnovers and fouls, 0.5 for rebounds, blocks, two-point and free-throw accuracy, 0.65 for steals and 0.85 for three-point accuracy. The model still fades every stat at one rate.
 
 How much a stat still counts for each season it is older (0.30 means 30%), over 2015-16 to 2022-23. The range is what comes out with one season left out. The last two columns are the share of next season's differences between players that stays unexplained:
 
@@ -235,9 +241,9 @@ How much a stat still counts for each season it is older (0.30 means 30%), over 
 .venv/bin/python src/newcomers.py       # both steps (under a minute)
 ```
 
-Everyone who had never played used to get the same forecast. Now a newcomer starts from his draft slot, age and height, the three facts [DARKO starts from](https://www.darko.app/about). What each is worth is learned from earlier seasons' newcomers. The starting point then fades as he plays: after 500 possessions, half of it is left. **Both steps are in the model.**
+Everyone who had never played used to get the same forecast. Now a newcomer starts from his draft slot, age and height, the three facts [DARKO starts from](https://www.darko.app/about). What each is worth is learned from earlier seasons' newcomers. The starting point then fades as he plays: after 500 possessions, half of it is left. **Both steps are in the model** since December 22, 2026.
 
-The rule, set beforehand: the group a step is meant for has to gain more than its margin of error with regulars and game margins no worse, and none of the three may get worse on the exam seasons.
+The rule, set beforehand: the group a step is meant for has to gain more than its margin of error with regulars and game margins no worse, and none of the three may get worse on the exam seasons. Step 1 is judged on newcomers with at least 2,000 possessions, step 2 on "barely known" players: some possessions before, but fewer than 4,000. Step 2 is tried on top of step 1.
 
 | Gain | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
 |---|---|---|
@@ -251,7 +257,7 @@ The rule, set beforehand: the group a step is meant for has to gain more than it
 - **Height matters most, and on defense.** 3.5 inches are worth about 1.1 points per 100 there and nothing on offense. The first pick is worth about 1.8 more than an undrafted player of the same age and height, and two years of age about 0.8.
 - **Step 2 fixes a flaw.** A player with a handful of possessions used to count as nearly average the next season, better than someone who had never played.
 - 500 possessions was the smallest value tried. Smaller ones weren't tried, because the exam seasons had been seen by then.
-- **DARKO's own starting numbers** in place of ours gained -0.003 ± 0.023 on newcomers in the first span and 0.131 ± 0.084 in the second. They were for comparison only (commit `def6f00`): the files start in 2015-16, so there was less to learn from, and they come from today's DARKO.
+- **DARKO's own starting numbers** in place of ours gained -0.003 ± 0.023 on newcomers in the first span and 0.131 ± 0.084 in the second. They were for comparison only (commit `def6f00`): the files start in 2015-16 and have to be downloaded by hand, so there was less to learn from, and they come from today's DARKO, which may have been tuned on these seasons.
 - The size of the draft effect moved around from year to year as seasons were added. College stats aren't used.
 
 ## Stage 8: wider ranges
@@ -262,21 +268,21 @@ The rule, set beforehand: the group a step is meant for has to gain more than it
 
 The exam's 80% ranges held 74% of the time. **They are now a little wider: about 4.7 points per 100 each way for a typical regular in 2026-27, up from 4.55.** The exam's were sized on seasons up to 2022-23. Now each season's are sized on every season before it, and nothing later.
 
-- **Why they missed.** A miss is part luck from game to game and part season-long surprise. Luck barely grew. The season-long part did: from about 6 before 2023-24 (as a variance) to 7, 9 and 13. Most of it is whole teams doing far better or worse than expected. We don't know why.
+- **Why they missed.** A miss is part luck from game to game and part season-long surprise. Luck barely grew, from 43,000 to 51,000 per possession. The season-long part did: from about 6 before 2023-24 (as a variance) to 7, 9 and 13. Most of it is whole teams doing far better or worse than expected. We don't know why. The bell curve itself fits, and among regulars the ranges held equally well for players with many and with few possessions. All this was looked at before the rule was written.
 - **It may be chance.** There are only 30 teams a season, and the growth is 1.8 times its margin of error. Sized this way, ranges held 79% of the time over 2016-17 to 2025-26, but 80%, 74% and 70% in the last three. If the coming seasons are like 2025-26, these are still too narrow.
 - **For players we have seen little of they are too narrow.** With fewer than 4,000 possessions behind them, 74% landed inside, and 68% in the exam seasons. The ranges are sized on regulars.
 
-Three steps were tried on top (commit `def6f00`), with the rule set beforehand: lower the range score (the width, plus a fine for landing outside, [credited to Gneiting and Raftery](https://en.wikipedia.org/wiki/Scoring_rule)) by more than its margin of error over 2017-18 to 2022-23, and be no worse on the exam seasons. **None passed.**
+Three steps were tried on top (commit `def6f00`), each on top of what was kept before it, with the rule set beforehand: lower the range score by more than its margin of error over 2017-18 to 2022-23, and be no worse on the exam seasons. For the third step regulars may get no worse either. The score is the width plus 10 times however far the result landed outside, [credited to Gneiting and Raftery](https://en.wikipedia.org/wiki/Scoring_rule). It is lowest on average for the true 80% range. How much more recent seasons count is chosen for each season from the ones before it, and the third step fades at the rate of stage 7's step 2. The exam seasons' misses had been seen, so they could only veto. **None passed,** so all seasons count alike and the sizes come from the misses alone.
 
 | Step | Judged on | Gain, 2017-18 to 2022-23 | Gain, exam seasons |
 |---|---|---|---|
-| Measure luck from how much results jump between games | Regulars | 0.006 ± 0.026 | -0.008 ± 0.023 |
+| Measure luck from how much results jump between games, in the latest season | Regulars | 0.006 ± 0.026 | -0.008 ± 0.023 |
 | Count recent seasons more | Regulars | 0: counting all alike did best every time | 0 |
 | Wider for players we have seen little of | Those players | 0.039 ± 0.145 | 0.448 ± 0.152 |
 
 The last one helped a lot on the exam seasons and hardly before them. Taking it now would mean changing the rule after seeing the result.
 
-This season's sizes are saved in `reference/levers/2026_ranges.csv` and are never remade. `src/levers.py` shows how many regulars are inside so far: 85% of 200 after 436 games, with ranges that are still wide because few games have been played. The reading that counts is at the end of the regular season, and should be 75% to 85%. One season swings by about 6 points on luck alone.
+This season's sizes are saved in `reference/levers/2026_ranges.csv` and are never remade. `src/levers.py` shows how many regulars are inside so far: 85% of 200 after 436 games, with ranges that are still wide because few games have been played. The reading that counts is at the end of the regular season, and should be 75% to 85%. One season has only 30 teams and swings by about 6 points on luck alone (the rule had guessed 5).
 
 ## Stage 9: audit and retuning
 
@@ -290,7 +296,7 @@ Done on 2026-12-23, to find out whether the model computes what it claims, and w
 
 - Destroying all results from the forecast season on changed the forecast by exactly 0, so it doesn't peek.
 - In made-up leagues with known answers, estimates came back at the right size: slope 0.99 ± 0.02 for regulars. The top 3% of players came back less exactly, 0.84 ± 0.12.
-- **Our bar was too easy.** Every ± in this file is one standard error. Ideas made of random numbers passed stage 3's rule up to 33% of the time and stage 4's up to 17%. New ideas now need two.
+- **Our bar was too easy.** Every ± in this file is one standard error. Ideas made of random numbers passed stage 3's rule up to 33% of the time and stage 4's up to 17%. New ideas now need two (`BAR`). Rules already written, such as the one for levers, stay as they are, but a pass by less than two is only a lead.
 - **What that means for past results.** On the exam, the gain on regulars (0.240 ± 0.097) and on games (0.137 ± 0.062) clears two. The gain on outliers (0.145 ± 0.130) doesn't. It did over 2015-16 to 2022-23 (0.226 ± 0.083), but those seasons built the model. So "better on outliers" is still unproven.
 - Teams score less when ahead: 0.15 to 0.27 points per 100 less for each point of lead. Correcting for it moves some regulars' ratings by up to 0.8 but doesn't improve forecasts.
 
@@ -301,7 +307,9 @@ Done on 2026-12-23, to find out whether the model computes what it claims, and w
 | 2015-16 to 2022-23 | 14.63 | 13.47 | 13.24 |
 | 2023-24 to 2025-26 | 16.19 | 14.46 | 14.02 |
 
-**4. Retuning failed.** Choosing the pulls, the padding and the fades together gained -0.003 ± 0.013 on games and -0.017 ± 0.022 on regulars over 2015-16 to 2022-23, and -0.003 ± 0.022 and -0.054 ± 0.041 on the exam seasons. Even the best combination in hindsight barely differs from ours.
+**4. Retuning failed.** The pulls and the padding were picked on 2012-13 to 2014-15 for one-season ratings, before older seasons, aging and the defensive evidence were added, and the fades one step at a time. Here the five are chosen together: every season gets the combination with the smallest miss over the seasons before it, from 2014-15 on. Everything else stays as chosen for 2023-24 in both versions. The rule, written after the table above and before any combination was run: over 2015-16 to 2022-23 game margins gain more than their margin of error with regulars and outliers no worse, and none of the three gets worse on the exam seasons.
+
+Choosing them together gained -0.003 ± 0.013 on games and -0.017 ± 0.022 on regulars over 2015-16 to 2022-23, and -0.003 ± 0.022 and -0.054 ± 0.041 on the exam seasons. Even the best combination in hindsight barely differs from ours. (The old fades had been picked with all of 2015-16 to 2022-23 in view, which favors them there, but not on the exam seasons.)
 
 **5. Learning during the season would help more than any tuning.** In a one-off check, correcting the forecast with the season's results so far, ten times a season, cut the miss on later games by 0.17 ± 0.04 points over 2015-16 to 2022-23 and 0.29 ± 0.09 on the exam seasons. Stage 10 builds it.
 
@@ -324,17 +332,27 @@ Tested on past seasons week by week (`src/update.py` in commit `def6f00`), each 
 | Rest of season, outliers | 0.19 ± 0.11 | 0.46 ± 0.19 |
 | Game margins | 0.16 ± 0.04 | 0.29 ± 0.09 |
 
-Four more ideas were tested on top and dropped. Gains are for regulars over the rest of the season:
+The rule, written before any step was run on games in their true order. Every Monday the forecast is corrected with the games played before that day, and scored on the week that follows. The forecast from before the season is the starting point and is never remade. Five steps, in this order, each on top of what was kept before it:
+
+- `results`: how teams did with each player on the floor, against the forecast. `pull_off` and `pull_def` hold every player to his forecast until there is evidence.
+- `box`: his box scores this season against what the forecast implied. They count for half after `settle` possessions, and how much of such a change lasts is learned from the seasons before.
+- `team`: a team can surprise as a whole, so its players don't get all the credit or blame. `team` holds that to zero.
+- `luck`: hot and cold shooting on threes and free throws is taken out of the results, all of it for the defense and half for the offense, as in the model.
+- `recent`: a week counts for a little less with every week that passes, results and box scores alike.
+
+Every season's settings are the ones with the smallest miss over the seasons before it, from 2014-15 on. A step stays if regulars gain more than two margins of error with outliers and game margins no worse, and none of the three gets worse on the exam seasons.
+
+`results` passed, with a pull of 8,000 on both ends. The other four were dropped. Gains are for regulars over the rest of the season:
 
 | Idea | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
 |---|---|---|
 | This season's box scores | 0.010 ± 0.029 | 0.004 ± 0.035 |
-| A whole team can surprise | 0.002 ± 0.009 | 0.024 ± 0.021 |
+| A whole team can surprise (games on the exam seasons: 0.017 ± 0.012) | 0.002 ± 0.009 | 0.024 ± 0.021 |
 | Take out hot and cold shooting | -0.022 ± 0.035 | 0.021 ± 0.044 |
 | Recent weeks count more | 0.004 ± 0.005 | -0.012 ± 0.008 |
 
-- **The first way of scoring this was wrong, and was replaced.** It added up the weekly misses over a season, which lets an overreaction in one week cancel the luck that caused it. On pure noise it showed a gain of 0.60. The rule in `src/settings.py` says what changed and when. Earlier stages forecast each season once, so they don't have this problem.
-- **What isn't a fresh test.** A quick look at the main idea on the exam seasons came before the rule. The fresh test is this season's games from 2026-12-23 on, which `today.py` tracks. After 436 games the correction had gained 0.01 ± 0.13, about what's expected this early: in past seasons most of the gain came late.
+- **The first way of scoring this was wrong, and was replaced.** It added up the weekly misses over a season, which lets an overreaction in one week cancel the luck that caused it. On pure noise it showed a gain of 0.60. It was replaced after the first run and before the new measure was computed: players are now judged by freezing the forecast, as described above. The first run's results for regulars (1.05 for `results`, 0.16 `box`, 0.07 `team`, -0.28 `luck`, -0.05 `recent`) mean nothing. Game margins don't have the problem. They were seen in that run, where only `results` gained more than its margin of error. The steps, settings, order and the rest of the rule stayed. Earlier stages forecast each season once, so they don't have this problem.
+- **What isn't a fresh test.** A quick look at the main idea on all seasons came before the rule, with one pull for both ends and games ordered by number (stage 9). The fresh test is this season's games from 2026-12-23 on, which `today.py` tracks. After 436 games the correction had gained 0.01 ± 0.13, about what's expected this early: in past seasons most of the gain came late.
 - **Ranges aren't updated.** The 80% ranges from stage 8 belong to the forecast made before the season.
 - The settings the test chose for each past season are in `reference/pulls.csv`. This season's are saved in `reference/levers/2026_update.csv` and stay fixed.
 - Game dates come from sportsdataverse's schedules. Game numbers don't follow the calendar when games are moved.
@@ -345,9 +363,18 @@ Four more ideas were tested on top and dropped. Gains are for regulars over the 
 .venv/bin/python src/odds.py                   # our pregame forecasts, and the closing odds if their file is there (under a minute)
 ```
 
-A yardstick only: nothing in the model is changed because of it. The rules were written before the odds were seen. The odds are [Bet Better's](https://betbetter.world/studies), published by Edward Glush as [open data](https://data.mendeley.com/datasets/5mygfmbjsj/1) (CC BY 4.0). The site only gives the file to a browser, so it has to be saved by hand. The top of `odds.py` says which one and where. It ends in March 2026 and misses a handful of other games.
+A yardstick only: nothing in the model is changed because of it. The odds are [Bet Better's](https://betbetter.world/studies), published by Edward Glush as [open data](https://data.mendeley.com/datasets/5mygfmbjsj/1) (CC BY 4.0). The site only gives the file to a browser, so it has to be saved by hand. The top of `odds.py` says which one and where. It ends in March 2026 and misses a handful of other games.
 
 Until here every test was told who was on the floor. A bookmaker isn't, so this one forecasts each game beforehand: stage 10's ratings going into that week, times the minutes each player usually plays, plus the home edge. The Brier score is the squared distance between the chance given to the home team and what happened. Lower is better, and a coin flip gets 0.25.
+
+The rules, written before the odds file had been opened:
+
+- **Games:** every regular-season game in the file that is also in ours, from 2021-22 to 2025-26. The odds are the last ones before tip-off, with the bookmakers' margin taken out.
+- **Ours uses only what was known before the game:** ratings corrected with the games before that week, and each player's usual minutes in his games before that day, starting from last season's average counted as 5 games. Rest, minutes limits and coaching only the market knows.
+- **Two versions,** because we have no record of what was known at tip-off, and a fair one lies between them. "Ours" knows who got into the game, but leaves out anyone expected to play less than 12 minutes: the deep bench plays in blowouts and could give the result away. "Ours, blind" expects the players of each team's last game. (On our side alone, before the odds, they scored 0.2069 and 0.2121.)
+- **A margin becomes a chance** through a bell curve whose width is learned from the seasons before.
+- **Two readings:** the Brier score of both versions minus the market's, and whether ours still counts for more than two margins of error when the result is fitted on both at once.
+- **Expected beforehand:** the market wins clearly on the first. Closing odds are the hardest public forecast to beat.
 
 | 2021-22 to 2025-26, 5,894 games | Brier score | The market's lead |
 |---|---|---|
@@ -357,7 +384,7 @@ Until here every test was told who was on the floor. A bookmaker isn't, so this 
 | Closing odds | 0.2057 | |
 
 - **The market is better, as expected.** What it knows about who plays lies between our two versions, so a fair score for ours does too. Of what the odds add to knowing who is at home, ours gets 80% blind and 92% knowing who played.
-- **We can't show that ours knows anything the market doesn't.** Fitting results on both at once, ours counts for 0.21 ± 0.13 knowing who played and 0.10 ± 0.11 blind, against 0.82 and 0.94 for the market. Neither clears two margins of error.
+- **We can't show that ours knows anything the market doesn't.** Fitting results on both at once, ours counts for 0.21 ± 0.13 knowing who played and 0.10 ± 0.11 blind, against 0.82 and 0.94 for the market. Neither clears two margins of error. The first run gave ± 0.08 for that 0.21, which would have passed. It took every game as independent, which they aren't, so the script was corrected to draw team-seasons again like everywhere else.
 - **Our chances are the right size.** Home teams it gave 70% to 80%, 75% on average, won 73% of the time. Fitted on its own, ours counts for 0.97 ± 0.06, where 1 is perfect.
 - **One lead, not used: rest.** Over 2014-15 to 2020-21, a rested team did 1.3 ± 0.5 points better than our forecast when only its opponent was on the second night of a back-to-back. Adding that would cut our score by 0.0007 ± 0.0004. This was looked at after the odds were in.
 
@@ -367,13 +394,21 @@ The test was the main part of `src/context.py` (commit `def6f00`).
 
 Two things land on players that aren't their doing. Teams ease off when ahead: they score 0.24 ± 0.01 points per 100 less for each point of lead. And a team that played yesterday gives up 1.2 ± 0.1 more per 100 to one that didn't. Jeremias Engelmann showed the first one, according to [the page on BPM 2.0](https://www.basketball-reference.com/about/bpm2.html), which corrects teams for it by 0.35. Ours is measured by season, next to everyone's ratings, the way the home edge is.
 
-Both were tested with the rule written first, and **neither stays**. Gains are over the model without them, with one margin of error. The rule asked for two.
+The rule, written before either was run. Both are taken out the way the home edge is: as a number of their own, fitted each season next to everyone's ratings. The lead counts up to 30 points either way. Rest is 1 if only the defense played yesterday and -1 if only the offense did, and since it is known before a game, the forecast also gets it. Each is tried alone, then both together, against the model without either.
+
+- **Lead** is judged on close-score possessions of the next season, at most 5 points either way, just under half of all. There nobody eases off, so neither version is favored. On all possessions the old ratings are: a good team's players look a little worse in them for easing off, and next season they ease off again. How much of a rating carries over is learned on close possessions too, in both versions. It stays if regulars gain more than two margins of error over 2015-16 to 2022-23, and on all possessions neither games nor regulars get worse by more than two.
+- **Rest** is judged on all possessions. It stays if game margins gain more than two margins of error over 2015-16 to 2022-23.
+- **For both:** none of game margins, regulars and outliers may be worse by more than one margin of error, over either span, by the step's own judge. If both stay, they are used together only if the pair isn't worse than either alone.
+- **Known beforehand,** so not a fresh test: an audit had tried the lead with one fixed size for all seasons, on all possessions only (games -0.014 ± 0.010, regulars -0.023 ± 0.019), and rest was seen to be worth a little after the odds were in (stage 11). Nobody had looked at close possessions. On made-up seasons without a lead effect, this way of measuring finds about 0.01.
+
+**Neither stays.** Gains are over the model without them, with one margin of error.
 
 | | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
 |---|---|---|
 | **Leads**, regulars, close-score possessions | 0.026 ± 0.021 | 0.058 ± 0.029 |
 | Leads, game margins, close-score possessions | -0.019 ± 0.006 | -0.009 ± 0.008 |
 | Leads, game margins, all possessions | -0.009 ± 0.010 | 0.018 ± 0.014 |
+| Leads, regulars, all possessions | -0.014 ± 0.020 | |
 | **Rest**, game margins, all possessions | 0.018 ± 0.011 | 0.027 ± 0.022 |
 | Rest, regulars, all possessions | -0.002 ± 0.003 | -0.014 ± 0.005 |
 
@@ -388,7 +423,20 @@ The script was `src/lessons.py` (commit `def6f00`).
 
 The ideas come from [COOPER](https://www.natesilver.net/p/a-guide-to-cooper-and-sbpm), Nate Silver and Joseph George's college ratings, [George Berry on a WNBA model](https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba), and [Data Dunk](https://datadunknba.substack.com/i/202201103/gap-1-they-treat-every-defender-as-the-same-person) on shot models that don't ask who the defender was. None of them gives formulas, so how each idea is built here is ours. **None of them passed, so the model is as it was.** Each round's rule was committed before it was run.
 
-First, what our forecast still gets wrong was searched for room to gain, over 2014-15 to 2022-23. There was none in a home edge for each team or era, pace, a width of its own for each game, faster growth for tall or busy young players, or a team's leftover carrying over (0.09 ± 0.06). Berry's check on spread came out right: real margins move 1.01 for each point we forecast (± 0.02 if games were independent, so really a bit more).
+The rule. Each idea is tested on its own against the model with the settings of 2023-24 in every season:
+
+1. Over 2015-16 to 2022-23 regulars gain more than two margins of error, and neither outliers nor game margins get worse by more than one.
+2. On the exam seasons none of the three gets worse.
+3. With this many tries one or two in a hundred would pass by luck each time, so a pass also has to do no worse than now next to the closing odds, and
+4. beat its own fake: the same idea with the players shuffled.
+
+`unsure` (moving faster on players we know less) is judged the way stage 10 was. If several pass, they are tested together. As a check on the rule itself, 40 made-up facts about players, pure noise that stays with a player, go through 1 and 2.
+
+**Round two,** written after round one, in which nothing had passed. `pairs` (scorers and defenders rated against each other) had come closest: regulars 0.007 ± 0.016, then 0.049 ± 0.019. It is three facts at once, and who guarded whom is only known from 2017-18 on, so half of the first span can't show what it is worth. Round two takes it apart: `faced` is the two matchup facts of today plus how good the defenders were who guarded him, `better` is the men he guards and the points he saves rated together without that, and `years` is all three, rated from this season and the ones before, each counting half as much as the next. The exam seasons had been seen for this idea, so nothing could go into the model on past seasons alone. The best of the four by regulars since 2018-19 would have been followed as a lever, on games from December 23 on, if it gained more than two margins of error there, beat its fakes and was no worse next to the odds.
+
+**Round three,** the last: is playing time worth a fact? COOPER leans on minutes where it has little else. `trusted` is possessions per game he played in, `played` possessions over the whole season, so missing games counts against him, both against the league's average. Same rule, and for the fakes the numbers go to the wrong players. The idea came from an accident on the exam seasons, so they are no clean test of it, and a pass would have made it a lever and not a part of the model.
+
+First, what our forecast still gets wrong was searched for room to gain, over 2014-15 to 2022-23. There was none in a home edge for each team or for recent seasons, pace, a width of its own for each game, faster growth for tall or busy young players, or a team's leftover carrying over (0.09 ± 0.06). Berry's check on spread came out right: real margins move 1.01 for each point we forecast (± 0.02 if games were independent, so really a bit more).
 
 Gains for regulars, over the model without the idea, with one margin of error. The rule asked for two on the first span and no loss on the second.
 
@@ -410,7 +458,8 @@ Gains for regulars, over the model without the idea, with one margin of error. T
 | Playing time per game as a fact | ours | 0.033 ± 0.019 | -0.019 ± 0.026 |
 | Playing time over the season as a fact | ours | 0.034 ± 0.015 | -0.019 ± 0.026 |
 
-- **A gain that wasn't.** Rating scorers and defenders against each other first looked like the best idea here: 0.049 ± 0.019 on the later seasons, better than all 20 versions with players shuffled, and slightly better next to the closing odds. The code review then found that its numbers weren't set against the league's average, so they grew with playing time. With that fixed the gain was gone. Rating them on several seasons at once, or using only part of it, didn't bring it back (0.000 to 0.006 since 2018-19).
+- **In the code** the rows are called `joint`, `fewer` (two), `pairs`, `calm`, `kinds`, `credit` (two), `team` (two), `lopsided` (two), `unsure`, `trusted` and `played`.
+- **A gain that wasn't.** Rating scorers and defenders against each other first looked like the best idea here: 0.049 ± 0.019 on the later seasons, better than all 20 versions with players shuffled, and slightly better next to the closing odds. The code review then found that its numbers weren't set against the league's average, so they grew with playing time. All four versions were run again with that fixed, only the second run counts, and the gain was gone. What had looked like better defense numbers was mostly playing time. Rating them on several seasons at once, or using only part of it, didn't bring it back (0.000 to 0.006 since 2018-19, with 0.005 ± 0.009 for `pairs`).
 - **So playing time got its own test, and failed it.** It clears the bar on the first span and loses on the second.
 - **We already ask who the defender was**, since stage 3. The simple way, crediting a defender against what his men usually score, correlates 0.99 with rating everyone at once, among regular defenders.
 - **The on-court defense numbers earn their place.** After the exam we said they could be dropped. Over 2015-16 to 2022-23, leaving them out makes regulars' miss 0.044 ± 0.017 larger.
@@ -421,7 +470,17 @@ Gains for regulars, over the model without the idea, with one margin of error. T
 
 The script was `src/gradients.py` (commit `def6f00`).
 
-Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets) by Kostya Medvedovsky, tried on our model. **None is adopted.** The page names the ideas but gives few numbers, so how each is built here is ours. The rule was written beforehand and is in `src/settings.py`. Gains in the misses on regulars, where above 0 is better:
+Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets) by Kostya Medvedovsky, tried on our model. **None is adopted.** The page names the ideas but gives few numbers, so how each is built here is ours. The boosted trees are LightGBM's in DARKO; ours are a small learner of the same kind.
+
+The rule, written beforehand, is stage 14's, parts 1 to 4. The exam seasons had judged many ideas by then, so a pass would have been looked at by hand and not switched on by itself. Nothing passed part 1, so parts 3 and 4 weren't needed. How each is built:
+
+- **Speed and acceleration** get one worth each for all 13 stats. By season, speed is how much a stat changed from the season before last to the last one, and acceleration how much that change changed. By month, speed is his level with a half-life of 120 days minus his level with 480, and acceleration is (30 minus 120) minus (120 minus 480). Gaps without games count as at most 30 days on that clock.
+- **Trees** learn from what our forecast missed in earlier seasons, 3 questions deep: our rating, age, height, draft slot, experience, new team, and each stat's level, speeds and accelerations. Keeping only facts that beat shuffled copies is the idea of Boruta, which DARKO uses. The trees in place of our rating are a comparison, not a candidate.
+- **By the day,** box scores fade at the rate we use now, 0.2 a year, so spring counts more than fall. With two rates, shots, free throws and assists have a half-life of 120 days and the rest 240.
+- **Under 22** a year has a worth of its own, beside the one for years under 27.
+- **Best, second and worst** player on the floor have a worth of their own on each end.
+
+The pull on speeds and the number of trees are chosen for each season from the seasons before it. Gains in the misses on regulars, where above 0 is better:
 
 | Idea | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
 |---|---|---|
@@ -443,7 +502,8 @@ Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets)
 - **It's weaker for trees.** They missed a planted rule worth 1.5 points for players under 25 whose assists rose, and found it at 3. We have about 500 players a season to learn from, so a small real pattern could still be hidden.
 - **Our range of settings isn't to blame.** The strongest pull on speed and the fewest trees were often chosen. Going further, after the fact, only moved the results toward zero (between -0.050 and 0.013).
 - **Dropped before testing:** time off, since players back after a season or more away miss by -0.20 ± 0.28, so we don't sell them short as DARKO once did with Kevin Durant; and one overall trend per player, which could take 0.001 off a miss of 3.45 at most.
-- **Already here:** pulling small samples to the average, box scores first and on-court results later, starting points from draft slot, age and height. **Tried before:** a memory for each stat (stage 6), movers (4), lopsided games (14), recent weeks (10).
+- **Seen before testing,** so the first span is no clean test of the last two rows: players of 21 and under beat their forecast by 2.0 ± 0.6 (28 player-seasons), and the second best scorer on the floor adds less than his rating.
+- **Already here:** pulling small samples to the average, box scores first and on-court results later, starting points from draft slot, age and height. **Tried before:** a memory for each stat (stage 6), movers (4), lopsided games (14), recent weeks (10), moving faster on players we know less (14).
 - The planted effects and the wider settings were one-off checks, and their scripts aren't kept.
 
 ## Stage 16: who plays, and how much
@@ -452,7 +512,15 @@ Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets)
 .venv/bin/python src/playing.py            # test it on past seasons (about 2 minutes, after src/newcomers.py)
 ```
 
-For every game, each player's chance to play and his minutes if he does. It uses his recent minutes, whether he has been playing, how many games in a row he has missed and why, back-to-backs and how far along the season is. Until now a forecast made before the game expected the players of the last one again. **It passes the rule written beforehand, and it's in.** It doesn't touch the ratings.
+For every game, each player's chance to play and his minutes if he does. It uses his recent minutes, whether he has been playing, how many games in a row he has missed and why, back-to-backs and how far along the season is. Before this, a forecast made before the game expected the players of the last one again. **It passes the rule written beforehand, and it's in.** It doesn't touch the ratings. The design is our own.
+
+It knows everyone a team has had in a box score and who hasn't turned up elsewhere since. His minutes are his average when he plays, with recent games counting more (the half-life is learned) and last season's counted as 5 games. The chance is worked out for 1 to 64 team games ahead, through a bell curve. Everything for a season is learned from the seasons before it.
+
+The rule. It replaces the old forecast if
+
+1. over 2015-16 to 2022-23 the typical miss on players' minutes and on game margins both fall by more than two margins of error,
+2. neither gets worse on the exam seasons, and
+3. its Brier score over 2021-22 to 2025-26 is no worse.
 
 | Typical miss | Before | Now | Gain |
 |---|---|---|---|
@@ -461,7 +529,7 @@ For every game, each player's chance to play and his minutes if he does. It uses
 | Game margin, 2015-16 to 2022-23 | 13.00 | 12.92 | 0.079 ± 0.024 |
 | Game margin, 2023-24 to 2025-26 | 14.13 | 14.05 | 0.084 ± 0.044 |
 
-- **Win chances** get a little better too: a Brier score of 0.2105 against 0.2121 over 2021-22 to 2025-26. Knowing exactly who played was worth 0.0048 there, so this finds about a third of what there is to find.
+- **Win chances** get a little better too: a Brier score of 0.2105 against 0.2121 over 2021-22 to 2025-26, a gain of 0.0016 ± 0.0008. Knowing exactly who played was worth 0.0048 there, which was known beforehand, so this finds about a third of what there is to find.
 - **It can't see** a trade, a signing, or the return of someone who hasn't been listed with his team yet this season.
 
 ## Stage 17: playing out the season
@@ -472,6 +540,13 @@ For every game, each player's chance to play and his minutes if he does. It uses
 ```
 
 The rest of the season is played many times with today's ratings and the playing times of stage 16. Absences last, each team can be better or worse than we think all season, and every game has luck of its own. The recipe is at the end of `reference/spec.md`. **The win totals pass the rule. The 80% ranges fail it: on the exam seasons they are too narrow.** By the rule we use the simulations and say so next to the ranges.
+
+The design is our own. Each man plays or not by his chance for that game, and his luck in one game carries over to the next (`LASTING`). Each team is off by a fixed amount for the rest of the season (`OFF_BY`), and every game has luck of its own. Both settings are chosen for each season from the seasons before it. The rule, over all four starting weeks together:
+
+1. Over 2015-16 to 2022-23 the typical miss on wins is more than two margins of error smaller than from each team's average margin so far (pulled toward zero by an amount learned earlier, with the same home edge and schedule), and it is no worse on the exam seasons.
+2. The 80% ranges hold between 75% and 85% of the time in both spans. A result on the edge of a range counts for the part of it inside.
+
+If 1 fails, the simulations aren't used. If only 2 fails, they are, and it is said wherever a range is shown. The row with last game's players is shown without a rule, to see what stage 16 is worth here.
 
 Typical miss on each team's wins in the rest of the season, forecast 2, 6, 10 and 15 weeks in:
 
@@ -485,18 +560,31 @@ Typical miss on each team's wins in the rest of the season, forecast 2, 6, 10 an
 
 - **Most of the gain comes early.** Two weeks in, the miss is 7.5 wins against 9.3. After 15 weeks it's 3.4 against 3.5.
 - **The first run didn't count.** It chose two settings from seasons matched with the wrong ratings, and its ranges held 86.1% and 81.9%. The bug was fixed and the test run again, with nothing else changed. The second run is the one above.
-- 2019-20 is played on the games that did take place.
+- 2019-20 is played on the games that did take place. Trades, signings and returns of players who haven't played for a team yet this season aren't foreseen.
 
 ## Stage 18: checking the simulations
 
-Eight checks, written down before they were run. **Seven hold. One failed and is fixed.**
+Eight checks, written down before they were run, though after stage 17's results were known. The ratings don't change, whatever comes out. **Seven hold. One failed and is fixed.**
+
+What each had to show. The first four ask whether it is built right, the others whether it is right about basketball, over 2015-16 to 2025-26 together, because playoff places are few. Margins of error there come from redrawing whole seasons.
+
+1. In every run the wins add up to the games played, and a second version, written apart from the first, gives the same average wins (within 0.3) and spread (within 5%).
+2. Changing every result and box score after the starting day changes nothing.
+3. The season being played goes through the same code as past seasons, and gives the same answer from the same files.
+4. Another set of 2,000 runs moves no team by more than 0.5 wins or 4 points of playoff chance.
+5. Win chances have a better Brier score than with each team's margin so far in place of our strengths, and the slope of what happened on what we said is within two margins of error of 1.
+6. Playoff chances, the same two questions. Until 2019-20 the first eight of each conference went, since then the first six and two from the play-in games.
+7. The typical miss on a player's minutes in the rest of the season is smaller than from his minutes per team game so far.
+8. The 80% ranges hold 80% of the time within two margins of error. The 50% and 90% ranges are shown too.
+
+Whatever fails is said where it's shown, or fixed if it's a bug. One fix for the ranges is tried either way: choose how far off a team can be, in finer steps, so that the ranges of the seasons before held closest to 80%, in place of the best score. It is used if the ranges then hold between 75% and 85%, closer to 80% than now, and the score is no worse by more than its margin of error. The exam seasons had been seen, so only 2026-27 can be a clean pass.
 
 | Is it built right? | |
 |---|---|
 | Wins add up in every run, and a version written by another agent from the spec alone agrees | Average wins within 0.06 a team, spread within 2.1% |
 | Scrambling every later result and box score changes nothing | Exactly the same, 3 seasons |
 | The season being played and past seasons go the same way | Exactly the same, 3 seasons |
-| Another set of runs gives the same answer | **Failed:** with 2,000 runs, up to 0.85 wins and 6 points of playoff chance apart. It's 10,000 now |
+| Another set of runs gives the same answer | **Failed:** twenty sets of 2,000 runs were up to 0.85 wins and 6 points of playoff chance apart. It's 10,000 now |
 
 | Is it right about basketball? 2015-16 to 2025-26 | Ours | From margins so far | Gain | Slope |
 |---|---|---|---|---|
@@ -507,7 +595,7 @@ Eight checks, written down before they were run. **Seven hold. One failed and is
 A slope of 1 means chances are as bold as they should be. Below 1 they are a little too bold.
 
 - **Ranges, all eleven seasons:** 50% ranges held 46%, 80% held 77.0% ± 2.5% and 90% held 87.5%. That is within the margin of error, but the last three seasons are all below 80%: 77%, 64% and 69%.
-- **A fix passed its rule and isn't used,** which goes against the rule as written. It sets how far off a team can be by what earlier ranges held. The ranges then held 77.6%, hardly more, and this season's would get narrower, when the worry is that they're too narrow. 2026-27 is the next clean test.
+- **A fix passed its rule and isn't used,** which goes against the rule as written. It sets how far off a team can be by what earlier ranges held. The ranges then held 77.6% instead of 77.0%, and it sets 2.5 points a game this season where the best score sets 3, so the ranges would get narrower, when the worry is that they're too narrow. With 3 in every season they'd have held 82.7%, and 76.7% on the exam seasons, but that is looking back. 2026-27 is the next clean test.
 - **Replayed this season** from October 27, November 9, November 23 and December 7. Each time win chances and win totals beat margins so far, by almost nothing on November 23. That's one season so far, so it's a check that the live code works, not proof.
 - **Opening week:** it now stops with a message until every team has a box score. On the second day of this season it was worse than a coin flip, because it knew nobody on most teams.
 - **Known limits.** Nobody leaves a team until another one lists him, so players who were waived or are out for the year keep a small chance to play. About 1 in 110 player-games gets more than 48 minutes, when few are available. Ties are settled by lot. Neutral games get a home edge. Players are expected in about 2 more of the 50 games left than they play, two weeks in.
@@ -520,9 +608,9 @@ A slope of 1 means chances are as bold as they should be. Below 1 they are a lit
 .venv/bin/python src/grade.py results      # grade the earlier ones
 ```
 
-Until now nothing scored the forecasts we publish. The rules were committed before any alarm was computed and before this season was scored. No rating changes.
+The rules were committed before any alarm was computed and before this season was scored. No rating changes. What was known by then: past seasons' average miss at home and its size by season, where 2020-21, played mostly without fans, stood out at 1.8 points.
 
-**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start with the first daily run after this is merged. If every morning run starts after noon, the forecast from the day before is the one that counts.
+**Two records, kept apart.** Saved forecasts were written to the `results` branch before the game, and only the last one made before noon in New York counts. Replayed ones are made again from the ratings at the start of each week, as past seasons were tested. Only the saved ones are proof, and they start on December 24, 2026. If every morning run starts after noon, the forecast from the day before is the one that counts.
 
 **This season so far, replayed: 436 games.** The settings were learned from earlier seasons, but the code was written in December, so this is a check and not proof.
 
@@ -534,7 +622,19 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 - The typical miss on a margin is 14.0 points, and the slope of our chances is 1.01, where 1 is perfect. Forecasts lean 0.9 points toward the home team, which is within luck.
 - Of the Brier score, 0.012 is lost because chances are the wrong size. That part is never below 0 and shrinks with more games, so it says little yet. The split is [George Berry's](https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba).
 
-**Alarms.** Each adds up misses that lean one way and rings past a limit ([CUSUM](https://en.wikipedia.org/wiki/CUSUM)). An alarm means look at the data, then at the league. It never changes the model.
+**Alarms.** Each adds up misses that lean one way and rings past a limit ([CUSUM](https://en.wikipedia.org/wiki/CUSUM)). An alarm means look at the data, then at the league. It never changes the model, and neither does a season of silence. They watch the replayed forecasts, because their limits come from past seasons forecast the same way.
+
+The rule. With r = (real margin - forecast) / the usual miss, the four sums add up, game by game:
+
+- `misses`: r squared, less 1. Upward only.
+- `home`: r.
+- `bold`: r times the forecast without its home edge, over that forecast's usual size.
+- `scoring`: points per 100 possessions in a game, against the season's first 28 days and the usual climb since.
+
+Each sum forgives a little per game (`SLACK`), half of the change it should find: misses 12% bigger, a home edge 2 points off, forecasts a quarter too bold, scoring 2 points off. The limits come from 2015-16 to 2022-23 with each season's own drift taken out, whole weeks drawn again into 4,000 made-up seasons. Each is passed in 1 season in 40, so all four together would ring for nothing in about 1 season in 10. `home` leaves out the games without fans: 2020-21, and 2019-20 after March. Two tests:
+
+1. Faults planted a quarter into made-up seasons have to be found before the end in at least 80% of them: those in the table, and forecasts handed to the wrong games (any alarm). An alarm that fails for its own fault isn't used.
+2. The alarms may ring in at most 2 of the 11 real seasons, not counting two known changes that should ring: the home edge in 2020-21 and scoring in 2023-24. If this fails, the alarms are shown with how often they rang.
 
 | Alarm | Planted fault | Found in | Real seasons it rang in, of 11 | Used |
 |---|---|---|---|---|
@@ -543,8 +643,9 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 | Size of misses | 15% bigger | 59% | None | No |
 | Too bold or too timid | Slope of 0.7 | 50% | 2017-18 | No |
 
-- **The first version was useless.** It found every planted fault, but rang in 8 of 11 real seasons without a known reason. It treated ordinary differences between seasons as faults. One correction was written down, committed and run. There is no third version.
-- **Scoring still rings too often.** Three seasons rang without a known reason, and the rule allowed two. So an alarm there is a reason to look, and no more.
+- **The first version was useless.** It found every planted fault in 96% to 100% of made-up seasons, and 11% of quiet ones rang, but so did 8 of 11 real seasons without a known reason, misses in 6 and scoring in 3 of them. It treated ordinary differences between seasons as faults: misses have been bigger since 2020-21, and scoring climbs 1 point in some seasons and 5 in others. One correction was written down, committed and run, with the same tests, faults, slack and seasons. The usual miss comes from the last 3 seasons (`YARDSTICK`), and every made-up season gets an ordinary difference of its own in all four, as large as those seen from 2015-16 to 2022-23 once luck is taken out. There is no third version.
+- **Scoring still rings too often.** Three seasons rang without a known reason, and the rule allowed two. So an alarm there is a reason to look, and no more. In quiet made-up seasons the two that are left ring for nothing 4% of the time.
+- **A bug was fixed between two runs of the second version:** 2020-21 had no games with fans to measure, which set the ordinary difference in the home edge to 0. Its limit went from 41.6 to 53.5, and 2025-26 stopped ringing for it.
 - **What they can't see.** The two that failed are shown without ringing. Forecasts matched with the wrong games would go unnoticed by the two that are left, in 96% of made-up seasons. The gain over the plain forecasts would show it.
 - **Both take a while:** a month and a half to two and a half months of games for changes this big. The real seasons were seen before the correction, so 2026-27 is the first clean test.
 
@@ -564,6 +665,16 @@ Until now nothing scored the forecasts we publish. The rules were committed befo
 
 Does the league's injury report improve stage 16's forecast of who plays and how much? Playing time only. **The main step fails the rule written beforehand, so nothing changes.** It gets players' minutes much closer, but game margins gain 1.6 margins of error and the rule asks for two.
 
+The rule and the design, written before any forecast was made with a report. The design is our own, there is nothing to tune, and nothing is switched on this season whatever comes out. A pass means: ready for a later season, if Jeff wants it.
+
+- **The report that counts** is the last one stamped 11:00 or earlier in New York on game day, back to 5 pm the day before. The file's own date on the league's server has to be before noon too, or it isn't used. If a team hasn't submitted, or its game isn't on the report, stage 16's forecast stays.
+- **Step 1, `listed`:** the chance to play. Every player of a team that has submitted is in one of seven groups: out, out with the G League, doubtful, questionable, probable, available, or not listed. For those not listed, stage 16's facts are weighed again on such players alone. The others get a number for the group, and how much stage 16's chance still counts there. A group seen fewer than 50 times keeps stage 16's.
+- **Step 2, `limits`:** his minutes if he plays, times a number for his group: minutes played over usual minutes.
+- **Learning:** from the seasons before that have reports, so the first one forecast is 2019-20, from half of 2018-19.
+- **`listed` passes if** over 2019-20 to 2022-23 players' minutes and game margins both gain more than two margins of error against stage 16, neither gets worse on the exam seasons, and the Brier score over 2021-22 to 2025-26 is no worse. All games of a season count, with or without a report.
+- **`limits` passes if,** against `listed` (or stage 16 if that failed), minutes gain more than two margins of error, game margins get no worse by more than one, and neither gets worse on the exam seasons.
+- **Known beforehand:** stage 16's results, and about 20 reports. Until 2020-21 most reports are from the night before, so what is learned for 2021-22 comes from older news than it is used on. The exam seasons had been seen by stage 16, but not with reports.
+
 | Gain on stage 16 | 2019-20 to 2022-23 | 2023-24 to 2025-26 |
 |---|---|---|
 | **Chance to play**, minutes per player | 0.744 ± 0.025 (8.46 to 7.72) | 0.865 ± 0.033 (8.48 to 7.61) |
@@ -571,16 +682,22 @@ Does the league's injury report improve stage 16's forecast of who plays and how
 | **Minutes if he plays**, minutes per player | 0.064 ± 0.003 | 0.105 ± 0.004 |
 | Minutes if he plays, game margin | 0.004 ± 0.004 | 0.008 ± 0.004 |
 
-- **Which reports.** The last one stamped 11:00 or earlier in New York on game day. The league's server dates every file, and all of them were out in time. The first is from December 17, 2018. Until 2020-21 most are from the night before, and since 2021-22 all are from the morning. About one team in six hasn't submitted by then, mostly on the second night of a back-to-back, and keeps stage 16's forecast.
+- **Which reports.** The last one stamped 11:00 or earlier in New York on game day. The league's server dates every file, and all of them were out in time. The first is from December 17, 2018. Until 2020-21 most are from the night before, and since 2021-22 all are from the morning. The day's last one comes out at 8:30 pm. About one team in six hasn't submitted by 11:00, mostly on the second night of a back-to-back, and keeps stage 16's forecast.
 - **What the words mean by that hour**, 2023-24 to 2025-26: out played 0.1% of the time, doubtful 4%, questionable 50%, probable 88%, available 81%, and players not listed 75%. Stage 16 alone had given the ones who were out a 20% chance.
 - **Win chances** get better by 0.0015 ± 0.0008, to a Brier score of 0.2090. Stage 11's version that was told who played got 0.2093, with a simpler guess of minutes. So there may be little left to find here, and that is why margins gain so little.
 - **The second step passes but isn't worth using.** It changes a player's minutes by his group, mostly 25% less for players out with the G League who play after all. On its own it does a little of the first step's work. On top of the first step it gains nothing: -0.002 ± 0.002.
 - **This season so far**, 436 games replayed: minutes gain 0.687 ± 0.054, game margins -0.011 ± 0.086 and the Brier score -0.0004 ± 0.0020. That is too few games to say anything about margins.
 - **All seven seasons together** margins gain 0.061 ± 0.028, a little over two margins of error. That wasn't the rule, so it's only a lead.
-- **Two corrections after a first look at the scores.** The second step had been tried on top of the failed first one, not on stage 16 as the rule says. And the review found five mistakes in reading the reports, about 240 team games, mainly teams with nobody hurt taken for teams without a report. No verdict changed. The first step had gained 0.741 and 0.053 before.
+- **Two corrections after a first look at the scores.** The second step had been tried on top of the failed first one, not on stage 16 as the rule says. And the review found five mistakes in reading the reports, about 240 team games, mainly teams with nobody hurt taken for teams without a report. No verdict changed. The first step had gained 0.741 ± 0.025 and 0.053 ± 0.035 before.
 - **Not seen:** a player traded away stays with his old team until he turns up elsewhere, as in stage 16. When the first reports were learned from, there was only half a season of them.
-- **One retest, after the regular season of 2026-27.** The rule is in `src/settings.py`, written on December 24, 2026. Only games from that day on count as new. Minutes have to gain more than two margins of error there with margins and win chances no worse, and margins over all eight seasons have to gain more than two. If it fails, the idea is dropped. The code was written on December 25, before any of those games was played, and doesn't score them until the season is over. After the last game on April 11, 2027, and before `TRACKED` moves, run `src/levers.py` for the last games, then `src/injuries.py --fetch`, then `src/injuries.py`. The verdict is at the end.
-- **If it is ever used:** the daily job runs at 11:17 in winter and 11:37 on summer time, both after the 11:00 report and before noon if GitHub starts them on time. It would have to install poppler.
+- **One retest, after the regular season of 2026-27.** The rule was written on December 24, 2026, after Jeff chose to test once more. It runs once.
+  - Only `listed`, against stage 16, with the same code, groups, cutoff and judge. What it learns for 2026-27 comes from the seasons before. `limits` is dropped: it adds nothing on top.
+  - Clean games are those from December 24, 2026 on (`RETEST_FROM`). The 436 before were scored that day, so they are shown but have no say in part 1.
+  - It passes if 1. over the clean games minutes gain more than two margins of error, and neither game margins nor the Brier score get worse, and 2. over 2019-20 to 2026-27 together, clean games only for the last, game margins gain more than two margins of error.
+  - Known beforehand: part 2 stands at 0.061 ± 0.028 without the new games, so it would pass today, and part 1 is the real test. One season moves margins by about 0.08 either way from luck alone. An idea worth nothing would still pass part 1's margins about half the time, and one worth 0.06 would fail them about one time in four. So a pass is modest evidence.
+  - A pass means it can be switched on for 2027-28, if Jeff says so then. A fail means it is dropped. There is no third test.
+  - The code was written on December 25, before any of those games was played, and doesn't score them until the season is over. After the last game on April 11, 2027, and before `TRACKED` moves, run `src/levers.py` for the last games, then `src/injuries.py --fetch`, then `src/injuries.py`. The verdict is at the end.
+- **If it is ever used:** the daily job has a run at 11:17 in winter (its second) and 11:37 on summer time (its first), both after the 11:00 report and before noon if GitHub starts them on time. It would have to install poppler.
 
 ## Stage 21: are the season odds any good next to other people's?
 
@@ -604,7 +721,15 @@ Playoff chances and win totals set against outside forecasts made on the same da
 
 The script was `src/ruled_out.py` (commit `def6f00`).
 
-Do the simulations get better if someone who is out for the season gets no more minutes? Stage 21 showed Orlando losing 8 points of playoff chance that way. **It fails its rule and is dropped.** The rule was committed before any score. It asked for a gain in wins of two margins of error, and there is none.
+Do the simulations get better if someone who is out for the season gets no more minutes? Stage 21 showed Orlando losing 8 points of playoff chance that way. **It fails its rule and is dropped.** Jeff asked for it. The design is our own, nothing is learned or tuned, no rating changes, and it is kept apart from stage 20's retest.
+
+The rule, committed before any score. Someone is out for the season from the day a report that counts (stage 20's, before noon) lists him as out with a hurt ACL, whatever the words, unless it is only a sprain, sore or being managed, or with an Achilles tendon that is torn, ruptured, repaired or operated on. He has to have played this season before that day: whoever hasn't may be coming back from last year's injury. If he plays again, it is off. Until then he gets no minutes and his team's others share them. It is judged from the four starting weeks of stage 17, 2018-19 to 2025-26, exam seasons included because nothing is chosen, with the same random numbers with and without. It passes if
+
+1. at most 1 in 20 of them play again in that regular season,
+2. the typical miss on wins in the rest of the season, over the teams that have such a man, falls by more than two margins of error, and
+3. the Brier score of playoff chances, over all teams, is no worse.
+
+If only 2 had failed, with a gain between one and two margins of error, it would have been watched for another year. What was known by then: stage 21, and a count of what the reports say about knees and Achilles tendons, without looking at who came back. Few men qualify, so 2 can fail for lack of cases. To tell that apart from an idea worth nothing, a ceiling is shown, with no say.
 
 | Gain, 2018-19 to 2025-26 | Teams touched | Wins, typical miss | Playoff chances, Brier score |
 |---|---|---|---|
@@ -613,12 +738,12 @@ Do the simulations get better if someone who is out for the season gets no more 
 | The ceiling: everyone who never came back | 435 | 0.052 ± 0.068 (5.226 to 5.174) | 0.00106 ± 0.00063 |
 | ... only teams losing a man of 20 minutes or more | 150 | 0.108 ± 0.201 | |
 
-- **Who counts as out.** The reports never say it, so the diagnosis does: a hurt ACL, or an Achilles tendon that is torn or was operated on, for someone who had already played that season. That finds 32 men in eight seasons, and none of them played again.
+- **Who counts as out.** The reports never say it, so the diagnosis does. That finds 32 men in eight seasons, and none of them played again.
 - **Why it does so little.** Stage 16 already expects little of them, 15 more games on average, and half of them are below average players. Their teams' simulated wins move by 0.2, next to a typical miss of 4.9.
 - **The ceiling** takes everyone who missed the latest game and never played again, which nobody could know in advance. Even that gains about 0.1 wins for teams that lose a regular, but with so few of them we can't tell a small gain from none. So a better list of injuries isn't ruled out, but there is no sign that it would help much.
 - **It can still matter for one team.** The largest change in a playoff chance was 9 points. Orlando this season is like that, and stays a known gap.
 - **A source that couldn't be used.** Pro Sports Transactions' archive, as copied [in this repo](https://github.com/CNSchaller/nbariskinjuryclassifier), does say "out for season", but next to the day someone was first hurt. Mike Conley has it on November 15, 2017, for a sore Achilles tendon. Apart from the summer of 2020, 1 of the 205 men with more than three weeks left played again. Testing with it would have been peeking.
-- **Corrected after a first look at the scores.** The ceiling had left out players who drop off the box score. And the review found that reasons wrapped over several lines were read cut off, which had missed 4 of the 32 men. Before that the gain was 0.011 ± 0.120 wins, and the verdict was the same. Stage 20 only uses the first part of a reason, so its groups are exactly as they were.
+- **Corrected after a first look at the scores.** The ceiling had left out players who drop off the box score, so it had caught only 9 of the 38 who were ruled out and shown a gain of 0.097 ± 0.125 wins. It now takes everyone who missed the latest game, for whatever reason. And the review found that reasons wrapped over several lines were read cut off, which had missed 4 of the 32 men. Before that the gain was 0.011 ± 0.120 wins, and the verdict was the same. Stage 20 only uses the first part of a reason, so its groups are exactly as they were.
 - Every season was played with this season's settings, as in stage 21's look back.
 
 ## The daily job
@@ -686,11 +811,23 @@ export OMP_NUM_THREADS=1
 
 Four ideas are built but switched off: position and role, tracking data, own fading rates (the seven stats that aren't shooting), and own carry-over (the lead from stage 4). Each has its own 2026-27 forecast, made only from earlier seasons and saved in `reference/levers/` before its first score. The command shows whether each one gets closer than the model does, and whose forecasts it moves most. Every reading is added to `reference/levers/2026_log.csv`.
 
-- **When to use one.** The reading that counts is at the end of the regular season. A lever earns its place if regulars gain this season with outliers and games no worse, and regulars' gain since 2015-16 is larger than its margin of error. A gain of more than two margins of error switches it on, and one to two means another year of watching (decided December 24, 2026). The scoreboard says "yes", "another year" or "no". The full rule is in `src/settings.py`. To switch one on, add its name to `SWITCHED_ON` there in the fall, when `TRACKED` moves. Earlier, `levers.py --freeze`, `careers.py` and `ranges.py` stop, because the season's saved forecast was made without it.
+- **When to use one.** The rule, written before any 2026-27 game was scored:
+  - Every version's forecast is made only from seasons before it and saved in git before its first score. A saved forecast is never remade.
+  - The one reading that counts is at the end of the regular season. Earlier ones are for watching: looking often and stopping on a good day would let luck pick.
+  - A lever earns its place if 1. this season regulars' gain is above 0 and neither outliers nor game margins get worse, and 2. over every season since 2015-16, this one included, regulars' gain is larger than its margin of error.
+  - Added on December 24, 2026, Jeff's call, when 434 games had been scored: it is switched on only if the gain in 2 is larger than two margins of error. With one to two it is followed for another year.
+  - Each is judged on its own against the model as it stands. If two pass, they are tested together before both are used.
+  - The scoreboard says "yes", "another year" or "no".
+  - To switch one on, add its name to `SWITCHED_ON` in `src/settings.py` in the fall, when `TRACKED` moves. Earlier, `levers.py --freeze`, `careers.py` and `ranges.py` stop, because the season's saved forecast was made without it.
 - **First reading, 434 games:** tracking data 0.040 ± 0.029 on regulars, own fading rates -0.026 ± 0.041, own carry-over -0.027 ± 0.019, position and role -0.055 ± 0.044.
 - **Where this season's games come from.** Our play-by-play source posts a season once it's over, so `src/live_season.py` uses [sportsdataverse's possessions](https://github.com/sportsdataverse/sportsdataverse-data), updated daily. On 2025-26, which both have, the scores match the official box score in every game and regulars' net ratings correlate 0.996 with ours.
-- **Starting points joined later.** The levers are followed against the model as it was before stage 7, so that version is on the scoreboard too, to see whether it holds up. Its forecast was saved after 434 games had been scored for the others. What the three facts are worth is saved with it, so a rookie who debuts later gets his forecast from the same numbers. First reading: 0.080 ± 0.068 on regulars and 0.082 ± 0.292 on this season's 23 newcomers with real minutes, which is too few to say anything yet.
-- **Big leads joined on December 23, 2026.** The ratings with big leads taken out (stage 12) have their own forecast, compared with the model as it is now. Only games from that day on count, and the first reading comes after 100 of them. It earns its place at the end of the season if players who beat their box score gain on close-score possessions, this season and by more than two margins of error since 2015-16, and regulars and games on all possessions get no worse than their margin of error. There are only about 20 such players a season, so expect a hint, not an answer. The forecasts were made once with `src/leads.py --freeze`, which also rebuilds how each version did before if `data/` is ever made again.
+- **Starting points joined later.** The levers are followed against the model as it was before stage 7, so that version is on the scoreboard too, to see whether it holds up. Nothing about it was chosen on this season's games. Its forecast was saved after 434 games had been scored for the others. What the three facts are worth is saved with it, so a rookie who debuts later gets his forecast from the same numbers. First reading: 0.080 ± 0.068 on regulars and 0.082 ± 0.292 on this season's 23 newcomers with real minutes, which is too few to say anything yet.
+- **Big leads joined on December 23, 2026.** The ratings with big leads taken out (stage 12) have their own forecast, compared with the model as it is now. Starting points are in both, and nothing else differs. The rule, written before its forecast was made:
+  - Only games from that day on count, and the first reading comes after 100 of them. Who is a regular, and how much he counts, also goes by those games alone, scaled up to a full season.
+  - The one reading that counts is at the end of the regular season. It earns its place if 1. on close-score possessions from that day on, players who beat their box score gain, 2. on close-score possessions since 2015-16, these included, their gain is larger than two margins of error, and 3. on all possessions from that day on, neither regulars nor game margins get worse by more than one margin of error. Then it is used for everyone, not only for the players it helps.
+  - What to expect: only about 20 such players a season, so one season can easily point the wrong way. The second part mostly repeats what is known already (stage 12), so the first is the real test, and a pass is still modest evidence. The known cost is that close-score game margins got worse there.
+
+  The forecasts were made once with `src/leads.py --freeze`, which also rebuilds how each version did before if `data/` is ever made again.
 - The gravity guess isn't a lever. It learned from this season's tracked gravity, so this season can't test it.
 - Seven players from last season had no birthdate in the rosters we use, so they count as 27 in every version.
 - If `data/` is ever made again, run `src/forecast.py`, `src/stage3.py`, `src/exam.py`, `src/newcomers.py` and then `src/levers.py --freeze` and `src/leads.py --freeze` to rebuild how each version did in past seasons. The two at the end leave the saved forecasts alone and stop if they can't reproduce them. The exam only refuses to run twice while its results are in `data/`: this repeats it and changes nothing.
@@ -700,7 +837,7 @@ Four ideas are built but switched off: position and role, tracking data, own fad
 - Players who are out for the season keep a chance to play in the simulations. Over many teams it hardly matters (stage 22), but one team can be off by 8 or 9 points of playoff chance.
 - Older on-court and matchup evidence is averaged by how much it still counts, but never divided by less than one possession. For someone away for years that shrinks it toward average, which the write-up in `reference/spec.md` doesn't say. It touches a few players a season, by up to 0.35 points per 100.
 - Birthdates come from every roster we have, so 1 to 11 players a season have one that wasn't on file yet at the time. It changes misses by 0.001 or less, but fixing it would shift this season's saved forecast, so it waits until next season's.
-- 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19 and 2021-22.
+- 89 of 1,056 games in 2019-20 have no matchup data, and a few are missing in 2017-18, 2018-19, 2021-22, 2023-24 and 2024-25.
 - Players with no birthdate on file (under 1% of minutes in the seasons forecast so far) count as 27.
 - 2019-20 is missing three games that have box scores but no log.
 - About 20 games are off on score or minutes, and roughly 1 in 13 has a plus-minus that is off, usually by 1 to 3 points.

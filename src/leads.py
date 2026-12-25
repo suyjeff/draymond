@@ -3,7 +3,7 @@
     python src/leads.py --freeze      once: save both versions' forecasts, and how each did before (a few minutes). Later it
                                       only rebuilds how each did before, for when data/ was made again
 
-The rule is in settings.py, stage 13. The forecasts come in two kinds, because how much of a rating carries over is learned
+The rule is in docs/stages.md, under Levers. The forecasts come in two kinds, because how much of a rating carries over is learned
 on the same kind of possessions it is judged on: all of them, or those with a close score.
 """
 import sys
@@ -82,7 +82,7 @@ def judged(s, saved, worths, folder, judge):
 
 
 def passes(close, every, full):
-    """The rule in settings.py. It only counts once the regular season is over."""
+    """The rule in docs/stages.md, under Levers. It only counts once the regular season is over."""
     close, every, full = (t.set_index("group") for t in (close, every, full))
     who, rest = "beat box score", ["all regulars", "game margin"]
     return bool(close.gain[who] > 0 and every.gain[who] > settings.BAR * every["give or take"][who] and (full.gain + full["give or take"])[rest].min() >= 0)
