@@ -56,7 +56,7 @@ To work on the model itself, get everything, rebuild the past seasons and run th
 ```bash
 .venv/bin/python src/fetch.py {2012..2025} --shots --tracking --tracked     # about 0.3 GB
 for y in {2012..2025}; do .venv/bin/python src/rebuild.py $y; done
-bash tests/all.sh                                         # every test, about two minutes
+bash tests/all.sh                                         # every test, about a minute and a half
 ```
 
 ## Where things are
@@ -74,7 +74,7 @@ bash tests/all.sh                                         # every test, about tw
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
 | `reference/levers/` | Forecasts saved for 2026-27 |
 
-The rest of `src/` is mostly experiments that are switched off.
+The rest of `src/` follows ideas that are switched off. Scripts of the ones we dropped are in commit `def6f00`.
 
 ## Known gaps
 

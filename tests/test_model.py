@@ -13,7 +13,6 @@ import settings
 from model import History, Options, guarding, padded, shot_table
 from ratings import STATS, Season, blend, box_weights
 from stage3 import FIRST, choose, passes
-import stage4
 
 real = pytest.mark.skipif(not (ROOT / "data" / "built" / "2018" / "plays.parquet").exists(), reason="needs the seasons built")
 ALL_ON = Options(.4, .8, True, 1, .5, 8000, True, attention=True)
@@ -182,12 +181,6 @@ def test_gravity_finds_the_player_who_opens_up_teammates():
     p = History._pull(None, s, shots, np.arange(n))
     lift = np.linalg.solve(p["A"] + 1000 * np.eye(2 * m), p["c"])[:m, 0]
     assert lift.argmax() == 7 and lift[7] > 3 * np.sort(lift)[-2]
-
-
-def test_stage_4_rule_is_stricter():
-    t = lambda gain, sure, reg=0.0, game=0.0: pd.DataFrame({"group": ["outliers", "all regulars", "game margin"], "gain": [gain, reg, game], "give or take": [sure, 0, 0]})
-    ok = stage4.passes("outliers")
-    assert ok(t(.03, .02)) and not ok(t(.02, .03)) and not ok(t(.03, .02, reg=-.001)) and not ok(t(.03, .02, game=-.001))
 
 
 # ---- the guess of tracked gravity ----

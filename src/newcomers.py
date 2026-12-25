@@ -99,8 +99,7 @@ def climb():
     """Both steps, then DARKO's numbers in place of ours. Returns the log and the settings kept for each season."""
     from concurrent.futures import ThreadPoolExecutor
     from model import History
-    from stage3 import FIRST, NEXT, choose, summary, variants
-    from stage4 import stage3_model
+    from stage3 import FIRST, NEXT, choose, stage3_model, summary, variants
     H = History(range(settings.TUNE[0], settings.EXAM[-1] + 1))
     pick, runs, log = stage3_model(), {}, []
 

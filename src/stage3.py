@@ -62,6 +62,16 @@ def passes(table):
     return bool(t["game margin"] > 0 and t["all regulars"] >= 0)
 
 
+def stage3_model():
+    return saved_options("stage3")
+
+
+def saved_options(stage):
+    """{season: the settings kept at the end of a stage}"""
+    t = pd.read_parquet(ROOT / "data" / "forecast" / f"{stage}_options.parquet").set_index("season")
+    return {T: Options(**{k: v.item() if hasattr(v, "item") else v for k, v in row.items()}) for T, row in t.to_dict("index").items()}
+
+
 class Climb:
     """Add improvements one at a time to a starting point, keeping those that pass."""
 
@@ -100,11 +110,6 @@ class Climb:
         if keep:
             self.pick, self.now = pick, new
             self.kept.append((name, grid))
-
-    def undo(self, pick):
-        """Drop the idea kept last and go back to `pick`."""
-        self.pick, self.now = pick, summary(self.H, self.runs, pick)
-        self.kept.pop()
 
     def without(self):
         """Take each kept improvement out again on its own."""

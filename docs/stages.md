@@ -4,6 +4,8 @@ Every stage of the model in the order it was built: what was tried, the rule set
 
 A "±" is one standard error, from redrawing whole team-seasons. Commands run from the top of the repo.
 
+Scripts that only tested ideas we dropped were deleted on December 25, 2026. Commit `def6f00` is the last one that has them. To run one again: `git worktree add ../experiments def6f00 && ln -s "$PWD/data" "$PWD/.venv" ../experiments/`, then run it there.
+
 ## Stage 1: possessions
 
 ```bash
@@ -11,8 +13,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python src/fetch.py 2015      # download 2015-16
 .venv/bin/python src/rebuild.py 2015    # possessions with ten players
 .venv/bin/python src/check.py 2015      # compare with the official box score
-.venv/bin/python src/board.py           # redraw the build board
-bash tests/all.sh                       # every test, four files at a time, about two minutes on four processors
+bash tests/all.sh                       # every test, four files at a time, about a minute and a half on four processors
 ```
 
 Seasons are named by the year they start. `data/` is not in git; rerun the commands to rebuild it.
@@ -36,16 +37,17 @@ Seasons are named by the year they start. `data/` is not in git; rerun the comma
 ## Stage 2: baselines
 
 ```bash
-.venv/bin/python src/tune.py            # pick settings on 2012-13 to 2014-15
 .venv/bin/python src/published.py       # compare our RAPM with a published one
 .venv/bin/python src/forecast.py        # next-season error for each rating
 ```
 
-Three ratings, in points per 100 possessions (`src/ratings.py`):
+The settings were picked on 2012-13 to 2014-15 by `src/tune.py` (commit `def6f00`). Three ratings, in points per 100 possessions (`src/ratings.py`):
 
 - **RAPM:** ridge regression on who was on the floor, as described by [Squared Statistics](https://squared2020.com/2017/09/18/deep-dive-on-regularized-adjusted-plus-minus-i-introductory-example/).
 - **Box score:** weights on per-100 box-score stats. The idea follows [Basketball-Reference's BPM 2.0](https://www.basketball-reference.com/about/bpm2.html), without its position, role and team adjustments. The weights are our own, learned by explaining half of each season's scoring with the other half's box scores.
 - **Blend:** RAPM pulled toward the box-score rating instead of toward average.
+
+What `tune.py` found, as the change in squared error against rating everyone average (lower is better). Pulls are in possessions, on offense and defense. RAPM did best at 2,000 and 2,000 (-24.105) and the box score with 300 possessions of padding (-24.673). The blend did best with 100 of padding and pulls of 8,000 and 4,000 (-30.225). We use 300 with those pulls, which scored -30.176, so that part isn't quite the winner. Tries added to a shooter's record: 300 threes, 25 free throws.
 
 What we found:
 
@@ -88,9 +90,7 @@ How far to trust it:
 
 ## Stage 4: outliers
 
-```bash
-.venv/bin/python src/stage4.py          # four ideas for outliers and movers, then the finished model against the blend (about 3 minutes)
-```
+The script was `src/stage4.py` (commit `def6f00`).
 
 The bar was: beat the stage 2 blend on outliers and be no worse overall. The model clears it, with the stage 3 improvements alone.
 
@@ -197,9 +197,9 @@ This isn't a verdict on DARKO. It is built to update after every game, and we on
 
 ```bash
 .venv/bin/python src/fetch.py {2013..2025} --tracking
-.venv/bin/python src/stage6.py          # all three ideas, then again on the exam seasons (about 1 minute)
-.venv/bin/python src/fades.py           # how fast each box-score stat goes stale
 ```
+
+The scripts were `src/stage6.py`, for all three ideas, and `src/fades.py`, for how fast each box-score stat goes stale (commit `def6f00`).
 
 Three more ideas, tested on top of the stage 3 model and dropped. The rule, set beforehand: regulars have to gain more than the margin of error over 2015-16 to 2022-23 with outliers and game margins no worse, and then it has to repeat on the exam seasons.
 
@@ -214,7 +214,25 @@ Three more ideas, tested on top of the stage 3 model and dropped. The rule, set 
 - Valuing stats by position and role is [BPM's idea](https://www.basketball-reference.com/about/bpm2.html). The measures are ours: the league's roster listing, and shots, free throws, assists and turnovers per 100.
 - Tracking comes as whole-season totals, so it can't go through the halves the box score uses. It corrects the forecast one step later instead. The camera data itself, where everyone stands, isn't in these files.
 - Our source's 2015-16 hustle file is a copy of 2016-17's (485 of 485 players match 2016-17, 386 match 2015-16), so hustle stats start in 2016-17.
-- `src/fades.py` finds that steals, blocks, rebounds and shooting accuracy stay useful for longer than shots tried. That is broadly the order of [DARKO's half-lives](https://www.darko.app/about), except that turnovers fade faster here. The rates tested are in `src/settings.py`: ours, rounded into five groups. The model still fades every stat at one rate.
+- `fades.py` finds that steals, blocks, rebounds and shooting accuracy stay useful for longer than shots tried. That is broadly the order of [DARKO's half-lives](https://www.darko.app/about), except that turnovers fade faster here. The rates tested are in `src/settings.py`: ours, rounded into five groups. The model still fades every stat at one rate.
+
+How much a stat still counts for each season it is older (0.30 means 30%), over 2015-16 to 2022-23. The range is what comes out with one season left out. The last two columns are the share of next season's differences between players that stays unexplained:
+
+| Stat | Best | Range | DARKO's | Unexplained at best | At 0.20 |
+|---|---|---|---|---|---|
+| Twos tried | 0.20 | 0.20 to 0.25 | | 0.228 | 0.228 |
+| Threes tried | 0.20 | 0.20 to 0.25 | 0.013 | 0.194 | 0.194 |
+| Free throws tried | 0.25 | 0.20 to 0.35 | | 0.247 | 0.248 |
+| Offensive rebounds | 0.45 | 0.40 to 0.50 | 0.349 | 0.136 | 0.141 |
+| Defensive rebounds | 0.50 | 0.50 to 0.55 | 0.291 | 0.166 | 0.174 |
+| Assists | 0.40 | 0.35 to 0.45 | 0.094 | 0.171 | 0.174 |
+| Steals | 0.65 | 0.60 to 0.65 | 0.469 | 0.398 | 0.423 |
+| Blocks | 0.55 | 0.50 to 0.60 | 0.250 | 0.196 | 0.207 |
+| Turnovers | 0.40 | 0.35 to 0.40 | 0.533 | 0.298 | 0.302 |
+| Fouls | 0.30 | 0.25 to 0.35 | | 0.323 | 0.324 |
+| Two-point % | 0.50 | 0.45 to 0.55 | | 0.493 | 0.507 |
+| Three-point % | 0.85 | 0.80 to 0.90 | 0.630 | 0.807 | 0.844 |
+| Free-throw % | 0.55 | 0.50 to 0.65 | 0.610 | 0.333 | 0.352 |
 
 ## Stage 7: starting points for newcomers
 
@@ -267,9 +285,7 @@ This season's sizes are saved in `reference/levers/2026_ranges.csv` and are neve
 
 ## Stage 9: audit and retuning
 
-```bash
-.venv/bin/python src/retune.py          # 576 combinations of five settings (about 5 minutes)
-```
+The script for part 4 was `src/retune.py` (commit `def6f00`), which tried 576 combinations of five settings.
 
 Done on 2026-12-23, to find out whether the model computes what it claims, and whether tuning can still improve it.
 
@@ -353,9 +369,7 @@ Until here every test was told who was on the floor. A bookmaker isn't, so this 
 
 ## Stage 12: rest and big leads
 
-```bash
-.venv/bin/python src/context.py                # tests both adjustments, alone and together (about 6 minutes)
-```
+The test was the main part of `src/context.py` (commit `def6f00`).
 
 Two things land on players that aren't their doing. Teams ease off when ahead: they score 0.24 ± 0.01 points per 100 less for each point of lead. And a team that played yesterday gives up 1.2 ± 0.1 more per 100 to one that didn't. Jeremias Engelmann showed the first one, according to [the page on BPM 2.0](https://www.basketball-reference.com/about/bpm2.html), which corrects teams for it by 0.35. Ours is measured by season, next to everyone's ratings, the way the home edge is.
 
@@ -376,12 +390,7 @@ Both were tested with the rule written first, and **neither stays**. Gains are o
 
 ## Stage 14: ideas from three other pieces
 
-```bash
-.venv/bin/python src/lessons.py                # round one, and 40 made-up facts (about 10 minutes)
-.venv/bin/python src/lessons.py unsure         # the idea for updating during the season (about 5 minutes)
-.venv/bin/python src/lessons.py two            # round two: who guarded whom, taken apart (about 5 minutes)
-.venv/bin/python src/lessons.py three          # round three: playing time (about 6 minutes)
-```
+The script was `src/lessons.py` (commit `def6f00`).
 
 The ideas come from [COOPER](https://www.natesilver.net/p/a-guide-to-cooper-and-sbpm), Nate Silver and Joseph George's college ratings, [George Berry on a WNBA model](https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba), and [Data Dunk](https://datadunknba.substack.com/i/202201103/gap-1-they-treat-every-defender-as-the-same-person) on shot models that don't ask who the defender was. None of them gives formulas, so how each idea is built here is ours. **None of them passed, so the model is as it was.** Each round's rule was committed before it was run.
 
@@ -416,11 +425,7 @@ Gains for regulars, over the model without the idea, with one margin of error. T
 
 ## Stage 15: how DARKO forgets
 
-```bash
-.venv/bin/python src/gradients.py          # speed, acceleration, memory in days, age, stars (about 3 minutes)
-.venv/bin/python src/gradients.py trees    # boosted trees (about 2 minutes)
-.venv/bin/python src/gradients.py stats    # does speed help forecast the stats themselves? (under a minute)
-```
+The script was `src/gradients.py` (commit `def6f00`).
 
 Ideas from [How DARKO forgets](https://www.darko.app/research/how-darko-forgets) by Kostya Medvedovsky, tried on our model. **None is adopted.** The page names the ideas but gives few numbers, so how each is built here is ours. The rule was written beforehand and is in `src/settings.py`. Gains in the misses on regulars, where above 0 is better:
 
@@ -603,9 +608,7 @@ Playoff chances and win totals set against outside forecasts made on the same da
 
 ## Stage 22: players who are out for the season
 
-```bash
-.venv/bin/python src/ruled_out.py          # the test (about 2 minutes, after src/playing.py and src/injuries.py --fetch)
-```
+The script was `src/ruled_out.py` (commit `def6f00`).
 
 Do the simulations get better if someone who is out for the season gets no more minutes? Stage 21 showed Orlando losing 8 points of playoff chance that way. **It fails its rule and is dropped.** The rule was committed before any score. It asked for a gain in wins of two margins of error, and there is none.
 

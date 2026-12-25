@@ -3,12 +3,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 import positions
-import stage6
 import tracking
 from model import Options
 from ratings import STATS
@@ -50,9 +48,3 @@ def test_role_runs_from_finisher_to_creator():
     out = positions.shape(box, np.array([-1., 1., 0.]))
     assert out[:, 1].tolist() == [1, -1, 0] and out.shape[1] == 2 * (len(STATS) + 1)
     assert not out[2].any()
-
-
-def test_the_rule_needs_a_clear_gain_and_nobody_worse():
-    t = lambda regulars, outliers, games: pd.DataFrame({"group": ["all regulars", "outliers", "game margin"], "gain": [regulars, outliers, games], "give or take": [.02] * 3})
-    assert stage6.passes(t(.03, 0, 0))
-    assert not stage6.passes(t(.02, .1, .1)) and not stage6.passes(t(.03, -.01, .1)) and not stage6.passes(t(.03, .1, -.01))

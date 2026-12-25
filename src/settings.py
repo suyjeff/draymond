@@ -4,7 +4,7 @@ TUNE = range(2012, 2015)        # settings are picked here
 FORECAST = range(2015, 2023)    # next-season forecasts are compared here while we build
 EXAM = range(2023, 2026)        # not forecast or looked at until stage 5
 
-# Picked by tune.py: rate players on half of a season, score the ratings on the other half.
+# Picked by tune.py (in commit `def6f00`): rate players on half of a season, score the ratings on the other half.
 RAPM = (2000, 2000)             # pull toward average: offense, defense
 BOX_PAD = 300                   # possessions of average play added to every box-score line
 BLEND = (8000, 4000)            # pull toward the box rating: offense, defense
@@ -21,7 +21,6 @@ SHOT_PAD = {"3": 300, "F": 25}   # attempts at the league rate added to a shoote
 # "beat" and "trailed box score" groups together) or players who moved. It stays only if, over FORECAST, that group's
 # miss falls by more than its margin of error, and neither regulars nor game margins get worse. Settings for a season
 # still come from earlier seasons only. The finished model has to beat the stage 2 blend on outliers and be no worse overall.
-STAGE4 = {"outliers": "outliers", "movers": "moved", "gravity": "outliers", "attention": "outliers"}
 
 # "attention" is a second try at gravity, designed after the first one failed. Its design was picked only by how well it
 # matches tracked gravity on players left out of the fit, never by forecast error, and it was fixed before its first run
@@ -61,7 +60,7 @@ ROLE_WIDTH = 15                 # possessions run per 100, above or below the le
 
 # Stage 6, a third idea, written down before its first run and judged by the same rule: every stat fades at its own rate,
 # and how often a player shoots fades apart from how well he shoots. 0.35 means a stat counts 35% as much for each season
-# it is older. The rates come from fades.py (what best forecast the same stat a season later, over FORECAST), rounded into
+# it is older. The rates come from fades.py, in commit `def6f00` (what best forecast the same stat a season later, over FORECAST), rounded into
 # five groups so we don't fit noise, with DARKO's published half-lives as a check on the order.
 # It failed. Taken apart afterwards, the split of shooting did the damage. The other seven rates on their own changed
 # little (regulars 0.005 ± 0.013). They ("other") are a lever below, not part of the model.
@@ -127,7 +126,7 @@ NEWCOMER = 2000                 # about 500 minutes. Our choice, not tuned
 RANGE = .80
 RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each season older. 0 counts all alike
 
-# Stage 9, retuning (retune.py), written down before any combination was run. BLEND and BOX_PAD were picked on 2012-13 to
+# Stage 9, retuning (retune.py, in commit `def6f00`), written down before any combination was run. BLEND and BOX_PAD were picked on 2012-13 to
 # 2014-15 for one-season ratings, before older seasons, aging and the defensive evidence were added, and never again. The
 # fades were picked one step at a time. Here the five are chosen together: the pull toward the stats rating on each end, the
 # box-score padding and the two fades.
@@ -144,7 +143,6 @@ RECENT = (0, .1, .2, .3, .5)    # how much less a season's misses count for each
 # From here on: a "margin of error" in this project has always been one standard error. An outside audit ran made-up ideas
 # through our rules, and up to a third passed stage 3's and one in six stage 4's. So a new idea has to gain more than TWO.
 # Rules already written, such as the one for levers, stay as they are, but a pass by less than two is only a lead.
-RETUNE = dict(pull_off=(4000, 8000, 16000, 32000), pull_def=(2000, 4000, 8000, 16000), pad=(100, 300, 1000), box_fade=(.1, .2, .35, .5), edge_fade=(.6, .8, 1))
 
 # Stage 10, learning during the season (update.py), written down before any step was run on games in their true order. Every
 # Monday the forecast is corrected with the games played before that day, and scored on the week that follows. The forecast
@@ -257,7 +255,7 @@ CLOSE = 5
 #     modest evidence. A known cost is that close-score game margins got worse in stage 12, by 0.019 ± 0.006 and 0.009 ± 0.008.
 WAIT = 100
 
-# Stage 14, ideas from three other pieces of work (lessons.py), written down before any of them was run on our forecasts:
+# Stage 14, ideas from three other pieces of work (lessons.py, in commit `def6f00`), written down before any of them was run on our forecasts:
 #   COOPER    Nate Silver and Joseph George's college ratings, https://www.natesilver.net/p/a-guide-to-cooper-and-sbpm
 #   Berry     George Berry on a WNBA model, https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba
 #   DataDunk  on shot models that don't ask who defended,
@@ -283,8 +281,7 @@ WAIT = 100
 #   3. do no worse than now next to the closing odds, and
 #   4. beat its own fake: the same idea with the players shuffled.
 #   `unsure` is judged the way stage 10 was. If several pass, they are tested together.
-# As a check on the rule itself, FAKES made-up facts about players, pure noise that stays with a player, go through 1 and 2.
-FAKES = 40
+# As a check on the rule itself, 40 made-up facts about players, pure noise that stays with a player, go through 1 and 2.
 # Round two, written after round one and before any of it was run. In round one nothing passed. `pairs` came closest: regulars
 # 0.007 ± 0.016 on FORECAST, 0.049 ± 0.019 on the exam seasons. It is three facts at once, and who guarded whom is only known
 # from 2017-18 on, so half of FORECAST can't show what it is worth. Round two takes it apart and tries to make it steadier:
@@ -309,13 +306,11 @@ FAKES = 40
 # Outcome of stage 14: nothing passed, so the model is as it was. Every number is in docs/stages.md. The nearest:
 #   - trusted 0.033 ± 0.019 and played 0.034 ± 0.015 on FORECAST, but both lose 0.019 ± 0.026 on the exam seasons.
 #   - unsure 0.006 ± 0.007 and 0.022 ± 0.010, no group worse, but far from BAR on FORECAST.
-#   - None of the FAKES made-up facts passed. The best gained regulars 0.005.
-UNSEEN = 5000                   # `unsure`: possessions before the season after which a player's extra looseness is half gone
-UNSURE = (.5, 1, 3)             # and how much looser to try, chosen for each season from the seasons before it
+#   - None of the 40 made-up facts passed. The best gained regulars 0.005.
 MARGIN = 13.5                   # how far final margins stray from their forecast, for the chance that a lead holds
 
 # Stage 15, ideas from how DARKO forgets, by its creator Kostya Medvedovsky (https://www.darko.app/research/how-darko-forgets),
-# in gradients.py. Written down before any of it was run on our forecasts. The page gives ideas and few numbers, so how each is
+# in gradients.py, in commit `def6f00`. Written down before any of it was run on our forecasts. The page gives ideas and few numbers, so how each is
 # built, and every number below, is our own. Its boosted trees are LightGBM's; ours is a small learner of the same kind.
 # First, the room for each was measured on what our forecast still gets wrong, over 2014-15 to 2022-23:
 #   - Dropped there: time off (players back after a season or more away miss by -0.20 ± 0.28, so we don't sell them short), and
@@ -340,20 +335,13 @@ MARGIN = 13.5                   # how far final margins stray from their forecas
 #     young             a year under 22 has a worth of its own, beside the one for years under 27
 #   Lineups:
 #     stars             the best, second and worst man on the floor on each end have a worth of their own
-# Gaps without games count as at most GAP_DAYS on the clock of the `days` speeds. The pull on speeds (SPEED_PULL) and the number of
-# trees (TREES) are chosen for each season from the seasons before it.
+# Gaps without games count as at most 30 days on the clock of the `days` speeds. The pull on speeds (1e5, 4e5 or 1.6e6) and the number of
+# trees (25 to 400) are chosen for each season from the seasons before it.
 # The rule is stage 14's: 1. regulars gain more than BAR margins of error over FORECAST, neither outliers nor game margins worse by
 # more than one; 2. none of the three worse on the exam seasons; 3. no worse next to the closing odds; 4. better than the same with
 # players shuffled. The exam seasons have now judged many ideas, so a pass is looked at by hand and not switched on by itself.
 # Outcome: none passed part 1, so nothing changed and parts 3 and 4 weren't needed. Speed and acceleration made regulars worse in
 # both spans, all four ways. The table is in docs/stages.md. `days` was closest to harmless (-0.001 ± 0.010, exam 0.018 ± 0.013).
-SPEED_PULL = (1e5, 4e5, 1.6e6)  # on columns with a spread of 1
-MEMORY = (30, 120, 480)         # half-lives in days
-GAP_DAYS = 30
-TREES = (25, 50, 100, 200, 400)
-TREE_STEP, TREE_DEPTH = .05, 3
-TREE_LEAF = 100000              # possessions a leaf needs, and
-TREE_PULL = 50000               # possessions of a player without a miss that every leaf is mixed with
 
 # Stage 16, playing time (playing.py), and stage 17, simulations (simulate.py). Neither touches the ratings. Written down before
 # anything below was run. The designs are our own.
@@ -521,15 +509,15 @@ PLANTED = {"misses": 1.15, "home": -3., "bold": .7, "scoring": -3.}
 #   - Coded on 2026-12-25, before any clean game was played. Chances for 2026-27 are learned from all seasons before it, as for the past ones.
 RETEST_FROM = "2026-12-24"
 
-# Stage 22, players who are out for the season (ruled_out.py). Written down before any forecast was made with it. It only touches the
+# Stage 22, players who are out for the season (ruled_out.py, in commit `def6f00`). Written down before any forecast was made with it. It only touches the
 # simulations of stage 17: no rating changes, and it is kept apart from stage 20's retest. The design is our own. Jeff asked for it.
 # What was known before: stage 21, where Orlando's chance fell from 87% to 79% this season without a man who is out for the year, and
 # from a count of what the reports say about knees and Achilles tendons, without looking at who came back.
 # The league's reports never say "out for the season". A public archive of injuries does (Pro Sports Transactions), but it writes that next to the
 # day someone was first hurt, also when it was decided weeks later. That is knowing the future, so it isn't used. What is left is the
 # diagnosis. Someone is out for the season from the day a report that counts (stage 20's, before noon) lists him as out with
-#   - a hurt ACL, whatever the words, unless it is only a sprain, sore, or being managed (MILD), or
-#   - an Achilles tendon that is torn or ruptured, or was repaired or operated on (TORN),
+#   - a hurt ACL, whatever the words, unless it is only a sprain, sore, or being managed, or
+#   - an Achilles tendon that is torn or ruptured, or was repaired or operated on,
 # if he has played this season before that day. Whoever hasn't may be coming back from last year's injury. If he plays again, it is off.
 # From then on he gets no minutes in the simulations and his team's others share them. Nothing is learned or tuned.
 # Judged from the start of the weeks in SEASON_FROM, 2018-19 to 2025-26, exam seasons included because nothing is chosen, every season with the
@@ -545,8 +533,6 @@ RETEST_FROM = "2026-12-24"
 # Outcome: dropped. None of the 32 men ruled out played again that season, but the 42 teams that had one get -0.002 ± 0.110 wins closer, and
 # playoff chances 0.00014 ± 0.00021. The ceiling is 0.052 ± 0.068 wins and 0.00106 ± 0.00063. A review found that reasons on several lines had been
 # read cut off, missing 4 of the 32. Before that it was 0.011 ± 0.120 wins, with the same verdict.
-TORN, MILD = r"tear|torn|rupture|repair|surg", r"sprain|sore|manage"
-MAY_RETURN = 1 / 20
 REPORTED = range(2019, 2023)
 CUTOFF = 11                     # o'clock in New York
 SEEN = 50

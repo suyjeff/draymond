@@ -20,8 +20,7 @@ import settings
 from forecast import regulars, target, with_teams
 from model import History, Options
 from ratings import ROOT
-from stage3 import FIRST, compare, summary
-from stage4 import stage3_model
+from stage3 import FIRST, compare, stage3_model, summary
 
 WIDE = norm.ppf(.9)                                              # an 80% range reaches this many standard deviations each way
 OUT = ROOT / "data" / "forecast"

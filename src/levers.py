@@ -25,12 +25,11 @@ from forecast import rate, spread, teams, with_teams
 from model import History, summarize
 from players import current, grid, shares
 from ratings import ROOT, box_weights, lineup_sums
-from stage3 import NEXT, Climb, compare, summary
-from stage4 import stage3_model
-from stage6 import STEPS
+from stage3 import NEXT, Climb, compare, stage3_model, summary
 
 T, MAIN = settings.TRACKED, "the model"
 SAVED, OUT = ROOT / "reference" / "levers", ROOT / "data" / "forecast"
+TRIED = {"shape": [3e4, 3e5, 3e6], "tracking": [1e5, 1e6, 1e7]}          # what stage 6 chose from. The other levers have one setting
 FORECASTS, KNOWN, WORTH, LOG = (SAVED / f"{T}_{f}.csv" for f in ("forecasts", "players", "newcomers", "log"))
 
 
@@ -70,7 +69,7 @@ def freeze():
     recent = range(settings.EXAM[0], T)                                  # every finished season not used while building
     for name, change in settings.LEVERS.items():
         # for the seasons used while building, a lever's setting comes from earlier seasons, as in stage 6
-        climb.step(name, next((g for g in STEPS.values() if g.keys() == change.keys() and len(next(iter(g.values()))) > 1), {k: [v] for k, v in change.items()}), lambda table: False, forced=True)
+        climb.step(name, {k: TRIED.get(k, [v]) for k, v in change.items()}, lambda table: False, forced=True)
         pick[name] = climb.last
         assert climb.last[NEXT] == replace(climb.pick[NEXT], **change), f"{name}: settings.py has another setting than the one chosen"
     pick[settings.JOINED] = current()                                      # with any lever that has been switched on

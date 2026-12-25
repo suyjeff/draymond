@@ -19,7 +19,7 @@ from fetch import RAW
 from model import History
 from ranges import half, saved
 from ratings import ROOT
-from stage4 import saved_options
+from stage3 import saved_options
 
 
 def shares(H, T, opt, coef, i=None):
