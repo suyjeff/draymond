@@ -167,7 +167,7 @@ def now():
     v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
     v = v[v.version == settings.JOINED].set_index("player")
     (run, day), how = today.live(s, v.reset_index()), today.how()
-    change = list(run.states(how))[-1][1][:, 0]
+    change = list(run.states(how))[-1][1]
     rate = (v["off"] + v["def"]).reindex(np.union1d(v.index, s.players)).fillna(v["off"][0] + v["def"][0])
     rate[s.players] += change[:run.m] + change[run.m:2 * run.m]
     average = np.average(rate[s.players], weights=s.poss)

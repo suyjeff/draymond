@@ -69,7 +69,7 @@ def stage3_model():
 def saved_options(stage):
     """{season: the settings kept at the end of a stage}"""
     t = pd.read_parquet(ROOT / "data" / "forecast" / f"{stage}_options.parquet").set_index("season")
-    return {T: Options(**{k: v.item() if hasattr(v, "item") else v for k, v in row.items()}) for T, row in t.to_dict("index").items()}
+    return {T: Options(**{k: v.item() if hasattr(v, "item") else v for k, v in row.items() if k in Options.__dataclass_fields__}) for T, row in t.to_dict("index").items()}
 
 
 class Climb:

@@ -1,8 +1,9 @@
-"""Game dates, rest and big leads. leads.py uses these to follow the ratings with big leads taken out.
+"""Game dates and big leads. leads.py uses these to follow the ratings with big leads taken out.
 
-The test that dropped both was in this file (commit `def6f00`). Its rule is in settings.py, stage 12. That players do worse with a lead was shown by Jeremias Engelmann, says the page on BPM
-2.0, which corrects teams for it by 0.35 points per 100 for each point ahead, half of it on each side:
-https://www.basketball-reference.com/about/bpm2.html. The size of both effects here is our own, fitted every season.
+The test that dropped leads and rest was in this file (commit `def6f00`). Its rule is in settings.py, stage 12. That players
+do worse with a lead was shown by Jeremias Engelmann, says the page on BPM 2.0, which corrects teams for it by 0.35 points
+per 100 for each point ahead, half of it on each side: https://www.basketball-reference.com/about/bpm2.html. The size here is
+our own, fitted every season.
 """
 from types import SimpleNamespace
 
@@ -25,13 +26,6 @@ def dates(games, y, folder=None):
     return day
 
 
-def tired(games, day):
-    """games: game, home, away. For every game and team: did it play the day before? Seen from the season's own games."""
-    t = pd.concat([games[["game", side]].rename(columns={side: "team"}) for side in ("home", "away")])
-    t = t.assign(day=t.game.map(day)).sort_values("day")
-    return t.assign(tired=t.groupby("team").day.diff().dt.days == 1).set_index(["game", "team"]).tired.astype(float)
-
-
 def leads(pos, home):
     """Points the team with the ball is ahead before each possession. Needs every possession, in order, free throws after
     technical fouls and garbage time included."""
@@ -41,14 +35,11 @@ def leads(pos, home):
 
 
 def by_possession(y):
-    """Lead and rest for every usable possession of a season, in the order of ratings.Season."""
+    """The lead before every usable possession of a season, in the order of ratings.Season."""
     folder = ROOT / "data" / "built" / str(y)
-    pos = pd.read_parquet(folder / "possessions.parquet", columns=["game", "off", "def", "pts", "tech", "garbage", "heave"])
-    games = pd.read_parquet(folder / "games.parquet", columns=["game", "home", "away"])
-    games = games[games.game.isin(pos.game)]
-    worn = tired(games, dates(games.game.to_numpy(), y))
-    of = lambda side: worn.reindex(pd.MultiIndex.from_frame(pos[["game", side]])).to_numpy()
-    out = pd.DataFrame({"lead": leads(pos, games.set_index("game").home), "rest": of("def") - of("off")})
+    pos = pd.read_parquet(folder / "possessions.parquet", columns=["game", "off", "pts", "tech", "garbage", "heave"])
+    games = pd.read_parquet(folder / "games.parquet", columns=["game", "home"])
+    out = pd.DataFrame({"lead": leads(pos, games.set_index("game").home)})
     assert out.notna().all().all()
     return out[(~pos.tech & ~pos.garbage & ~pos.heave).to_numpy()].reset_index(drop=True)
 

@@ -50,8 +50,8 @@ def forecasts(H, runs, T, week):
     s, r = H.season[T], runs[T]
     level = lambda x: x - np.average(x, weights=s.poss, axis=0)
     before = np.column_stack(shares(H, T, r["options"], r["coef"]))
-    change = list(week.states(sitedata.pulls(T)))[-1][1][:, 0]
-    t = pd.DataFrame(np.c_[level(before), level(before + np.c_[change[:week.m], change[week.m:2 * week.m]])], columns=["off_before", "def_before", "off", "def"])
+    change = list(week.states(update.chosen(T)))[-1][1]
+    t = pd.DataFrame(np.c_[level(before), level(before + np.c_[change[:week.m], change[week.m:]])], columns=["off_before", "def_before", "off", "def"])
     return pd.concat([t, level(parts(H, T, r["options"], r["coef"]))], axis=1).assign(player=s.players)
 
 

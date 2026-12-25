@@ -24,7 +24,7 @@ class NotYet(SystemExit):
 
 
 def fetch(y=settings.TRACKED):
-    """Replace the saved copy with today's. It is kept apart from the files gravity.py learned from."""
+    """Replace the saved copy with today's."""
     folder = RAW / str(y) / "live"
     for url, name in ((POSS, "possessions.parquet"), (BOX, "box.csv"), (BIO, "bio.parquet"), (ROSTER, "roster.csv"), (SCHEDULE, "schedule.parquet")):
         new = folder / f"new_{name}"

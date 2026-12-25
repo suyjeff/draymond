@@ -87,7 +87,7 @@ def weekly(s, v):
     v = v.set_index("player")
     before = v["off"] + v["def"]
     base = before.reindex(s.players).fillna(before[0]).to_numpy()
-    rating = {0: base, **{w: base + b[:run.m, 0] + b[run.m:2 * run.m, 0] for w, b in run.states(today.how())}}
+    rating = {0: base, **{w: base + b[:run.m] + b[run.m:] for w, b in run.states(today.how())}}
     table = np.column_stack([rating[k] for k in range(run.last + 2)])
 
     def rate(player, week):
