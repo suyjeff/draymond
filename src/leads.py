@@ -16,17 +16,17 @@ import pandas as pd
 import context
 import newcomers
 import settings
-from darko import players as groups_before
 from fetch import RAW
 from forecast import with_teams
 from levers import FORECASTS, SAVED, T, debut, lineup, misses
 from model import summarize
 from players import grid
-from stage3 import compare
+from ratings import OUT, ROOT
+from stage3 import compare, groups_before
 
 NAME, NOW, JUDGES = "big leads", "the model", ("close", "all")
 FILE, WORTHS = SAVED / f"{T}_leads.csv", SAVED / f"{T}_leads_newcomers.csv"
-PAST = [context.OUT / f"leads_{f}.parquet" for f in ("games", "players")]
+PAST = [OUT / f"leads_{f}.parquet" for f in ("games", "players")]
 
 
 def check(saved, worths):
@@ -55,7 +55,7 @@ def freeze():
         return
     saved[["version", "judge", "player", "off", "def", "home"]].to_csv(FILE, index=False, float_format="%.6f")
     worths.to_csv(WORTHS, index=False, float_format="%.6f")
-    print(f"saved both versions of the {T}-{T - 1999} forecast in {FILE.parent.relative_to(context.ROOT)}. Commit them before scoring.")
+    print(f"saved both versions of the {T}-{T - 1999} forecast in {FILE.parent.relative_to(ROOT)}. Commit them before scoring.")
 
 
 def counted(s, day, judge):

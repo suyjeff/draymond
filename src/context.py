@@ -12,9 +12,8 @@ import pandas as pd
 
 import settings
 from fetch import RAW
-from ratings import ROOT
+from ratings import BUILT
 
-OUT = ROOT / "data" / "forecast"
 
 
 def dates(games, y, folder=None):
@@ -36,7 +35,7 @@ def leads(pos, home):
 
 def by_possession(y):
     """The lead before every usable possession of a season, in the order of ratings.Season."""
-    folder = ROOT / "data" / "built" / str(y)
+    folder = BUILT / str(y)
     pos = pd.read_parquet(folder / "possessions.parquet", columns=["game", "off", "pts", "tech", "garbage", "heave"])
     games = pd.read_parquet(folder / "games.parquet", columns=["game", "home"])
     out = pd.DataFrame({"lead": leads(pos, games.set_index("game").home)})

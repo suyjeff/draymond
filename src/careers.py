@@ -21,7 +21,7 @@ import update
 from fetch import RAW
 from model import History
 from players import current, run_all, shares
-from ratings import ROOT
+from ratings import BUILT, ROOT
 from stage3 import NEXT
 
 SAVED, PARTS = ROOT / "reference" / "careers.csv", ROOT / "reference" / "levers" / f"{settings.TRACKED}_parts.csv"
@@ -57,7 +57,7 @@ def forecasts(H, runs, T, week):
 
 def starts(T):
     """Games started, from our own rebuild: before 2017-18 the box scores list a position for the bench too."""
-    t = pd.read_parquet(ROOT / "data" / "built" / str(T) / "players.parquet", columns=["game", "player", "team", "started"])
+    t = pd.read_parquet(BUILT / str(T) / "players.parquet", columns=["game", "player", "team", "started"])
     t = t[t.started]
     assert (t.groupby(["game", "team"]).size() == 5).all(), f"{T}: a team didn't start five"
     return t.groupby("player").size()

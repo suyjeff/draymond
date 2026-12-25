@@ -14,11 +14,10 @@ import pandas as pd
 
 import darko
 import settings
-from exam import OUT
 from fetch import RAW
 from model import History
 from ranges import half, saved
-from ratings import ROOT
+from ratings import OUT
 from stage3 import saved_options
 
 
@@ -35,7 +34,7 @@ def shares(H, T, opt, coef, i=None):
 
 def current():
     """The model as it stands: stage 3 plus the starting points of stage 7, and any lever that has been switched on."""
-    kept = ROOT / "data" / "forecast" / "stage7_options.parquet"
+    kept = OUT / "stage7_options.parquet"
     if not kept.exists():
         raise SystemExit("Run src/newcomers.py first.")
     on = {k: v for name in settings.SWITCHED_ON for k, v in settings.LEVERS[name].items()}

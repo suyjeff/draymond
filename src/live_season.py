@@ -3,7 +3,7 @@
 Our own rebuild needs play-by-play that is only posted once a season is over. Until then the possessions come ready-made
 from sportsdataverse (https://github.com/sportsdataverse/sportsdataverse-data, nba_stats_possessions), with the ten
 players on the floor. Garbage time and heaves are marked by our own rules. One difference: its technical free throws are
-counted in the possession around them, where ours are set apart. For 2025-26, which both have, check() compares them.
+counted in the possession around them, where ours are set apart. How the two compare on 2025-26 is in docs/stages.md.
 """
 from types import SimpleNamespace
 
@@ -12,7 +12,7 @@ import pandas as pd
 
 import settings
 from context import leads
-from fetch import BIO, BOX, POSS, RAW, ROSTER, SCHEDULE, clock, get
+from fetch import BIO, BOX, POSS, RAW, ROSTER, SCHEDULE, again, clock
 from flags import mark
 from ratings import DEF, OFF
 
@@ -25,12 +25,8 @@ class NotYet(SystemExit):
 
 def fetch(y=settings.TRACKED):
     """Replace the saved copy with today's."""
-    folder = RAW / str(y) / "live"
     for url, name in ((POSS, "possessions.parquet"), (BOX, "box.csv"), (BIO, "bio.parquet"), (ROSTER, "roster.csv"), (SCHEDULE, "schedule.parquet")):
-        new = folder / f"new_{name}"
-        new.unlink(missing_ok=True)
-        get(url.format(y1=y + 1), new)
-        new.replace(folder / name)
+        again(url.format(y1=y + 1), RAW / str(y) / "live" / name)
 
 
 def season(y=settings.TRACKED, folder=None):

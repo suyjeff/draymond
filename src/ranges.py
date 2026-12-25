@@ -13,9 +13,8 @@ from scipy.optimize import minimize
 from scipy.stats import norm
 
 import settings
-from ratings import ROOT
+from ratings import OUT, ROOT
 
-OUT = ROOT / "data" / "forecast"
 SAVED = ROOT / "reference" / "levers" / f"{settings.TRACKED}_ranges.csv"    # the season being played: saved once, in git
 WIDE = norm.ppf((1 + settings.RANGE) / 2)                        # how many standard deviations an 80% range reaches each way
 

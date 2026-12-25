@@ -89,10 +89,8 @@ if __name__ == "__main__":
                 print(j.result())
         one = again if "--again" in sys.argv else get
         jobs = [ex.submit(pbp, n, y) for y in years for n in (["nbastats"] if y < 2025 else ["cdnnba"]) + (["matchups"] if y >= 2017 else [])]
-        jobs += [ex.submit(one, BOX.format(y1=y + 1), RAW / str(y) / "box.csv") for y in years]
-        jobs += [ex.submit(one, ROSTER.format(y1=y + 1), RAW / str(y) / "roster.csv") for y in years]
-        jobs += [ex.submit(one, BIO.format(y1=y + 1), RAW / str(y) / "bio.parquet") for y in years]
-        jobs += [ex.submit(one, SCHEDULE.format(y1=y + 1), RAW / str(y) / "schedule.parquet") for y in years]
+        files = ((BOX, "box.csv"), (ROSTER, "roster.csv"), (BIO, "bio.parquet"), (SCHEDULE, "schedule.parquet"))
+        jobs += [ex.submit(one, url.format(y1=y + 1), RAW / str(y) / name) for url, name in files for y in years]
         if "--tracking" in sys.argv:
             jobs += [ex.submit(one, TRACKING.format(name=n, y1=y + 1), RAW / str(y) / "tracking" / f"{n}.parquet") for y in years if y >= 2013 for n in TABLES]
             jobs += [ex.submit(one, HUSTLE.format(y1=y + 1), RAW / str(y) / "tracking" / "hustle.parquet") for y in years if y >= 2016]

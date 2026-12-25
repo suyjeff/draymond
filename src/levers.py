@@ -19,16 +19,15 @@ import newcomers
 import ranges
 import settings
 from context import dates
-from darko import players as groups_before
 from fetch import RAW
 from forecast import rate, spread, teams, with_teams
 from model import History, summarize
 from players import current, grid, shares
-from ratings import ROOT, box_weights, lineup_sums
-from stage3 import NEXT, Climb, compare, stage3_model, summary
+from ratings import OUT, ROOT, box_weights, lineup_sums
+from stage3 import NEXT, Climb, compare, groups_before, stage3_model, summary
 
 T, MAIN = settings.TRACKED, "the model"
-SAVED, OUT = ROOT / "reference" / "levers", ROOT / "data" / "forecast"
+SAVED = ROOT / "reference" / "levers"
 TRIED = {"shape": [3e4, 3e5, 3e6], "tracking": [1e5, 1e6, 1e7]}          # what stage 6 chose from. The other levers have one setting
 FORECASTS, KNOWN, WORTH, LOG = (SAVED / f"{T}_{f}.csv" for f in ("forecasts", "players", "newcomers", "log"))
 

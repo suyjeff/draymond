@@ -11,6 +11,7 @@ import pandas as pd
 
 import settings
 from fetch import RAW
+from ratings import OUT
 
 LAST_PICK = 60
 MIDDLE = {"age": 22, "height": 79}      # roughly a typical newcomer. Only sets where zero is
@@ -62,20 +63,15 @@ def debuts(T, folder, earlier):
 
 def compare(H, old, new, seasons):
     """Like stage3.compare, for the groups this idea is about. old and new are (games, players)."""
-    from forecast import spread, with_teams
+    from forecast import versus, with_teams
+    from stage3 import groups_before
     P = pd.concat([pd.DataFrame({"season": T, "player": H.season[T].players, "poss": H.season[T].poss, "before": H.seen_before(T)[H.stat[T]["where"]]}) for T in seasons])
     G = old[0].merge(new[0], on=["season", "game"], suffixes=("_old", "_new"))
     G, P = with_teams(G, P.merge(old[1], on=["season", "player"]).merge(new[1], on=["season", "player"], suffixes=("_old", "_new")))
-    known = pd.concat([pd.read_parquet(RAW.parent / "forecast" / f"{f}.parquet")[["season", "player", "prev_poss"]] for f in ("players", "exam_players")])
-    P = P.merge(known, on=["season", "player"], how="left")
+    P = P.merge(groups_before()[["season", "player", "prev_poss"]], on=["season", "player"], how="left")
     enough = P.poss >= settings.NEWCOMER
     rows = {"newcomers": enough & (P.before == 0), "barely known": enough & P.before.between(1, settings.REGULAR - 1), "all regulars": (P.poss >= settings.REGULAR) & (P.prev_poss >= settings.REGULAR)}
-    out = []
-    for name, t, teams, w in [("game margin", G, ["home", "away"], None)] + [(k, P[v], ["team"], P[v].poss) for k, v in rows.items()]:
-        rms = [np.sqrt(np.average(t[c] ** 2, weights=w)) for c in ("miss_old", "miss_new")]
-        gain, sure = spread(t, "miss_new", "miss_old", teams, w, reps=1000)
-        out.append({"group": name, "n": len(t), "before": rms[0], "after": rms[1], "gain": gain, "give or take": sure})
-    return pd.DataFrame(out)
+    return versus(G, P, rows)
 
 
 def passes(table, group, clear=True):
@@ -127,6 +123,5 @@ def climb():
 
 if __name__ == "__main__":
     log, pick = climb()
-    out = RAW.parent / "forecast"
-    log.to_parquet(out / "stage7.parquet")
-    pd.DataFrame([{"season": T, **asdict(o)} for T, o in pick.items()]).to_parquet(out / "stage7_options.parquet")
+    log.to_parquet(OUT / "stage7.parquet")
+    pd.DataFrame([{"season": T, **asdict(o)} for T, o in pick.items()]).to_parquet(OUT / "stage7_options.parquet")

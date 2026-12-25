@@ -87,8 +87,7 @@ def weekly(s, v):
     v = v.set_index("player")
     before = v["off"] + v["def"]
     base = before.reindex(s.players).fillna(before[0]).to_numpy()
-    rating = {0: base, **{w: base + b[:run.m] + b[run.m:] for w, b in run.states(today.how())}}
-    table = np.column_stack([rating[k] for k in range(run.last + 2)])
+    table = np.column_stack([base, *(base + b[:run.m] + b[run.m:] for _, b in run.states(today.how()))])
 
     def rate(player, week):
         i = np.searchsorted(s.players, player).clip(max=len(s.players) - 1)
@@ -100,12 +99,10 @@ def weekly(s, v):
 def replayed(res):
     """Every finished game of the season, forecast from the ratings at the start of its week and who had been playing before its day."""
     s, games, *_ = live_season.season()
-    v = levers.debut(pd.read_csv(levers.FORECASTS), today.LIVE)
-    w = weekly(s, v[v.version == settings.JOINED])
-    b, every = playing.boxes(Y, today.LIVE), playing.schedule(Y, today.LIVE)
-    t = playing.table(b, playing.numbered(every[every.game.isin(b.game)].copy()), playing.before(Y))
+    w = weekly(s, today.forecast())
+    t = playing.season(Y, today.LIVE)
     g = games[games.game.isin(w.week.index)]
-    g = g.assign(forecast=playing.scored(playing.tonight(t, simulate.learned(Y)), w, g), points=g.game.map(alarms.scoring(pd.DataFrame({"game": s.game, "pts": s.pts / 100}))))
+    g = g.assign(forecast=odds.scored(playing.tonight(t, simulate.learned(Y)), w, g), points=g.game.map(alarms.scoring(pd.DataFrame({"game": s.game, "pts": s.pts / 100}))))
     return g.drop(columns=["home", "away"]).merge(res, on="game", validate="1:1").sort_values(["day", "game"], ignore_index=True)
 
 
@@ -125,12 +122,8 @@ def so_far(g):
 def split(p, won):
     """The Brier score in three parts: what no forecast can avoid, what ours saves by telling games apart, and what it loses because its
     chances are the wrong size. The CORP split, as George Berry uses it: https://georgeberry.substack.com/p/lessons-from-building-a-good-wnba"""
-    order = np.argsort(p, kind="stable")
-    order = np.lexsort((-won, p)) if len(np.unique(p)) < len(p) else order      # ties are pooled
-    fit = np.empty(len(p))
-    fit[order] = isotonic_regression(won[order]).x
-    fit = pd.Series(fit).groupby(p).transform("mean").to_numpy()
-    best, flat = np.mean((fit - won) ** 2), won.mean() * (1 - won.mean())
+    order = np.lexsort((-won, p))                                           # among equal chances wins go first, which pools them
+    best, flat = np.mean((isotonic_regression(won[order]).x - won[order]) ** 2), won.mean() * (1 - won.mean())
     return {"unavoidable": flat, "sorting": flat - best, "wrong_size": np.mean((p - won) ** 2) - best}
 
 

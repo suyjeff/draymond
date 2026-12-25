@@ -1,6 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace as N
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -58,6 +59,13 @@ def test_free_throws_belong_to_the_lineup_at_the_foul():
 def test_wiped_out_basket_does_not_count():
     _, _, g = play([ev(1, 1, 700, counted=False)], BENCH)
     assert g[3] == 0
+
+
+def test_a_starter_nobody_logged_is_found_by_his_minutes():
+    rows = [{"person_id": p, "team_id": t, "side": s, "seconds": 0 if p in (5, 16) else 720} for ps, t, s in ((HP, H, "home"), (AP, A, "away")) for p in ps]
+    events = [ev(4, p, 720) for p in HP[:4] + AP[:5]] + [ev(1, 1, 700)]
+    poss, _, ply, g = game(9, events, pd.DataFrame(rows))
+    assert g[6] == 1 and poss[0][7:12] == (1, 2, 3, 4, 6) and [x[1] for x in ply if x[5]] == [1, 2, 3, 4, 6, 11, 12, 13, 14, 15]
 
 
 def test_shots_are_tied_to_their_possession():
@@ -120,4 +128,4 @@ def test_season_matches_the_official_record(y):
     plays = pd.read_parquet(ROOT / "data" / "built" / str(y) / "plays.parquet")
     worth = plays.kind.map({"3": 3, "R": 2, "M": 2, "F": 1}).fillna(0) * plays.good
     assert (worth.groupby(plays.possession).sum().reindex(pos.index[~pos.tech], fill_value=0) == pos.pts[~pos.tech]).all()   # the shots explain every point
-    assert (pos[[f"{s}{i}" for s in "od" for i in range(1, 6)]].nunique(axis=1) == 10).all()
+    assert (np.diff(np.sort(pos[[f"{s}{i}" for s in "od" for i in range(1, 6)]].to_numpy()), axis=1) > 0).all()     # ten different players

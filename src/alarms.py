@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from ratings import ROOT, Season
+from ratings import OUT, ROOT, Season
 from stage3 import FIRST
 
 SAVED = ROOT / "reference" / "alarms.csv"
@@ -52,9 +52,7 @@ def against(p, day, climb, spread):
 
 def past():
     """Every game since 2014-15 as it was forecast by playing.py: season, day (0 is opening night), date, real, forecast, edge and scoring."""
-    G = pd.read_parquet(ROOT / "data" / "forecast" / "playing_games.parquet")
-    if "forecast" not in G:
-        raise SystemExit("Run src/playing.py again: its table has no forecasts in it yet.")
+    G = pd.read_parquet(OUT / "playing_games.parquet")
     out = []
     for y, g in G.groupby("season"):
         s = Season(y)

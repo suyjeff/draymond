@@ -13,10 +13,9 @@ import odds
 import settings
 from fetch import RAW, clock
 from forecast import spread
-from ratings import ROOT
+from ratings import BUILT, OUT, ROOT
 from stage3 import FIRST
 
-OUT = ROOT / "data" / "forecast"
 SAVED = ROOT / "reference" / "playing.csv"                                  # what the past taught, for the season being played
 FACTS = ["one", "played", "few", "many", "season", "run", "hurt", "rest", "away", "minutes", "minutes played", "new", "tired", "tired minutes", "late", "late minutes"]
 
@@ -171,8 +170,8 @@ def before(y):
     return b[b.played > 0].groupby("player").played.mean().to_dict()
 
 
-def season(y):
-    b, games = boxes(y), schedule(y)
+def season(y, folder=None):
+    b, games = boxes(y, folder), schedule(y, folder)
     return table(b, numbered(games[games.game.isin(b.game)].copy()), before(y))              # one game of 2012-13 was never played
 
 
@@ -184,15 +183,6 @@ def tonight(t, fit):
     first = ~t.known.groupby([t.game, t.team]).transform("any").to_numpy()
     x = np.where(first, np.where(t.minutes_played > 0, usual, 0), np.where(t.known, norm.cdf(chances(t, usual, weights)) * usual, 0))
     return t[["game", "team", "player", "minutes_played"]].assign(expect=x)
-
-
-def scored(times, w, g):
-    """Our margin for every game, home minus away, with these expected minutes. `w` is an odds.Weekly, `g` games with home and away."""
-    x = odds.full(times[times.game.isin(w.week.index)])
-    points = x.expect / 48 * w.rating(x.player, x.game.map(w.week))
-    team = points.groupby([x.game, x.team]).sum()
-    side = lambda c: team.reindex(pd.MultiIndex.from_frame(g[["game", c]])).to_numpy()
-    return side("home") - side("away") + 2 * w.home
 
 
 def judge(t, a, b, sides, spans):
@@ -221,9 +211,9 @@ if __name__ == "__main__":
         new = tonight(T[y], fits[y])
         times = odds.minutes(y)
         old = odds.full(odds.blind(odds.usual(times, odds.minutes(y - 1))))
-        g = pd.read_parquet(ROOT / "data" / "built" / str(y) / "games.parquet")[["game", "home", "away"]]
+        g = pd.read_parquet(BUILT / str(y) / "games.parquet")[["game", "home", "away"]]
         g = g[g.game.isin(W[y].week.index)].merge(odds.results(y), on="game", validate="1:1").assign(season=y)
-        G.append(g.assign(new=scored(new, W[y], g), blind=scored(old, W[y], g)))
+        G.append(g.assign(new=odds.scored(new, W[y], g), blind=odds.scored(old, W[y], g)))
         p = odds.full(new).merge(old, on=["game", "team", "player"], how="outer", suffixes=("", "_old"))
         p = p.merge(times[["game", "team", "player", "played"]], on=["game", "team", "player"], how="outer").fillna({"expect": 0, "expect_old": 0, "played": 0})
         P.append(pd.DataFrame({"season": y, "team": p.team, "new": p.expect - p.played, "blind": p.expect_old - p.played}))

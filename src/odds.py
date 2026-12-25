@@ -15,12 +15,12 @@ from scipy.stats import norm
 import settings
 import update
 from fetch import RAW, clock
+from forecast import redraws
 from players import run_all, shares
-from ratings import ROOT
+from ratings import BUILT, OUT, ROOT
 from stage3 import FIRST
 
 FILE = RAW / "odds" / "nba_2021_2026_closing_prices_vs_results.csv"
-OUT = ROOT / "data" / "forecast"
 SEASONS = range(2021, 2026)
 OURS = {"ours": "margin", "ours, blind": "blind margin"}
 NAMES = {"Los Angeles Clippers": "LA Clippers"}                          # the league's files use both
@@ -67,9 +67,9 @@ class Weekly:
     def __init__(self, H, run, r, T, how):
         s, m = run.s, run.m
         base = np.column_stack(shares(H, T, r["options"], r["coef"]))
-        rating = {0: base.sum(1), **{w: base.sum(1) + b[:m] + b[m:] for w, b in run.states(how)}}
+        rating = base.sum(1)
         self.players, self.week = s.players, pd.Series(run.week).groupby(s.game).first()
-        self.table = np.column_stack([rating[k] for k in range(run.last + 2)])          # the last column is after every game
+        self.table = np.column_stack([rating, *(rating + b[:m] + b[m:] for _, b in run.states(how))])      # the last column is after every game
         self.home, self.new = r["coef"][0], r["coef"][3] + r["coef"][6]                 # the home edge, and what someone never seen is worth
 
     def rating(self, player, week):
@@ -78,16 +78,21 @@ class Weekly:
         return np.where(self.players[i] == player, self.table[i, week], self.new)
 
 
+def scored(times, w, g):
+    """Our margin for every game, home minus away, with these expected minutes. `w` is a Weekly, `g` games with home and away."""
+    x = full(times[times.game.isin(w.week.index)])
+    points = x.expect / 48 * w.rating(x.player, x.game.map(w.week))
+    team = points.groupby([x.game, x.team]).sum()
+    side = lambda c: team.reindex(pd.MultiIndex.from_frame(g[["game", c]])).to_numpy()
+    return side("home") - side("away") + 2 * w.home
+
+
 def margins(T, w, times):
     """Our forecast of every game's margin, home minus away, made before the game: knowing who played, and blind."""
-    g = pd.read_parquet(ROOT / "data" / "built" / str(T) / "games.parquet")[["game", "home", "away"]]
+    g = pd.read_parquet(BUILT / str(T) / "games.parquet")[["game", "home", "away"]]
     g = g[g.game.isin(w.week.index)]
     for name, t in (("margin", times[times.expect >= settings.BENCH]), ("blind margin", blind(times))):
-        t = full(t[t.game.isin(w.week.index) & t.player.isin(w.players)])
-        points = t.expect / 48 * w.rating(t.player, t.game.map(w.week))
-        team = points.groupby([t.game, t.team]).sum()
-        side = lambda c: team.reindex(pd.MultiIndex.from_frame(g[["game", c]])).to_numpy()
-        g[name] = side("home") - side("away") + 2 * w.home
+        g[name] = scored(t[t.player.isin(w.players)], w, g)
     return g.assign(season=T)
 
 
@@ -124,27 +129,16 @@ def match(odds, games):
     return t.drop(columns=["listed", "apart"]), games[~games.game.isin(t.game)]
 
 
-def redraws(t, reps):
-    """How often each game counts when whole team-seasons are drawn again, as in forecast.spread."""
-    r = np.random.default_rng(0)
-    sides = [pd.MultiIndex.from_arrays([t.season, t[c]]) for c in ("home", "away")]
-    every = sides[0].append(sides[1]).unique()
-    code = [every.get_indexer(x) for x in sides]
-    for _ in range(reps):
-        n = r.multinomial(len(every), np.full(len(every), 1 / len(every)))
-        yield n[code[0]] * n[code[1]]
-
-
 def closer(t, a, b, reps=2000):
     """How much lower a's Brier score is than b's, and its standard error."""
     d = ((t[b] - t.won) ** 2 - (t[a] - t.won) ** 2).to_numpy()
-    return d.mean(), float(np.std([np.average(d, weights=w) for w in redraws(t, reps)]))
+    return d.mean(), float(np.std([np.average(d, weights=w) for w in redraws(t, ["home", "away"], reps)]))
 
 
 def together(t, names, reps=400):
     """How much each forecast counts when the result is fitted on all of them at once, and the standard errors."""
     X, won = norm.ppf(t[names].clip(.001, .999)), t.won.to_numpy()
-    return probit(X, won), np.std([probit(X, won, w) for w in redraws(t, reps)], axis=0)
+    return probit(X, won), np.std([probit(X, won, w) for w in redraws(t, ["home", "away"], reps)], axis=0)
 
 
 def every_week():
