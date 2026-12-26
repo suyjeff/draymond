@@ -1,55 +1,55 @@
 {
  "season": 2026,
- "through": "2026-12-23",
+ "through": "2026-12-25",
  "saved": {
-  "games": 0
+  "games": 5
  },
  "replayed": {
-  "games": 450,
-  "margin_miss": 14.3143,
-  "leans_home": 1.0746,
-  "brier": 0.2144,
-  "log_loss": 0.617,
-  "slope": 0.9984,
+  "games": 457,
+  "margin_miss": 14.4414,
+  "leans_home": 1.1085,
+  "brier": 0.2162,
+  "log_loss": 0.6208,
+  "slope": 0.9719,
   "unavoidable": 0.25,
-  "sorting": 0.0489,
-  "wrong_size": 0.0133,
+  "sorting": 0.0469,
+  "wrong_size": 0.0131,
   "against_home_only": {
-   "brier": 0.2545,
-   "gain": 0.0401,
-   "give_or_take": 0.0148
+   "brier": 0.255,
+   "gain": 0.0388,
+   "give_or_take": 0.0146
   },
   "against_margin_so_far": {
-   "brier": 0.2328,
+   "brier": 0.2345,
    "gain": 0.0183,
-   "give_or_take": 0.0066
+   "give_or_take": 0.0063
   }
  },
- "not_replayed": 2,
+ "not_replayed": 0,
  "alarms": {
   "misses": {
-   "full": 0.1103,
-   "most": 0.1226,
+   "full": 0.1563,
+   "most": 0.1625,
    "used": false,
    "rang": null,
    "means": "misses are getting bigger"
   },
   "home": {
-   "full": 0.3241,
-   "most": 0.3337,
+   "full": 0.3449,
+   "most": 0.3449,
    "used": true,
    "rang": null,
    "means": "the home edge is off"
   },
   "bold": {
-   "full": 0.2454,
-   "most": 0.2682,
+   "full": 0.2504,
+   "most": 0.2737,
    "used": false,
    "rang": null,
    "means": "forecasts are too bold or too timid"
   },
   "scoring": {
-   "full": 0.038,
+   "full": 0.0485,
    "most": 0.0698,
    "used": true,
    "rang": null,
