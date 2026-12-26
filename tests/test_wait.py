@@ -1,38 +1,58 @@
 """Does the morning's run wait for last night's games, and only then? With a stand-in for gh that says when each file was posted."""
 import os
 import subprocess
-from datetime import datetime, timezone
 
 import pytest
 
-TODAY = f"{datetime.now(timezone.utc):%Y-%m-%d}"
-OLD, NEW = "2020-01-01T15:19:00Z", f"{TODAY}T15:19:00Z"
+OLD, NEW = "2027-01-09T15:19:00Z", "2027-01-10T15:19:00Z"
+POSTED = [NEW] * 3
 
 
-def wait(tmp_path, hour, answers):
-    """Runs it with no patience. `answers` are what gh says, one after the other."""
-    (tmp_path / "answers").write_text("".join(f"{a}\n" for a in answers))
+def wait(tmp_path, clock, answers, most):
+    """What it says and how often it asked. `answers` are what gh says, one after the other, and the last three again and again."""
+    looks = [answers[i:i + 3] for i in range(0, len(answers), 3)]
+    for i, a in enumerate(a for look in looks for a in look):
+        (tmp_path / str(i)).write_text(a)
     gh = tmp_path / "gh"
-    gh.write_text(f"#!/bin/bash\necho asked >> {tmp_path}/asked\na=$(head -n 1 {tmp_path}/answers); sed 1d {tmp_path}/answers > {tmp_path}/rest; mv {tmp_path}/rest {tmp_path}/answers\n[ \"$a\" = down ] && exit 1\necho \"$a\"\n")
+    gh.write_text(f"""#!/bin/bash
+cd {tmp_path}
+echo asked >> asked
+n=$(($(wc -l < asked) - 1))
+if ((n >= {len(answers)})); then n=$((n % 3 + {len(answers) - 3})); fi
+a=$(cat $n)
+if [ "$a" = down ]; then exit 1; fi
+echo "$a"
+""")
     gh.chmod(0o755)
-    r = subprocess.run(["bash", ".github/wait_for_source.sh", "0" if len(answers) <= 2 else "1"], capture_output=True, text=True, env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "HOUR": hour, "PAUSE": "0"})
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "NOW": f"2027-01-10T{clock}", "PAUSE": "0"}
+    r = subprocess.run(["bash", ".github/wait_for_source.sh", str(most)], capture_output=True, text=True, env=env, timeout=30)
+    assert r.returncode == 0, r.stderr
     asked = tmp_path / "asked"
-    return r.returncode, r.stdout, len(asked.read_text().split()) if asked.exists() else 0
+    return r.stdout, len(asked.read_text().split()) if asked.exists() else 0
 
 
-@pytest.mark.parametrize("hour", ["00", "07", "16", "23"])
-def test_other_hours_go_straight_on(tmp_path, hour):
-    assert wait(tmp_path, hour, [])[::2] == (0, 0)
+@pytest.mark.parametrize("clock", ["00:13", "07:59", "15:50", "23:57"])
+def test_other_hours_go_straight_on(tmp_path, clock):
+    assert wait(tmp_path, clock, POSTED, 1) == (f"No need to wait at {clock} UTC.\n", 0)
 
 
-@pytest.mark.parametrize("hour, answers, said", [
-    ("08", [NEW, NEW], "Posted"),
-    ("10", [OLD, OLD], "Still nothing new"),
-    ("10", [NEW, OLD], "Still nothing new"),                                # only part of it is there
-    ("10", ["", ""], "hasn't started"),
-    ("15", [OLD, OLD, "down", NEW, NEW, OLD, NEW, NEW], "Posted")])           # an error is no reason to stop
-def test_the_morning_waits_for_both_files(tmp_path, hour, answers, said):
-    code, out, asked = wait(tmp_path, hour, answers)
-    assert code == 0 and said in out
-    if len(answers) > 2:
-        assert asked == len(answers)
+@pytest.mark.parametrize("answers, asked", [
+    (POSTED, 3),
+    ([OLD, OLD, OLD, NEW, OLD, OLD, NEW, NEW, OLD, *POSTED], 12),             # one after the other
+    ([NEW, "down", NEW, *POSTED], 6),                                       # an error is no reason to stop
+    ([NEW, "", OLD, *POSTED], 6)])                                          # nor is a file that is just being replaced
+def test_the_morning_waits_for_every_file(tmp_path, answers, asked):
+    out, n = wait(tmp_path, "08:00", answers, 1)
+    assert out.endswith("Posted.\n") and n == asked
+
+
+def test_it_gives_up(tmp_path):
+    assert wait(tmp_path, "10:00", [NEW, NEW, OLD], 0) == ("Waiting up to 0 minutes.\nStill nothing new.\n", 3)
+    (tmp_path / "asked").unlink()
+    assert wait(tmp_path, "10:00", ["", "", ""], 1) == ("Waiting up to 1 minutes.\nA file is missing, so the season hasn't started.\n", 15)
+
+
+def test_it_stops_in_time_for_noon_in_new_york(tmp_path):
+    assert wait(tmp_path, "15:20", POSTED, 340)[0].startswith("Waiting up to 30 minutes.")
+    (tmp_path / "asked").unlink()
+    assert wait(tmp_path, "09:47", POSTED, 340)[0].startswith("Waiting up to 340 minutes.")

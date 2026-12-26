@@ -42,6 +42,8 @@ jobs:
       OMP_NUM_THREADS: 1 # fewer crashes as pyarrow closes. src/run.py avoids the rest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }} # as it is now, not as it was hours ago when the wait began
       - uses: actions/checkout@v7
         with:
           ref: results
