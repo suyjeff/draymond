@@ -1,4 +1,4 @@
-"""Does the morning's run wait for last night's games, and only then? With a stand-in for gh that says when each file was posted."""
+"""Does the morning's run wait for last night's games, and only then? And does it ask for the next morning's once? With stand-ins for gh."""
 import os
 import subprocess
 
@@ -56,3 +56,50 @@ def test_it_stops_in_time_for_noon_in_new_york(tmp_path):
     assert wait(tmp_path, "15:20", POSTED, 340)[0].startswith("Waiting up to 30 minutes.")
     (tmp_path / "asked").unlink()
     assert wait(tmp_path, "09:47", POSTED, 340)[0].startswith("Waiting up to 340 minutes.")
+
+
+def ask(tmp_path, now="2026-12-27T15:22", timer="1200", asked="0", errors=0):
+    """Its exit code, and what it started. gh fails the first `errors` times."""
+    gh = tmp_path / "gh"
+    gh.write_text(f"""#!/bin/bash
+echo >> {tmp_path}/calls
+if (($(wc -l < {tmp_path}/calls) <= {errors})); then exit 1; fi
+case "$1 $2" in
+  "api repos/a/b/environments") echo {timer};;
+  "run list") echo {asked};;
+  "workflow run") echo "$3" >> {tmp_path}/started;;
+  *) exit 1;;
+esac
+""")
+    gh.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "NOW": now, "PAUSE": "0", "GH_REPO": "a/b"}
+    code = subprocess.run(["bash", ".github/ask_for_tomorrow.sh"], capture_output=True, env=env, timeout=30).returncode
+    started = tmp_path / "started"
+    return code, started.read_text().split() if started.exists() else []
+
+
+@pytest.mark.parametrize("now", ["2026-10-20T15:22", "2027-01-08T14:10", "2027-04-09T23:39"])
+def test_it_asks_for_tomorrow(tmp_path, now):
+    assert ask(tmp_path, now) == (0, ["tomorrow.yml"])
+
+
+@pytest.mark.parametrize("now", ["2027-05-01T15:22", "2027-09-30T15:22",      # no games
+                                 "2027-01-08T00:09", "2027-01-08T14:09"])   # the next would come in the night
+def test_not_in_summer_or_too_early(tmp_path, now):
+    assert ask(tmp_path, now) == (0, [])
+
+
+def test_it_asks_once(tmp_path):
+    assert ask(tmp_path, asked="1") == (0, [])
+
+
+@pytest.mark.parametrize("timer", ["0", "30"])
+def test_never_without_the_timer(tmp_path, timer):                          # or the two workflows would start each other without end
+    assert ask(tmp_path, timer=timer) == (1, [])
+
+
+def test_it_tries_again(tmp_path):
+    assert ask(tmp_path, errors=3) == (0, ["tomorrow.yml"])
+    for f in ("calls", "started"):
+        (tmp_path / f).unlink()
+    assert ask(tmp_path, errors=9) == (1, [])

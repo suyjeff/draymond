@@ -7,8 +7,9 @@ name: Daily results
 
 on:
   schedule: # in UTC. The games of the night before arrive around 15:20
-    # GitHub starts these one to seven hours late, and now and then not at all. So the first is early and waits for the games
-    # (.github/wait_for_source.sh), and the others are there in case it is dropped or our source is late. A forecast counts if it was made before noon in New York on
+    # GitHub starts these one to seven hours late, and now and then not at all. So a run also asks for the next morning's
+    # (.github/ask_for_tomorrow.sh), which starts early and waits for the games (.github/wait_for_source.sh). These are there to start that
+    # again in October or after it broke, and in case our source is late. A forecast counts if it was made before noon in New York on
     # the day of the game (src/grade.py). Every run saves two days of games, so the one in the evening covers the next day too
     - cron: "47 9 * 1-4,10-12 *"
     - cron: "17 12 * 1-4,10-12 *"
@@ -16,13 +17,18 @@ on:
     - cron: "17 16 * 1-4,10-12 *"
     - cron: "17 20 * 1-4,10-12 *"
   workflow_dispatch:
+    inputs:
+      wait:
+        description: Wait for last night's games
+        type: boolean
+        default: false
 
 permissions:
   contents: write # to push to the results branch and add to a release
 
 jobs:
   wait:
-    if: ${{ github.event_name == 'schedule' }}
+    if: ${{ github.event_name == 'schedule' || inputs.wait }}
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     concurrency: daily-results-wait
@@ -32,9 +38,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/wait_for_source.sh
 
+  tomorrow:
+    needs: wait
+    if: ${{ !cancelled() }} # whatever becomes of today's
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # to start tomorrow.yml
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/ask_for_tomorrow.sh
+
   publish:
     needs: wait
-    if: ${{ !cancelled() }} # also by hand, when there is no wait, and when the wait failed
+    if: ${{ !cancelled() }} # also by hand without a wait, and when the wait failed
     concurrency: daily-results
     runs-on: ubuntu-24.04
     timeout-minutes: 15
