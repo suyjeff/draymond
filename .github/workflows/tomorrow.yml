@@ -1,0 +1,20 @@
+# Starts the next morning's daily.yml. daily.yml asks for this one (.github/ask_for_tomorrow.sh says why), and GitHub holds it
+# for 20 hours, without using a machine, because the environment `tomorrow` has a wait timer (Settings > Environments).
+name: Tomorrow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write # to start daily.yml
+
+jobs:
+  start:
+    environment: tomorrow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: for i in 1 2 3 4 5; do if gh workflow run daily.yml --ref main -f wait=true; then exit 0; fi; sleep 20; done; exit 1
