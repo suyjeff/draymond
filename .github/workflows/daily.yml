@@ -4,6 +4,7 @@
 # last good file stays there. A run also shows as failed the first day an alarm rings (src/alarms.py). GitHub turns a schedule off after 60 days without activity
 # in a public repo, so it may need turning on again in October (Actions > Daily results > Enable workflow).
 name: Daily results
+run-name: Daily results${{ inputs.late && ', late' || '' }}
 
 on:
   schedule: # in UTC. The games of the night before arrive around 15:20
@@ -22,36 +23,58 @@ on:
         description: Wait for last night's games
         type: boolean
         default: false
+      late:
+        description: The same, but until 21:45 UTC. For days when the source is late
+        type: boolean
+        default: false
 
 permissions:
   contents: write # to push to the results branch and add to a release
 
 jobs:
   wait:
-    if: ${{ github.event_name == 'schedule' || inputs.wait }}
+    if: ${{ github.event_name == 'schedule' || inputs.wait || inputs.late }}
     runs-on: ubuntu-24.04
     timeout-minutes: 355
-    concurrency: daily-results-wait
+    concurrency: daily-results-wait${{ inputs.late && '-late' || '' }} # a late one doesn't hold up the others, which look only once by then
+    outputs:
+      late: ${{ steps.wait.outputs.late }}
     steps:
       - uses: actions/checkout@v7
-      - env:
+      - id: wait
+        env:
           GH_TOKEN: ${{ github.token }}
+          LATE: ${{ inputs.late }}
         run: bash .github/wait_for_source.sh
 
   tomorrow:
     needs: wait
     if: ${{ !cancelled() }} # whatever becomes of today's
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15 # both steps try again when GitHub doesn't answer
     permissions:
       contents: read
-      actions: write # to start tomorrow.yml
+      actions: write # to start tomorrow.yml and a late run
     steps:
       - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: bash .github/ask_for_tomorrow.sh
+      - name: Keep looking in another run when the source is late. This one goes on without the games
+        if: ${{ !cancelled() && needs.wait.outputs.late == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in 1 2 3 4 5; do
+            if n=$(gh run list --workflow daily.yml --limit 20 --json status,displayTitle --jq 'map(select(.displayTitle == "Daily results, late" and .status != "completed")) | length'); then
+              if ((n > 0)); then echo "One is looking already."; exit 0; fi
+              if gh workflow run daily.yml --ref main -f late=true; then exit 0; fi
+            fi
+            sleep 20
+          done
+          exit 1
 
   publish:
     needs: wait
