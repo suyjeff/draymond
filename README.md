@@ -70,7 +70,7 @@ bash tests/all.sh                                         # every test, about a 
 | `src/playing.py`, `simulate.py`, `season_check.py` | Playing time, season simulations and their tests |
 | `src/publish.py`, `.github/workflows/daily.yml` | The daily results file |
 | `src/sitedata.py`, `careers.py` | Everything else for a website, and past seasons |
-| `src/grade.py`, `alarms.py` | Grades for the live forecasts, and alarms |
+| `src/grade.py`, `alarms.py`, `evaluate.py` | Grades for the live forecasts, alarms, and a check of every part of the model |
 | `src/exam.py`, `darko.py`, `odds.py` | Comparisons with other forecasts |
 | `docs/stages.md` | The lab notebook: every idea, the rule it had to pass and the outcome |
 | `reference/levers/` | Forecasts saved for 2026-27 |
