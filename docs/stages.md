@@ -6,7 +6,7 @@ A "±" is one standard error, from redrawing whole team-seasons, and that is wha
 
 **Two spans.** "FORECAST" is 2015-16 to 2022-23, which every choice is made on. "The exam seasons" are 2023-24 to 2025-26, untouched until stage 5. In stages 3 to 10 a season's settings come from earlier seasons only, and the exam seasons use the ones chosen for 2023-24. The exception is stage 8, which sizes a season's ranges on every season before it. From stage 11 on, each stage says how its settings are chosen. They are in `src/settings.py`.
 
-**Rules come first.** Each stage's rule was written before its results. Where the rule has a commit of its own, git shows it: stage 5 `5def608`, 11 `940138c`, 12 `992d5d1`, 13 `474d84a`, 14 `a5adb80`, `1649e35` and `b2317c1` (one per round), 15 `bcaa82f`, 16 and 17 `5fd4208`, 18 `037cb3c`, 19 `d16ea78` and `9c32ccd`, 20 `267aa7a`, its retest `f1eb25e`, 22 `d3842b2`, the levers `e974028`, and what a small pass means for them `2b2fb78`. The rules of stages 3, 4, 6 to 10 and the DARKO comparison were committed together with their results, so for those there is only our word. All of them stood in `src/settings.py` before they moved here, so `git log -p src/settings.py` has the first wording.
+**Rules come first.** Each stage's rule was written before its results. Where the rule has a commit of its own, git shows it: stage 5 `5def608`, 11 `940138c`, 12 `992d5d1`, 13 `474d84a`, 14 `a5adb80`, `1649e35` and `b2317c1` (one per round), 15 `bcaa82f`, 16 and 17 `5fd4208`, 18 `037cb3c`, 19 `d16ea78` and `9c32ccd`, 20 `267aa7a`, its retest `f1eb25e`, 22 `d3842b2`, 23 `ca7c73d` and `79f500a`, the levers `e974028`, and what a small pass means for them `2b2fb78`. The rules of stages 3, 4, 6 to 10 and the DARKO comparison were committed together with their results, so for those there is only our word. All of them stood in `src/settings.py` before they moved here, so `git log -p src/settings.py` has the first wording.
 
 Scripts that only tested ideas we dropped were deleted on December 25, 2026. Commit `def6f00` is the last one that has them. To run one again: `git worktree add ../experiments def6f00 && ln -s "$PWD/data" "$PWD/.venv" ../experiments/`, then run it there. That commit's `src/settings.py` also has every value that was tried.
 
@@ -653,7 +653,7 @@ Each sum forgives a little per game (`SLACK`), half of the change it should find
 
 - **Replaying doesn't peek:** scrambling every result and box score from December 7 on changed no earlier forecast. The first try did change some, by up to 0.2 points: someone who hadn't played yet was rated as a newcomer. That's fixed. `odds.Weekly` treats past seasons that way still.
 - **Found on the way:** a postponed game without a new date was published as one of the next games. Fixed.
-- **Missing: closing odds and DARKO.** Our odds file ends in March 2026 and nothing free and automatic has been connected yet. DARKO's files are saved by hand, so that comparison stays a yearly one.
+- **Missing: closing odds and DARKO.** Our odds file ends in March 2026 and nothing free and automatic has been connected yet. Kalshi's prices can be fetched afterwards (stage 23). DARKO's files are saved by hand, so that comparison stays a yearly one.
 
 ## Stage 20: injury reports
 
@@ -749,7 +749,7 @@ If only 2 had failed, with a gain between one and two margins of error, it would
 ## Stage 23: is the live model doing what the tests said it would?
 
 ```bash
-.venv/bin/python src/evaluate.py           # every question below, on the season so far (after src/levers.py --freeze)
+.venv/bin/python src/evaluate.py results   # every question below, on the season so far (a minute, after src/levers.py --freeze, src/ranges.py and src/playing.py)
 ```
 
 Jeff asked on December 28, 2026 for a check of the whole model, from its priors to its largest misses on players. The rules below were committed before any of it was run. What was known by then: `grades.json` after 477 games (Brier score 0.2159, better than both plain forecasts, slope 0.98, no alarm), the levers after 434 games, and stage 21. So question 3 isn't a fresh one.
@@ -770,6 +770,91 @@ Two yardsticks are used throughout. A "margin of error" comes from drawing teams
 
 What could be improved is taken from the counts in 7 and 8, at most three ideas, and none for a single player. Each gets its rule here, in a commit of its own, before it is run: over 2015-16 to 2022-23 it gains more than two margins of error on what it is meant for, with games, regulars and outliers no worse, and it doesn't get worse on the exam seasons. A change to ratings that passes waits for the fall like the levers. This season's games are never used to choose.
 
+**The answer after 477 games: the model does what its tests said it would, and nothing in it changes.** Every question that can be answered comes out right, no prior is off by the rule, and no part is harmful. The one idea the misses led to failed its test. What this season can't show yet is said below, because most of the finer questions belong there.
+
+**1. Is what we publish what we tested? Yes.** The forecast made again matches the saved one. All 25 games since December 24 had a forecast saved before noon. Saved and replayed margins are typically 0.95 points apart, 2.25 at most, just inside the rule: a saved forecast uses the ratings of that day, a replayed one those of Monday. No game is left out.
+
+**2 and 3. Games.**
+
+| 477 games, Brier score | 2026-27 | 2015-16 to 2025-26 at the same point |
+|---|---|---|
+| Ours | 0.2159 | 0.2005 to 0.2400 |
+| Gain on home court alone | 0.0385 ± 0.0145 | 0.0102 to 0.0448 |
+| Gain on each team's margin so far | 0.0182 ± 0.0062 | 0.0019 to 0.0186 |
+| Slope of our chances, where 1 is perfect | 0.98 | 0.66 to 1.32 |
+
+The typical miss on a margin, 14.3 points, is larger than in any of the eleven seasons (11.6 to 14.0). Home court alone also misses by more than in any of them (15.6, against 13.1 to 15.1), so games are harder to call this year.
+
+**4. The priors.** Each number is how much real points move for each point that part of the forecast says. 1 is the right size.
+
+| Part | This season | Eleven past seasons at this point | Smallest error we'd notice |
+|---|---|---|---|
+| All of offense | 0.84 ± 0.19 | 0.76 to 1.35 | 0.52 |
+| All of defense | 1.07 ± 0.24 | 0.76 to 1.38 | 0.67 |
+| Stats, offense | 0.92 ± 0.25 | 0.74 to 1.41 | 0.70 |
+| Stats, defense | 1.24 ± 0.29 | 0.70 to 1.47 | 0.81 |
+| Results beyond the stats, offense | 0.74 ± 0.59 | -0.35 to 1.45 | 1.66 |
+| Results beyond the stats, defense | 0.48 ± 0.57 | 0.80 to 1.86 | 1.60 |
+| Age and starting points, offense | 0.36 ± 0.51 | 0.62 to 1.57 | 1.44 |
+| Age and starting points, defense | 1.31 ± 0.55 | -0.08 to 1.28 | 1.53 |
+| Home edge | 0.61 ± 0.51 | 0.44 to 1.35 | 1.41 |
+| Weekly correction | 0.77 ± 0.46 | 0.33 to 1.29 | 1.28 |
+
+None is off. The two totals and the two stats parts say something. For the other six even a part worth nothing could go unnoticed, so the reading there is "can't tell".
+
+**5. What each part is worth.** How much smaller the miss is with it than without it. The settings were chosen on 2015-16 to 2022-23, so the seasons since are the cleaner comparison.
+
+| Part | Games, this season | Regulars, this season | Games, since 2023-24 | Regulars, since 2023-24 | Seasons of 11 it helped regulars |
+|---|---|---|---|---|---|
+| Seasons before the last | 0.159 ± 0.142 | 0.341 ± 0.160 | 0.090 | 0.152 | 9 |
+| Results beyond the box score | -0.021 ± 0.122 | 0.216 ± 0.136 | 0.099 | 0.149 | 9 |
+| Starting points | 0.085 ± 0.067 | 0.129 ± 0.068 | 0.051 | 0.016 | 9 |
+| Age | 0.028 ± 0.054 | 0.071 ± 0.075 | 0.068 | 0.127 | 8 |
+| Matchups | 0.033 ± 0.053 | 0.057 ± 0.038 | 0.027 | 0.017 | 7 |
+| Shooting luck | 0.045 ± 0.060 | 0.037 ± 0.067 | -0.002 | -0.010 | 6 |
+| On-court defense | 0.003 ± 0.027 | 0.012 ± 0.033 | 0.011 | 0.027 | 7 |
+| Weekly corrections | -0.002 ± 0.108 | | 0.132 | | 10 (games) |
+
+- **Seven of the eight help this season, by one judge or both, and only one clears two margins:** counting seasons before the last. That is what 477 games can do.
+- **The weekly corrections have gained nothing on games yet.** They had helped by now in ten of eleven seasons, by 0.08 in the middle one, and most of their gain comes later. Worth reading again in January.
+- **Shooting luck is the thinnest part of the model.** It has gained nothing since 2023-24. That is too little to drop it on, and it is a question for the summer.
+
+**6. Ranges: 83% of 202 regulars are inside their 80% range,** where the rule asks for 75% to 85%. Past seasons stood at 78% to 87% at this point and mostly ended lower, so it says little about April.
+
+**7. Players.** 35 regulars are outside their range, where 40 would be expected.
+
+| Label | Players | Who |
+|---|---|---|
+| Shooting luck | 26 | Among them Cam Spencer, Cedric Coward, Stephen Curry, Alperen Sengun (better), Devin Booker, AJ Green, Andrew Wiggins (worse) |
+| Playing differently | 5 | Cooper Flagg, Victor Wembanyama, Dyson Daniels (better), Luke Kornet, DeMar DeRozan (worse) |
+| Unexplained | 3 | Taylor Hendricks, Daniel Gafford, Ayo Dosunmu |
+| New situation | 1 | Nikola Vučević |
+| Data, teammates | 0 | |
+
+- **"Shooting luck" is an upper limit.** With threes and free throws at the shooters' usual rates everyone's misses shrink, to 78% of their size. With ranges that much narrower, 21 of the 35 would still be outside. So luck clearly explains 14, not 26. Real changes in how well a team shoots or defends the three are in there too.
+- **Cooper Flagg is the largest surprise.** His teams did 10.6 points per 100 better with him on the floor than all ten forecasts said, and none of it is shooting luck. His box-score rating went from 0.4 to 6.6. We've moved him up by 1.8.
+- **Are we too slow when someone's box score jumps?** Barely. Over 2015-16 to 2025-26, a box-score rating 1 point above what we expected after 477 games meant 0.13 ± 0.06 more in the rest of the season than our corrected rating said (2,461 player-seasons). For a jump like Flagg's that is about 0.8. Over all regulars it would take about 0.004 off a typical miss of 4.3. Stage 10 had tried this season's box scores and dropped them, and this agrees. The same goes for falls, such as Nikola Jokić (10.3 to 4.9) and Shai Gilgeous-Alexander (7.4 to 3.0).
+- **Second-year players** (Flagg, Coward, Dylan Harper and Ace Bailey are all above their range) beat their forecast by 0.8 ± 0.4 over 2015-16 to 2022-23, by 0.0 ± 0.6 over the three seasons after that, and by 1.8 ± 1.3 now. A rate of their own for players under 22 failed in stage 15, so this wasn't tried again.
+
+**8. Games.** Of the 40 largest misses 35 are labelled shooting luck, against 18 in 40 of all games. One was about who played. Taking out threes and free throws cuts the typical miss from 14.3 to 10.5, nearly half of the squared miss, which is again an upper limit. Knowing the real minutes takes it from 14.3 to 14.3. So better lineup news wouldn't have fixed this season's bad nights.
+
+**9. Who plays.** A man we expected to play did 86% of the time, and 89% of those who played were expected, the same as in the exam seasons. Minutes are off by 7.8, against 7.9 to 8.3. Chances between 50% and 80% are 5 to 7 points too high, and have been too high in all eight seasons looked at.
+
+**A code review found nine faults in the check before these numbers were final.** The ones that moved something: threes in garbage time weren't counted as luck (32 of the 40 games became 35), newcomers to a team weren't counted as men we hadn't expected, and free-throw luck went by season totals. No verdict changed. An earlier error of ours, reading the source's "end" of a possession as its real end, had labelled all 35 players `data`.
+
+**10. An outside judge.** Added after the rest was read, so it is a look and not a test. [Kalshi](https://kalshi.com) had a price for all 477 games. This is the middle of bid and ask at noon in New York on game day, when a forecast of ours has to be saved.
+
+| 477 games | Brier score |
+|---|---|
+| Kalshi at noon | 0.2103 |
+| Ours, replayed | 0.2159 |
+| Each team's margin so far | 0.2341 |
+| Only who is at home | 0.2545 |
+
+- **The market is ahead by 0.0056 ± 0.0050,** a little less than closing odds were on past seasons with our simplest guess of who plays (0.0084 ± 0.0022, stage 11). Of what the market adds to knowing who is at home, ours gets 87%.
+- **We can't show that ours knows anything the market doesn't.** Fitted on both at once, ours counts for 0.09 ± 0.48 and the market for 0.91 ± 0.43.
+- **This fills part of a gap:** stage 19 had no free odds. These can be fetched afterwards, so April can use them. The scripts and prices are in the project's files, under `upkeep/odds_check/games`.
+
 ### The one idea it led to: bending the chance to play
 
 Written after questions 1 to 9 had been read and before the idea was run. Stage 16's chance to play is off in the same way in all eight seasons looked at, 2019-20 to this one: men given 50% to 80% play 3 to 8 points less often than that, and men given 10% to 40% usually play 1 to 8 points more often. The facts go through one bell curve, which can't bend in the middle.
@@ -783,6 +868,21 @@ It passes if
 3. from the four starting weeks of stage 17, the typical misses on minutes and on wins in the rest of the season get no worse over 2015-16 to 2025-26.
 
 Known beforehand: the lean itself was seen in five of the seasons that judge it, so a pass on the Brier score is close to certain and the other parts are the real test. A pass is shown to Jeff before anything is switched on, because April's retest of the injury reports is set against stage 16 as it is.
+
+**It fails, and is dropped.** The script was `src/bent.py` (commit `fddebda`).
+
+| Gain | 2015-16 to 2022-23 | 2023-24 to 2025-26 |
+|---|---|---|
+| Minutes per player (miss of 8.2 and 8.5) | 0.0021 ± 0.0005 | 0.0000 ± 0.0005 |
+| Chance to play, typical miss (0.32 and 0.34) | -0.0002 ± 0.0000 | -0.0002 ± 0.0000 |
+| Game margin | -0.0005 ± 0.0005 | -0.0003 ± 0.0007 |
+| Minutes in the rest of the season (345 and 371) | 1.98 ± 0.13 | 2.67 ± 0.23 |
+| Wins in the rest of the season | 0.004 ± 0.003 | -0.009 ± 0.004 |
+
+- **We had called the Brier score a near certain pass, and it got worse.** That looked like a bug, so it was checked. The cubic is fitted well, but nearly all men are close to 0% or 100%, so it bends there and leaves the middle as it was.
+- **There is little to win.** The best possible correction of these chances, made by looking back at the results themselves, takes 0.02 to 0.03 off a miss of 7.8 to 8.7 minutes in the three seasons tried. So no other shape was tried.
+
+**When it is asked again.** At the end of January, when there are over 230 saved forecasts: at this season's gain that is about where it would clear two margins of error against each team's margin so far. And after the last game in April, next to the verdicts that are already due. No reading before April decides anything.
 
 ## The daily job
 

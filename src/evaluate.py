@@ -1,8 +1,8 @@
 """Is the live model doing what the tests said it would? Usage: python src/evaluate.py [results]
 
 Asks the nine questions of docs/stages.md, stage 23, of the season being played, and where they can answer, of past seasons cut off after
-the same number of games. `results` is a copy of the `results` branch, for the forecasts saved before the games. The first run learns
-every version of the model again (a few minutes) and keeps them in data/forecast/. Nothing here changes the model.
+the same number of games. `results` is a copy of the `results` branch, for the forecasts saved before the games. Every run fetches the
+latest games and learns every version of the model again, which takes a minute. Nothing here changes the model.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -28,6 +28,7 @@ import today
 import update
 from careers import parts
 from fetch import RAW, SHOTS, again
+from flags import mark
 from forecast import redraws
 from model import History, padded, shot_table, summarize
 from players import current, shares
@@ -36,7 +37,7 @@ from stage3 import NEXT, compare, groups_before
 
 T, FULL = settings.TRACKED, "the model"
 PAST = [*settings.FORECAST, *range(settings.EXAM[0], T)]
-VERSIONS, BOX = OUT / "evaluate_versions.parquet", OUT / "evaluate_box.parquet"
+VERSIONS, NEW, BOX = (OUT / f"evaluate_{k}.parquet" for k in ("versions", "newcomers", "box"))
 WITHOUT = {"matchups": dict(matchups=False), "on-court defense": dict(defense=0.0), "shooting luck": dict(luck_off=0.0, luck_def=0.0), "age": dict(age=False),
            "starting points": dict(start=0.0, unsure=0.0), "seasons before the last": dict(box_fade=0.0, edge_fade=0.0), "results beyond the box score": dict(pull_off=1e9, pull_def=1e9)}
 PARTS = ["off_stats", "off_court", "off_rest", "def_stats", "def_court", "def_rest"]
@@ -51,7 +52,8 @@ def newcomer(coef, opt):
 
 
 def version(H, item):
-    """One version's forecast for every player and season. All seasons use the settings of the season being played."""
+    """One version's forecast for every player and season, and what a newcomer's draft slot, age and height are worth in it. All seasons
+    use the settings of the season being played, which were chosen on 2015-16 to 2022-23. Only the seasons after those are clean."""
     name, opt = item
     runs, out = H.backtest(opt, [*PAST, T], final=True), []
     for y in [*PAST, T]:
@@ -61,20 +63,29 @@ def version(H, item):
         if y == T:                                                          # player 0 is anyone who hasn't played yet, as in levers.py
             new = newcomer(coef, opt)
             t = pd.concat([pd.DataFrame([{"player": 0, "off": new[0], "def": new[1], "home": coef[0], "season": y, "version": name}]), t], ignore_index=True)
-            if opt.start:
-                t = levers.debut(t, today.LIVE, version=name, worths=levers.worth(H, opt, coef)).assign(season=y)
         if name == FULL:
             t = t.merge(parts(H, y, opt, coef, i).assign(player=H.players[i]), on="player", how="left").fillna(0.0)
             for end in ("off", "def"):
                 t[f"{end}_rest"] = t[end] - t[f"{end}_stats"] - t[f"{end}_court"]
         out.append(t)
-    return pd.concat(out, ignore_index=True)
+    return pd.concat(out, ignore_index=True), levers.worth(H, opt, coef).assign(version=name) if opt.start else None
+
+
+def versions(y):
+    """Every version's forecast for season y. In the season being played, everyone who has debuted since gets his own, as in levers.py."""
+    t = pd.read_parquet(VERSIONS).query("season == @y")
+    if y == T:
+        for name, w in pd.read_parquet(NEW).groupby("version"):
+            t = pd.concat([t[t.version != name], levers.debut(t, today.LIVE, version=name, worths=w)[lambda x: x.version == name]], ignore_index=True)
+        t = t.astype({k: float for k in ("off", "def", "home", *PARTS)})
+        t = t.fillna({"off_stats": 0, "off_court": 0, "def_stats": 0, "def_court": 0}).fillna({"off_rest": t["off"], "def_rest": t["def"]})
+    return t
 
 
 def learn():
     H, opt = History(range(settings.TUNE[0], T)), current()[NEXT]
     with ThreadPoolExecutor(4) as ex:
-        t = pd.concat(ex.map(partial(version, H), [(FULL, opt), *((k, replace(opt, **v)) for k, v in WITHOUT.items())]), ignore_index=True)
+        t, new = (pd.concat(x) for x in zip(*ex.map(partial(version, H), [(FULL, opt), *((k, replace(opt, **v)) for k, v in WITHOUT.items())])))
     tot, poss, W = np.zeros((H.n, len(STATS))), np.zeros(H.n), H.weights(T - 1, opt)
     for y in H.years:                                                       # the box score we expect of everyone, faded as in the model
         x, n = H.rates(y)
@@ -84,7 +95,8 @@ def learn():
     b = pd.DataFrame(tot / (poss + opt.pad)[:, None] * 100, columns=list(STATS)).assign(player=H.players, seen=H.seen_before(T))
     w = pd.DataFrame(np.array(W)[:, :len(STATS)], columns=list(STATS)).assign(player=[-1, -2], seen=0.0)     # the worth of each stat on offense, then defense
     pd.concat([b, w]).to_parquet(BOX)
-    t.to_parquet(VERSIONS)
+    new.to_parquet(NEW)
+    t.to_parquet(VERSIONS, index=False)
 
 
 # ---- one season, up to a number of games ----
@@ -137,7 +149,7 @@ def season(y, n):
     else:
         (s, games), folder = first_games(y, n), None
         base = groups_before().query("season == @y").drop(columns="poss").merge(pd.DataFrame({"player": s.players, "poss": s.poss * live_season.GAMES / len(games)}), on="player")
-    V = pd.read_parquet(VERSIONS).query("season == @y")
+    V = versions(y)
     full = V[V.version == FULL]
     if y != T:
         full = full[full.player.isin(s.players)]
@@ -185,22 +197,23 @@ def past_games(y, n):
     return t.assign(chance=norm.cdf(t.forecast / sd), home_only=norm.cdf(t.edge / sd), margin_so_far=norm.cdf(grade.so_far(t) / sd))
 
 
-def who_plays(y, n):
-    """Question 9: one row per man and game with his chance to play, expected minutes and real ones."""
+def who_plays(y, n, games=None):
+    """Question 9: one row per man and game with his chance to play, expected minutes and real ones, over `games` or the first n."""
     folder = today.LIVE if y == T else None
     t, (wane, weights) = playing.season(y, folder), simulate.learned(y)
-    keep = t.drop_duplicates("game").sort_values(["day", "game"]).game[:n]
+    keep = t.drop_duplicates("game").sort_values(["day", "game"]).game[:n] if games is None else games
     t = t[t.game.isin(keep)]
     x = odds.full(playing.tonight(t, (wane, weights)))
     return t[["game", "team", "player", "known", "minutes_played"]].assign(season=y, chance=norm.cdf(playing.chances(t, t[f"usual_{wane}"].to_numpy(), weights)), expect=x.expect)
 
 
 def answers(t):
-    """The table of right and wrong calls for one season, as shares, and how far minutes were off."""
-    k = t[t.known]
-    said, did = k.chance >= .5, k.minutes_played > 0
+    """The table of right and wrong calls for one season, and how far minutes were off. Someone new to his team counts as not expected.
+    A team's first game is left out, since nobody is known before it."""
+    k = t[t.known.groupby([t.game, t.team]).transform("any")]
+    said, did = k.known & (k.chance >= .5), k.minutes_played > 0
     return {"said yes, played": (said & did).sum(), "said yes, didn't": (said & ~did).sum(), "said no, played": (~said & did).sum(), "said no, didn't": (~said & ~did).sum(),
-            "right when yes": did[said].mean(), "found of those who played": said[did].mean(), "said": k.chance.mean(), "happened": did.mean(), "minutes": ((t.expect - t.minutes_played) ** 2).mean() ** .5}
+            "right when yes": did[said].mean(), "found of those who played": said[did].mean(), "said": k.chance[k.known].mean(), "happened": did[k.known].mean(), "minutes": ((t.expect - t.minutes_played) ** 2).mean() ** .5}
 
 
 # ---- shooting luck this season ----
@@ -225,7 +238,9 @@ def luck(s):
     value = 3 - last.later[(last.kind == "3") & ~last.good].mean()
 
     five = p[[f"off_player_{i}" for i in range(1, 6)]].to_numpy()
-    rate = now["F"].tried.reindex(five.ravel()).fillna(0).to_numpy().reshape(five.shape) + 1e-6
+    played = pd.Series(five.ravel()).value_counts()                         # possessions on offense, so that games missed don't make him look like he rarely gets there
+    often = padded(now["F"].tried.reindex(played.index).fillna(0), played, settings.BOX_PAD)
+    rate = often.reindex(five.ravel()).fillna(often.mean()).to_numpy().reshape(five.shape)
     at_line = (usual["F"].reindex(five.ravel()).fillna(usual["F"].mean()).to_numpy().reshape(five.shape) * rate).sum(1) / rate.sum(1)
     x = pd.read_parquet(today.LIVE / "shots.parquet")
     x = x[(x.shot_value == 3) & (x.season_type_id.astype(int) == 2)].assign(game=lambda t: t.game_id.astype(int))
@@ -252,7 +267,6 @@ def used(s, p):
     q = p.rename(columns={"offense_team_id": "off", "defense_team_id": "def", "points": "pts", "start_seconds_remaining": "start", **{f"{a}_player_{i}": f"{b}{i}" for a, b in (("off", "o"), ("def", "d")) for i in range(1, 6)}})
     q = q[q.game.isin(np.unique(s.game))].copy()
     q[[f"{b}{i}" for b in "od" for i in range(1, 6)]] = q[[f"{b}{i}" for b in "od" for i in range(1, 6)]].astype(int)
-    from flags import mark
     m = mark(q.reset_index(drop=True), set(zip(side.game_id[side.position.notna()], side.person_id[side.position.notna()])))
     m = m[m.count_as_possession & ~m.garbage & ~m.heave]
     assert len(m) == len(s.pts) and np.allclose(m.pts.to_numpy(float) * 100, s.pts), "these aren't the same possessions"
@@ -263,12 +277,13 @@ def used(s, p):
 
 def surprises(P, s, p, m, names):
     """Question 7: every regular with what he did, and a label for those outside their range."""
-    full = pd.read_parquet(VERSIONS).query("season == @T and version == @FULL")
+    full = versions(T).query("version == @FULL")
     miss = s.pts - full.home.iloc[0] * s.home - expect(s, full).sum(1)
     calm = summarize(s, T, miss + m.luck.to_numpy())[1].set_index("player").miss
     P = P.assign(name=P.player.map(names), calm=P.player.map(calm))
     b = pd.read_csv(today.LIVE / "box.csv", low_memory=False)
     b = b[(b.season_type_id == 2) & b.game_id.isin(np.unique(s.game))]
+    p = p[p.game.isin(np.unique(s.game))]
     took = (p.start_seconds_remaining - p.groupby(["game", "period"]).start_seconds_remaining.shift(-1).fillna(0)).clip(lower=0).to_numpy()     # to the start of the next one: the source's own end is something else
     floor = pd.Series(np.repeat(took, 10), p[[f"{a}_player_{i}" for a in ("off", "def") for i in range(1, 6)]].to_numpy().ravel()).groupby(level=0).sum() / 60
     P["clock"] = P.player.map(floor) / P.player.map(b.assign(m=playing.clock(b.minutes)).groupby("person_id").m.sum()) - 1
@@ -278,10 +293,10 @@ def surprises(P, s, p, m, names):
     P["share"] = P.change / (shape(K) * P.miss)
 
     e = pd.read_parquet(BOX).set_index("player")
-    W, e, names13 = e.loc[[-1, -2], list(STATS)].to_numpy(), e.drop([-1, -2]), list(STATS)
+    W, e = e.loc[[-1, -2], list(STATS)].to_numpy(), e.drop([-1, -2])
     tot = box_lines(b).groupby(b.person_id).sum().reindex(s.players, fill_value=0)
     now = (tot - np.outer(s.box_poss, tot.sum() / s.box_poss.sum())).div(s.box_poss + settings.BOX_PAD, axis=0) * 100
-    P["box"], P["box_before"] = (P.player.map(pd.Series((t[names13].to_numpy() @ W.T).sum(1), t.index)).fillna(0) for t in (now, e))
+    P["box"], P["box_before"] = (P.player.map(pd.Series((t[list(STATS)].to_numpy() @ W.T).sum(1), t.index)).fillna(0) for t in (now, e))
     P["box_change"] = P.box - P.box_before
     P["seen"] = P.player.map(e.seen).fillna(0)
     usual = P.box_change.std()
@@ -292,10 +307,11 @@ def surprises(P, s, p, m, names):
     return P.assign(z=P.miss / P.half * norm.ppf(.9), label=np.where(out, label, "")).sort_values("z", key=np.abs, ascending=False, ignore_index=True)
 
 
-def games_apart(g, w, t, m, s):
+def games_apart(g, w, t, p, games):
     """Question 8: how much of each game's miss goes once the real minutes, or usual shooting, are known."""
     real = odds.scored(t[["game", "team", "player"]].assign(expect=t.minutes_played), w, g)
-    shift = pd.Series(m.luck.to_numpy() * s.home / 100).groupby(s.game).sum().reindex(g.game).to_numpy()
+    home = np.where(p.offense_team_id == p.game.map(games.set_index("game").home), 1, -1)
+    shift = (p.luck * home / 100).groupby(p.game).sum().reindex(g.game).to_numpy()         # garbage time too: it is in the final margin
     g = g.assign(miss=g.real - g.forecast, with_minutes=g.real - real, with_luck=g.real + shift - g.forecast, with_both=g.real + shift - real)
     less = lambda c: g[c].abs() <= .75 * g.miss.abs()
     return g.assign(minutes=less("with_minutes"), shooting=less("with_luck"), label=np.select([less("with_minutes"), less("with_luck")], ["who played", "shooting luck"], "other"))
@@ -309,8 +325,8 @@ def off(t, target=1.0):
 
 
 def main(folder):
-    if not VERSIONS.exists():
-        learn()
+    live_season.fetch()
+    learn()
     again(SHOTS.format(y1=T + 1), today.LIVE / "shots.parquet")
     s, games, who, names, dropped = live_season.season()
     n, pd.options.display.width, pd.options.display.max_columns = len(games), 220, 40
@@ -322,23 +338,25 @@ def main(folder):
     sd = simulate.spreads().sd
     g = grade.replayed(res.assign(edge=edge))
     g = g.assign(season=T, chance=norm.cdf(g.forecast / sd), home_only=norm.cdf(g.edge / sd), margin_so_far=norm.cdf(grade.so_far(g) / sd))
-    mine = pd.read_parquet(VERSIONS).query("season == @T and version == @FULL").set_index("player")
+    mine = versions(T).query("version == @FULL").set_index("player")
     old = v[v.version == settings.JOINED].set_index("player")
     same = np.abs(mine.loc[old.index, ["off", "def", "home"]] - old[["off", "def", "home"]]).max().max()
     print(f"{n} games.\n\n1. The forecast made again differs from the saved one by at most {same:.6f}. Games left out: {dropped or 'none'}. Finished games not replayed: {len(res) - len(g)}")
     if folder and (folder / "forecasts.csv").exists():
-        k = grade.saved(folder / "forecasts.csv", res).merge(g[["game", "forecast"]], on="game", suffixes=("", "_again"))
+        k = grade.saved(folder / "forecasts.csv", res)
         due = res[res.day >= "2026-12-24"]
-        print(f"   Saved in time: {due.game.isin(k.game).sum()} of {len(due)} games since December 24. Typical gap between saved and replayed margins {((k.forecast - k.forecast_again) ** 2).mean() ** .5:.2f}, largest {(k.forecast - k.forecast_again).abs().max():.2f}")
+        kept, k = due.game.isin(k.game).sum(), k.merge(g[["game", "forecast"]], on="game", suffixes=("", "_again"))
+        print(f"   Saved in time: {kept} of {len(due)} games since December 24. Typical gap between saved and replayed margins {((k.forecast - k.forecast_again) ** 2).mean() ** .5:.2f}, largest {(k.forecast - k.forecast_again).abs().max():.2f}")
 
     with ProcessPoolExecutor(4) as ex:
-        one, G, Q = ex.map(partial(season, n=n), [T, *PAST]), ex.map(partial(past_games, n=n), PAST), ex.map(partial(who_plays, n=n), [T, *settings.EXAM])
+        one, G, Q = ex.map(partial(season, n=n), [T, *PAST]), ex.map(partial(past_games, n=n), PAST), ex.map(who_plays, [T, *settings.EXAM], [n] * (1 + len(settings.EXAM)), [games.game, *[None] * len(settings.EXAM)])
         size, worth, P = (pd.concat(x, ignore_index=True) for x in zip(*one))
         G, Q = list(G), list(Q)
     show("3. Forecasts of games, this season first", pd.DataFrame([plain_scores(t) for t in (g, *G)], index=[T, *PAST]), 4)
     show("4. How much each part of the forecast counts. 1 is the right size", off(size)[["worth", "sure", "min", "median", "max", "off", "sees"]])
     w = worth[worth.group.isin(["game margin", "all regulars"])]
-    a = w[w.season == T].set_index(["group", "part"])[["gain", "give or take"]].join(w[w.season != T].groupby(["group", "part"]).gain.agg(["min", "median", "max", lambda x: (x > 0).sum()]).set_axis(["min", "median", "max", "seasons it helped"], axis=1))
+    late = w[w.season.isin(range(settings.EXAM[0], T))].groupby(["group", "part"]).gain.mean().rename("since 2023-24")
+    a = w[w.season == T].set_index(["group", "part"])[["gain", "give or take"]].join(late).join(w[w.season != T].groupby(["group", "part"]).gain.agg(["min", "median", "max", lambda x: (x > 0).sum()]).set_axis(["min", "median", "max", "seasons it helped"], axis=1))
     show("5. What each part is worth: how much smaller the miss is with it", a.assign(harmful=a.gain < -2 * a["give or take"], sees=SEE * a["give or take"]))
     inside = P[P.half.notna()].assign(inside=lambda x: x.miss.abs() <= x.half).groupby("season").inside.agg(["size", "mean"])
     show("6. Regulars inside their 80% range by now", inside.T)
@@ -350,10 +368,12 @@ def main(folder):
     S.to_csv(OUT / "evaluate_players.csv", index=False, float_format="%.3f")
     print(f"\n7. {found:.1%} of threes matched to a possession, and {right:.1%} of possessions have the number of threes the source says")
     show("Labels", S[S.label != ""].groupby("label").size().sort_values(ascending=False))
+    less = (S.calm ** 2).mean() ** .5 / (S.miss ** 2).mean() ** .5
+    print(f"\nThree-point and free-throw luck taken out, a typical miss is {less:.0%} as large. With ranges that much narrower, {((S.calm.abs() > S.half * less) & (S.label != '')).sum()} of them would still be outside, and {((S.calm.abs() > S.half * less) & (S.label == '')).sum()} others")
     show("Players outside their range", S.loc[S.label != "", ["name", "poss", "miss", "half", "calm", "change", "share", "box_before", "box", "clock", "moved", "label"]], 2)
 
     t = Q[0]
-    A = games_apart(g, grade.weekly(s, today.forecast()), t, m, s)
+    A = games_apart(g, grade.weekly(s, today.forecast()), t, p, games)
     A.to_csv(OUT / "evaluate_games.csv", index=False, float_format="%.3f")
     worst = A.loc[A.miss.abs().sort_values(ascending=False).index[:40]]
     show("8. The 40 largest misses, and all games", pd.DataFrame({"worst": worst.label.value_counts(), "all": A.label.value_counts(normalize=True) * 40}), 1)
