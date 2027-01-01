@@ -2,24 +2,24 @@
  "season": 2026,
  "through": "2026-12-29",
  "saved": {
-  "games": 44,
-  "margin_miss": 14.0254,
-  "leans_home": -0.9698,
-  "brier": 0.2016,
-  "log_loss": 0.5899,
-  "slope": 1.3419,
-  "unavoidable": 0.2371,
-  "sorting": 0.0564,
-  "wrong_size": 0.0209,
+  "games": 53,
+  "margin_miss": 14.033,
+  "leans_home": -0.0515,
+  "brier": 0.1925,
+  "log_loss": 0.5699,
+  "slope": 1.5313,
+  "unavoidable": 0.2428,
+  "sorting": 0.0734,
+  "wrong_size": 0.0231,
   "against_home_only": {
-   "brier": 0.239,
-   "gain": 0.0374,
-   "give_or_take": 0.0436
+   "brier": 0.243,
+   "gain": 0.0505,
+   "give_or_take": 0.0379
   },
   "against_margin_so_far": {
-   "brier": 0.2042,
-   "gain": 0.0025,
-   "give_or_take": 0.0132
+   "brier": 0.1998,
+   "gain": 0.0072,
+   "give_or_take": 0.0118
   }
  },
  "replayed": {
@@ -43,7 +43,7 @@
    "give_or_take": 0.0061
   }
  },
- "not_replayed": 6,
+ "not_replayed": 15,
  "alarms": {
   "misses": {
    "full": 0.1211,
