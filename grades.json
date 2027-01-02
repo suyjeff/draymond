@@ -1,73 +1,73 @@
 {
  "season": 2026,
- "through": "2026-12-31",
+ "through": "2027-01-01",
  "saved": {
-  "games": 53,
-  "margin_miss": 14.033,
-  "leans_home": -0.0515,
-  "brier": 0.1925,
-  "log_loss": 0.5699,
-  "slope": 1.5313,
-  "unavoidable": 0.2428,
-  "sorting": 0.0734,
-  "wrong_size": 0.0231,
+  "games": 59,
+  "margin_miss": 14.1164,
+  "leans_home": -0.0942,
+  "brier": 0.1885,
+  "log_loss": 0.5613,
+  "slope": 1.5275,
+  "unavoidable": 0.2465,
+  "sorting": 0.0811,
+  "wrong_size": 0.0232,
   "against_home_only": {
-   "brier": 0.243,
-   "gain": 0.0505,
-   "give_or_take": 0.0379
+   "brier": 0.2466,
+   "gain": 0.058,
+   "give_or_take": 0.0388
   },
   "against_margin_so_far": {
-   "brier": 0.1998,
-   "gain": 0.0072,
-   "give_or_take": 0.0118
+   "brier": 0.1953,
+   "gain": 0.0067,
+   "give_or_take": 0.0109
   }
  },
  "replayed": {
-  "games": 505,
-  "margin_miss": 14.3072,
-  "leans_home": 0.9599,
-  "brier": 0.213,
-  "log_loss": 0.6138,
-  "slope": 1.0355,
+  "games": 511,
+  "margin_miss": 14.3168,
+  "leans_home": 0.9461,
+  "brier": 0.2124,
+  "log_loss": 0.6125,
+  "slope": 1.0419,
   "unavoidable": 0.2499,
-  "sorting": 0.0481,
-  "wrong_size": 0.0113,
+  "sorting": 0.049,
+  "wrong_size": 0.0115,
   "against_home_only": {
-   "brier": 0.2533,
-   "gain": 0.0403,
-   "give_or_take": 0.0149
+   "brier": 0.2536,
+   "gain": 0.0412,
+   "give_or_take": 0.0154
   },
   "against_margin_so_far": {
-   "brier": 0.2301,
-   "gain": 0.017,
+   "brier": 0.2292,
+   "gain": 0.0168,
    "give_or_take": 0.006
   }
  },
  "not_replayed": 0,
  "alarms": {
   "misses": {
-   "full": 0.0809,
+   "full": 0.0821,
    "most": 0.1646,
    "used": false,
    "rang": null,
    "means": "misses are getting bigger"
   },
   "home": {
-   "full": 0.2468,
+   "full": 0.2367,
    "most": 0.376,
    "used": true,
    "rang": null,
    "means": "the home edge is off"
   },
   "bold": {
-   "full": 0.1482,
-   "most": 0.2858,
+   "full": 0.1199,
+   "most": 0.2857,
    "used": false,
    "rang": null,
    "means": "forecasts are too bold or too timid"
   },
   "scoring": {
-   "full": 0.0369,
+   "full": 0.0311,
    "most": 0.099,
    "used": true,
    "rang": null,
